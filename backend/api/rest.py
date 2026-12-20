@@ -276,7 +276,7 @@ async def tools(request: Request):
             "enabled_apps": t.enabled_apps, "available_apps": await asyncio.to_thread(device_sys.installed_apps),
             "weather_enabled": t.weather_enabled, "youtube_enabled": t.youtube_enabled,
             "music_folders": [str(p) for p in music_folders(s.store)], "llm_router_enabled": s.llm_router_enabled,
-            "web_search_enabled": t.web_search_enabled,
+            "web_search_enabled": t.web_search_enabled, "news_enabled": t.news_enabled,
             # the key itself is never sent back to the page, only whether one is saved
             "youtube_api_key_set": bool(t.youtube_api_key)}
 
@@ -321,6 +321,7 @@ class ToolSettings(BaseModel):
     music_folders: list[str] | None = None
     llm_router_enabled: bool | None = None
     web_search_enabled: bool | None = None
+    news_enabled: bool | None = None
     youtube_api_key: str | None = None  # "" removes the saved key
 
 
@@ -355,6 +356,9 @@ async def tool_settings(request: Request, body: ToolSettings):
     if body.web_search_enabled is not None:
         s.store.set_setting("web_search_enabled", body.web_search_enabled)
         s.store.audit("web_search", {}, "setting", f"web_search_enabled={body.web_search_enabled}", True, "ui")
+    if body.news_enabled is not None:
+        s.store.set_setting("news_enabled", body.news_enabled)
+        s.store.audit("news", {}, "setting", f"news_enabled={body.news_enabled}", True, "ui")
     if body.youtube_api_key is not None:
         key = body.youtube_api_key.strip()
         if key and not re.fullmatch(r"[A-Za-z0-9_-]{20,60}", key):

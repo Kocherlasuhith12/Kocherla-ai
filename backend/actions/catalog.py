@@ -167,6 +167,22 @@ class DeviceActions:
         except online.OnlineError as e:
             raise ToolError(str(e), e.code) from None
 
+    # -- news headlines (optional, online) -------------------------------------------------------
+    def news(self, topic: str = "", lang: str = "") -> dict:
+        from ..tools import online
+
+        if not self.reg.news_enabled:
+            raise ToolError("News uses the internet and is turned off. Turn it on in Tools & Permissions.",
+                            "news_off")
+        topic = topic.strip()
+        if lang not in ("en", "te", "hi"):
+            lang = "te" if re.search(r"[\u0C00-\u0C7F]", topic) else "hi" if re.search(r"[\u0900-\u097F]", topic) \
+                else "en"
+        try:
+            return online.news_headlines(topic, lang, limit=5)
+        except online.OnlineError as e:
+            raise ToolError(str(e), e.code) from None
+
     # -- tasks (local to-do list) -------------------------------------------------------------
     def task_add(self, text: str) -> dict:
         text = text.strip()
@@ -278,6 +294,10 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
         Tool("web_search", "Search the web (Wikipedia and DuckDuckGo instant answers) and answer from the results "
              "(uses the internet: sends only the search words; off unless enabled)", {"query": query},
              d.web_search, online=True, category="online"),
+        Tool("news", "Read the latest news headlines, top stories or about a topic, in English, Telugu or "
+             "Hindi (uses the internet: Google News / BBC RSS; off unless enabled)",
+             {"topic": {"type": "string", "maxLength": 100}, "lang": {"type": "string", "enum": ["en", "te", "hi"]}},
+             d.news, online=True, category="online"),
         Tool("task_add", "Add a task to the local to-do list", {"text": {"type": "string", "maxLength": 300}},
              d.task_add, verifies=True, category="productivity"),
         Tool("task_list", "Read the open tasks on the to-do list", {}, d.task_list, category="productivity"),

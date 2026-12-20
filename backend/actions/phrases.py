@@ -125,13 +125,25 @@ P: dict[str, dict[str, str]] = {
     "search_from": {"en": "From {source}: {text}", "te": "వికీపీడియా ప్రకారం: {text}", "hi": "विकिपीडिया के अनुसार: {text}"},
     "search_see_chat": {"en": "I found results; they are in the chat.", "te": "ఫలితాలు దొరికాయి, చాట్‌లో చూడు.",
                         "hi": "नतीजे मिल गए, चैट में देखिए।"},
+    "news": {"en": "Here are the latest headlines from {provider}. {items}",
+             "te": "{provider} నుండి తాజా వార్తలు. {items}", "hi": "{provider} से ताज़ा खबरें। {items}"},
+    "news_topic": {"en": "Here's the latest news about {topic}, from {provider}. {items}",
+                   "te": "{topic} గురించి తాజా వార్తలు, {provider} నుండి. {items}",
+                   "hi": "{topic} की ताज़ा खबरें, {provider} से। {items}"},
 }
+# the Telugu / Hindi voices cannot read Latin script
+_PROVIDER = {"te": {"Google News": "గూగుల్ న్యూస్", "BBC Telugu": "బీబీసీ తెలుగు", "BBC Hindi": "బీబీసీ హిందీ",
+                    "BBC News": "బీబీసీ న్యూస్"},
+             "hi": {"Google News": "गूगल न्यूज़", "BBC Hindi": "बीबीसी हिंदी", "BBC Telugu": "बीबीसी तेलुगु",
+                    "BBC News": "बीबीसी न्यूज़"}}
+_HI_NUM = ["एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ", "दस"]
 KEY_WORDS = {"play_pause": ("play/pause", "ప్లే లేదా పాజ్", "प्ले/पॉज़"), "next": ("next", "నెక్స్ట్", "अगला"),
              "previous": ("previous", "ముందటి", "पिछला"), "stop": ("stop", "స్టాప్", "स्टॉप")}
 
 ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "app_missing", "app_disabled", "app_not_running",
                "youtube_off", "bad_args", "routine_unknown", "unsupported", "brightness_unsupported", "websearch_off",
-               "websearch_offline", "websearch_empty", "youtube_not_found", "task_empty", "task_not_found"}
+               "websearch_offline", "websearch_empty", "youtube_not_found", "task_empty", "task_not_found",
+               "news_off", "news_offline", "news_empty"}
 _YT_WHY = {"youtube_key_invalid": "it was not accepted", "youtube_quota": "today's free quota is used up",
            "youtube_offline": "YouTube could not be reached"}
 
@@ -219,6 +231,8 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return p("task_removed", lang, text=r["task"]["text"])
     if tool == "web_search":
         return search_phrase(r, lang)
+    if tool == "news":
+        return news_phrase(r, lang)
     if tool == "spotify_open":
         return p("spotify", lang, query=r["query"]) if r.get("query") else p("spotify_home", lang)
     if tool == "set_timer":
@@ -278,6 +292,25 @@ def routine_phrase(r: dict, lang: str) -> str:
         parts.append(p("routine_failed", lang, steps=", ".join(failed)) if lang != "te"
                      else "కొన్ని పనులు కుదరలేదు.")
     return " ".join(x for x in parts if x)
+
+
+def news_phrase(r: dict, lang: str, limit: int = 5) -> str:
+    """Headlines read as published (never rewritten), numbered. English names each publisher;
+    Telugu / Hindi do not, because publisher names are in Latin script. The words around the
+    headlines follow the headlines' language ("english news" asked in Telugu is read in English)."""
+    lang = r.get("lang") or lang
+    parts = []
+    for i, it in enumerate(r.get("items", [])[:limit]):
+        title = it["title"].rstrip(" .।")
+        if lang == "te":
+            parts.append(f"{te_number(i + 1)}: {title}.")
+        elif lang == "hi":
+            parts.append(f"{_HI_NUM[i]}: {title}।")
+        else:
+            parts.append(f"{i + 1}. {title}" + (f", from {it['source']}." if it.get("source") else "."))
+    provider = _PROVIDER.get(lang, {}).get(r.get("provider", ""), r.get("provider", ""))
+    key = "news_topic" if r.get("topic") else "news"
+    return p(key, lang, provider=provider, topic=r.get("topic", ""), items=" ".join(parts))
 
 
 def native_search_result(r: dict, lang: str) -> dict | None:

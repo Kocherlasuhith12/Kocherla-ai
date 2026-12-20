@@ -10,6 +10,23 @@ interface Line {
   text: string
   lang?: string
   meta?: string
+  links?: Link[]
+}
+
+interface Link {
+  title: string
+  source: string
+  url: string
+}
+
+/** Headlines / search results of an action, shown as links under the reply (https only). */
+function linksOf(r: { status: string; tool?: string; result?: Record<string, unknown> }): Link[] | null {
+  if (r.status !== 'ok' || !r.result) return null
+  const raw = (r.tool === 'news' ? r.result.items : r.tool === 'web_search' ? r.result.results : null) as
+    | { title: string; source: string; url: string }[]
+    | null
+  const links = (raw ?? []).filter((x) => /^https:\/\//.test(x.url)).map(({ title, source, url }) => ({ title, source, url }))
+  return links.length ? links.slice(0, 5) : null
 }
 
 interface Pending {
@@ -47,6 +64,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
   const client = useRef<VoiceClient | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const pttDown = useRef(false)
+  const pendingLinks = useRef<Link[] | null>(null)
 
   const push = (l: Omit<Line, 'id'>) => setLines((ls) => [...ls.slice(-60), { ...l, id: ++lineId }])
   const appendAssistant = (delta: string) =>
@@ -70,6 +88,9 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
       case 'assistant_done': {
         const m = (e.metrics ?? {}) as Record<string, unknown>
         setLastMetrics(m)
+        // read the ref here, not in the updater: React may run an updater twice
+        const links = pendingLinks.current ?? undefined
+        pendingLinks.current = null
         setLines((ls) => {
           const last = ls[ls.length - 1]
           if (last?.role !== 'assistant') return ls
@@ -81,7 +102,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
           ]
             .filter(Boolean)
             .join(' · ')
-          return [...ls.slice(0, -1), { ...last, meta: meta || 'done' }]
+          return [...ls.slice(0, -1), { ...last, meta: meta || 'done', links }]
         })
         break
       }
@@ -92,8 +113,9 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         setPending({ action_id: e.action_id as string, summary: e.summary as string, risk: e.risk as string })
         break
       case 'tool': {
-        const r = e.result as { status: string }
+        const r = e.result as { status: string; tool?: string; result?: Record<string, unknown> }
         if (r.status !== 'needs_confirmation') setPending(null)
+        pendingLinks.current = linksOf(r)
         break
       }
       case 'memory_saved':
@@ -393,6 +415,19 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
                   }`}
                 >
                   {l.text}
+                  {l.links && (
+                    <ul className="mt-2 space-y-1 border-t border-line pt-2 text-[13px] whitespace-normal">
+                      {l.links.map((k) => (
+                        <li key={k.url} className="flex gap-1.5">
+                          <span className="text-subtle">↗</span>
+                          <a className="min-w-0 hover:underline" href={k.url} target="_blank" rel="noreferrer noopener">
+                            <span className="line-clamp-1">{k.title}</span>
+                            {k.source && <span className="text-[11px] text-subtle">{k.source}</span>}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   {l.meta && <div className={`mt-1 text-[11px] ${l.role === 'user' ? 'opacity-60' : 'text-subtle'}`}>{l.meta}</div>}
                 </div>
               </div>

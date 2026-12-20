@@ -233,6 +233,65 @@ SEARCH_WHERE_HEAD = r"^" + _WHERE + r"\s+"
 SEARCH_WHERE_TAIL = (r"(?:\s+(?:gurinchi|గురించి|ke baare mein|ke bare me|ke bare mein|ke baare me|के बारे में))?"
                      r"(?:\s+" + _WHERE + r")?$")
 
+# -- news headlines --
+NEWS_N = (r"(?:\bnews\b|\bheadlines?\b|\bvarthalu\b|\bvaarthalu\b|\bvartalu\b|\bkhabar\b|\bkhabare?in\b|\bkhabren\b|"
+          r"\bsamachar\b|\bsamaachaar\b|వార్తలు|వార్తల|వార్త|న్యూస్|హెడ్‌?లైన్స్|समाचार|ख़बरें|खबरें|ख़बर|खबर|न्यूज़|न्यूज|"
+          r"हेडलाइंस|हेडलाइन)")
+# talk about the news, not a request for it
+NEWS_TALK = re.compile(r"\b(?:i|i'm|i've|my|we|your|saw|heard|watched|read about|felt|true|fake|real|channel|"
+                       r"channels|paper|papers|newspaper|letter|anchor|reporter|app|website|site|how|why|explain|"
+                       r"meaning|write|good news|bad news|great news|sad news|ela|enduku|kaise|kyon|maine|mujhe)\b|"
+                       r"\bwhat (?:is|does) (?:a|an|fake)\b|ఎలా|ఎందుకు|శుభవార్త|నేను|कैसे|क्यों|खुशखबरी|ख़ुशख़बरी|मैंने|मुझे",
+                       re.I)
+NEWS_LANG = [("te", r"\btelugu\b|తెలుగు|तेलुगु"), ("hi", r"\bhindi\b|హిందీ|हिंदी|हिन्दी"),
+             ("en", r"\benglish\b|ఇంగ్లీష్|इंग्लिश|अंग्रेज़ी|अंग्रेजी")]
+# words around "news" that are not its topic; matched as whole words, longest first
+NEWS_FILLER = sorted((
+    "what's", "whats", "what is", "what are", "tell me", "give me", "read out", "read", "show me", "show", "any",
+    "the", "today's", "todays", "today", "latest", "top", "breaking", "recent", "current", "some", "please", "now",
+    "in", "on", "about", "for", "regarding", "from", "of", "me", "us", "can you", "could you", "you",
+    "cheppu", "cheppandi", "chadhuvu", "chaduvu", "vinipinchu", "vinipinchandi", "enti", "emiti", "ivala", "ivvala",
+    "eeroju", "ee roju", "taaja", "taza", "taaza", "gurinchi", "lo",
+    "sunao", "batao", "dikhao", "padho", "suna do", "bata do", "aaj", "kya", "ki", "ke", "ka", "hai", "hain", "mein",
+    "par", "pe", "ke baare mein", "ke bare me", "ke bare mein",
+    "ఈరోజు", "ఈ రోజు", "ఇవాళ", "నేటి", "తాజా", "ముఖ్యమైన", "ముఖ్య", "చెప్పు", "చెప్పండి", "చదువు", "వినిపించు",
+    "ఏంటి", "ఏమిటి", "గురించి", "లో",
+    "आज", "ताज़ा", "ताजा", "मुख्य", "बड़ी", "सुनाओ", "बताओ", "दिखाओ", "पढ़ो", "क्या", "है", "हैं", "के बारे में", "की",
+    "के", "का", "में", "पर",
+), key=len, reverse=True)
+
+
+def _news_intent(t: str) -> Intent | None:
+    """'news', 'cricket news', 'telugu news cheppu', 'हैदराबाद की खबरें' -> news(topic, lang)."""
+    if not re.search(NEWS_N, t, re.I) or len(t.split()) > 10 or NEWS_TALK.search(t):
+        return None
+    args: dict = {}
+    for code, rx in NEWS_LANG:
+        if re.search(rx, t, re.I):
+            args["lang"] = code
+            t = re.sub(rx, " ", t, flags=re.I)
+            break
+    else:  # the words themselves say which language the headlines should be in
+        if re.search(r"[\u0C00-\u0C7F]|\b(?:varthalu|vaarthalu|vartalu|cheppu|chadhuvu|vinipinchu|eeroju|ivala|"
+                     r"gurinchi|enti)\b", t, re.I):
+            args["lang"] = "te"
+        elif re.search(r"[\u0900-\u097F]|\b(?:khabar|khabrein|khabren|samachar|sunao|batao|aaj|kya)\b", t, re.I):
+            args["lang"] = "hi"
+    rest = re.sub(r"[?.!,।|]+", " ", re.sub(NEWS_N, " ", t, flags=re.I))
+    # "హైదరాబాద్ లో" / "हैदराबाद की": Telugu/Hindi words are not \b-bounded, so check the neighbours
+    # by hand. Longest first, so "ke baare mein" goes before "ke".
+    for f in NEWS_FILLER:
+        # vowel signs are not \w, so the whole Telugu / Devanagari blocks count as word characters
+        rest = re.sub(rf"(?<![\w'\u0C00-\u0C7F\u0900-\u097F]){re.escape(f)}(?![\w'\u0C00-\u0C7F\u0900-\u097F])", " ",
+                      rest, flags=re.I)
+    topic = re.sub(r"\s+", " ", rest).strip(" -:'\"")
+    if len(topic.split()) > 4:  # too much left over: probably a sentence, not a news request
+        return None
+    if topic:
+        args["topic"] = topic
+    return Intent("tool", "news", args)
+
+
 TIMER_N = r"(?:timer|టైమర్|टाइमर)"
 UNIT = (r"(?P<u>sec(?:ond)?s?|min(?:ute)?s?|hours?|hrs?|nimishalu|nimishala|nimisham|minute|ganta|gantalu|gantala|"
         r"ghante|ghanta|సెకన్లు|సెకన్ల|సెకండ్లు|నిమిషాలు|నిమిషాల|నిమిషం|గంటలు|గంటల|గంట|सेकंड|मिनट|घंटे|घंटा)")
@@ -416,6 +475,10 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
             q = re.sub(SEARCH_WHERE_TAIL, "", q, flags=re.I).strip(" ,:-")
             if q and len(q) <= 200:
                 return Intent("tool", "web_search", {"query": q})
+
+    # news headlines (after YouTube: "youtube lo telugu news pettu" plays a video)
+    if it := _news_intent(t):
+        return it
 
     # close an application
     if re.search(CLOSE_V, t, re.I):

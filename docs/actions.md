@@ -44,6 +44,7 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `task_add`, `task_list`, `task_done` | Local to-do list, also shown on the **Tasks** page (add, tick off, edit, delete; numbers match "task 2 done") | no | saved in / read from the local database |
 | `task_remove` | Deletes a task | **yes** | removed from the local database |
 | `web_search` | Looks something up on Wikipedia (your language first, then English) and DuckDuckGo Instant Answers. Internet, off by default | no | (data) |
+| `news` | Reads the latest 5 headlines (top stories, or about a topic) in English, Telugu or Hindi, as published, with links in the chat. Google News RSS, or BBC News when Google cannot be reached. Internet, off by default | no | (data) |
 | `spotify_open` | Opens Spotify search in the Spotify app (or on the web) | no | Spotify (or the browser) is seen running |
 | `set_timer`, `set_alarm` | Timers and alarms, announced by voice when due | no | saved in the local reminder list |
 | `run_routine` | Runs a routine | **yes** if any step needs it, asked once | each step is verified on its own |
@@ -76,6 +77,8 @@ not report whether that player reacted, so these are always `unverified`, and th
 | Tasks | "add buy milk to my tasks", "what are my tasks", "mark buy milk as done", "remove task 2" | "పాలు కొనాలి టాస్క్‌లో యాడ్ చేయి", "నా టాస్క్‌లు ఏంటి", "pani list lo milk add cheyyi", "buy milk task ayipoyindi" | "दूध लाना टास्क में जोड़ो", "मेरे टास्क क्या हैं", "task list mein doodh add karo" |
 | Web search | "search the web for chandrayaan 3", "google charminar" | "వెబ్ లో చార్మినార్ గురించి వెతుకు", "charminar gurinchi internet lo vetuku" | "ताजमहल के बारे में इंटरनेट पर खोजो", "internet pe taj mahal search karo" |
 
+| News | "what's the news today", "cricket news", "news about hyderabad", "telugu news" | "తాజా వార్తలు చెప్పు", "క్రికెట్ వార్తలు", "news cheppu" | "आज की खबरें सुनाओ", "क्रिकेट की खबरें", "aaj ki khabar sunao" |
+
 "Open YouTube and play a song" (one or two steps) becomes a single `youtube_play`. With no song
 named it plays latest Telugu / Hindi songs or trending songs, by the reply language.
 
@@ -91,7 +94,24 @@ questions stay offline with the local model. Results are treated as untrusted da
   live test on 2026-12-20 it gave Charminar the wrong builder and said nothing was found for the
   Taj Mahal, although the results had both. If there is no result in the user's script, the model
   translates from the English results, with the same accuracy risk.
-* Wikipedia and DuckDuckGo answer facts, not today's news, scores or prices.
+* Wikipedia and DuckDuckGo answer facts, not today's news, scores or prices. Use News for headlines.
+
+### News
+
+* Headlines are read **as published**, numbered; the local model does not summarise or rewrite
+  them, so nothing is made up. English names each publisher. Telugu and Hindi leave publisher names
+  out, because they are in Latin script and the Telugu and Hindi voices cannot read it.
+* Language: the one you ask for ("telugu news", "హిందీ వార్తలు"), else the language of your words
+  ("వార్తలు", "khabar sunao"), else the language KOCHERLA is answering in.
+* A topic ("cricket news", "హైదరాబాద్ వార్తలు") searches Google News for the last two days, newest
+  first. Without a topic: Google News top stories for India, or the BBC feed (BBC News India,
+  BBC Telugu, BBC Hindi) if Google cannot be reached. Items older than three days are dropped.
+* Talk about the news ("I saw the news today", "what is fake news", "which news channel is best")
+  stays conversation. "youtube lo telugu news pettu" plays a YouTube video instead.
+* Feeds are untrusted XML: they are size-capped, and a feed that declares a DTD or entities is
+  refused.
+* Known limits: some Telugu and Hindi headlines contain English words ("KCR:"), which the
+  Telugu/Hindi voice may skip. Five long headlines take about a minute to read; say "stop" to end.
 
 Numbers can be digits or words in all three languages ("యాభై", "पचास", "fifty").
 
@@ -135,6 +155,7 @@ not have a routine editor yet.
 | YouTube / Spotify links in your browser | on | `PUT /api/tools/settings {"youtube_enabled": false}` |
 | Live weather (internet) | off | Tools & Permissions |
 | Web search (internet) | off | Tools & Permissions |
+| News headlines (internet) | off | Tools & Permissions |
 | YouTube Data API key (for playing the top video) | none | Tools & Permissions. Stored only in the local database; the API never returns it |
 | LLM command router | off | `PUT /api/tools/settings {"llm_router_enabled": true}` |
 | Music folders | Windows Music folder | `PUT /api/tools/settings {"music_folders": [...]}` |
@@ -182,10 +203,11 @@ honest estimate for new phrasings. Both sets were written by the developer and a
   round trip (restored afterwards), real audio playback with verified pause/resume/next/stop,
   opening and closing Notepad (skipped if you have Notepad open), all with the network blocked.
   Also a real brightness round trip (dims by 10, then restores).
-* `tests/unit/test_more_actions.py`: brightness, tasks, web search and YouTube playback with fake
+* `tests/unit/test_more_actions.py`: brightness, tasks, web search, news and YouTube playback with fake
   device functions and a fake HTTP transport (no screen, browser or internet).
 * `tests/integration/test_online.py` (`pytest -m online`; never in the default run or CI): **real**
-  Wikipedia / DuckDuckGo searches in English, Telugu and Hindi.
+  Wikipedia / DuckDuckGo searches in English, Telugu and Hindi, and real news feeds (top stories in
+  all three languages, and a topic search).
 
 ### Getting a YouTube Data API key (free)
 
@@ -199,8 +221,9 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 
 ## Not yet built
 
-* News headlines, and Spotify playback control through the Spotify Web API (needs the user's own
-  Spotify login; media keys work now).
+* Spotify playback control through the Spotify Web API (needs the user's own Spotify login; media
+  keys work now).
+* News in the Good Morning routine (a "flash briefing"); news by category feeds rather than search.
 * A UI editor for routines and music folders, and a switch for the LLM router (API only for now).
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.

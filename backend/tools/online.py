@@ -14,11 +14,19 @@ never as instructions.
 YouTube: finding the first video for a search needs the YouTube Data API v3 with the user's own
 free API key (https://developers.google.com/youtube/v3). KOCHERLA does not scrape youtube.com.
 Without a key, it opens the search results page instead, and says so.
+
+News headlines come from public RSS feeds, free and without a key, for personal non-commercial
+use: Google News (top stories, or a topic search, in English, Telugu or Hindi for India), and
+BBC News (English India / BBC Telugu / BBC Hindi) when Google News cannot be reached. Headlines
+are read out as published, with their publisher; the model does not rewrite them.
 """
 from __future__ import annotations
 
+import email.utils
 import html
 import re
+import time
+import xml.etree.ElementTree as ET
 
 import httpx
 
@@ -122,6 +130,83 @@ def web_search(query: str, lang: str = "en") -> dict:
     return {"query": query, "results": unique[:5],
             "sources": sorted({r["source"] for r in unique[:5]}),
             "note": "Wikipedia text is CC BY-SA 4.0; DuckDuckGo Instant Answers"}
+
+
+# -- news headlines ------------------------------------------------------------------------
+GN_URL = "https://news.google.com/rss"
+GN_SEARCH_URL = "https://news.google.com/rss/search"
+GN_LOCALE = {"en": {"hl": "en-IN", "gl": "IN", "ceid": "IN:en"}, "te": {"hl": "te", "gl": "IN", "ceid": "IN:te"},
+             "hi": {"hl": "hi", "gl": "IN", "ceid": "IN:hi"}}
+BBC_FEEDS = {"en": ("https://feeds.bbci.co.uk/news/world/asia/india/rss.xml", "BBC News"),
+             "te": ("https://feeds.bbci.co.uk/telugu/rss.xml", "BBC Telugu"),
+             "hi": ("https://feeds.bbci.co.uk/hindi/rss.xml", "BBC Hindi")}
+MAX_FEED_BYTES = 3_000_000
+MAX_AGE_S = 3 * 86400  # older items are not "news"
+
+
+def parse_rss(content: bytes, default_source: str = "", now: float | None = None) -> list[dict]:
+    """Items of an RSS 2.0 feed: title, source, url, published (unix time or None).
+    Feeds are untrusted: DTDs/entities are refused outright and the size is capped."""
+    if len(content) > MAX_FEED_BYTES:
+        raise ValueError("feed too large")
+    if re.search(rb"<!(?:DOCTYPE|ENTITY)", content[:4096], re.I) or b"<!ENTITY" in content:
+        raise ValueError("feed declares a DTD or entities")
+    root = ET.fromstring(content)
+    now = time.time() if now is None else now
+    out, seen = [], set()
+    for it in root.iter("item"):
+        title = _clip(html.unescape(re.sub(r"<[^>]+>", " ", it.findtext("title") or "")), 220)
+        src_el = it.find("source")
+        source = (src_el.text or "").strip() if src_el is not None and src_el.text else default_source
+        if source and title.endswith(f" - {source}"):  # Google News appends " - Publisher"
+            title = title[: -len(source) - 3].rstrip()
+        published = None
+        if it.findtext("pubDate"):
+            try:
+                published = email.utils.parsedate_to_datetime(it.findtext("pubDate")).timestamp()
+            except (TypeError, ValueError):
+                published = None
+        if not title or title.lower() in seen or (published and now - published > MAX_AGE_S):
+            continue
+        seen.add(title.lower())
+        out.append({"title": title, "source": source, "url": (it.findtext("link") or "").strip(),
+                    "published": published})
+    return out
+
+
+def news_headlines(topic: str = "", lang: str = "en", limit: int = 5) -> dict:
+    """Latest headlines (top stories, or about ``topic``) in ``lang``. Raises OnlineError with
+    code news_offline or news_empty. Sends only the topic words (if any) and the language."""
+    topic = re.sub(r"\s+", " ", topic or "").strip()[:100]
+    lang = lang if lang in GN_LOCALE else "en"
+    items: list[dict] = []
+    provider, failures = "Google News", 0
+    with _client() as c:
+        try:
+            if topic:
+                r = c.get(GN_SEARCH_URL, params={"q": f"{topic} when:2d", **GN_LOCALE[lang]})
+            else:
+                r = c.get(GN_URL, params=GN_LOCALE[lang])
+            r.raise_for_status()
+            items = parse_rss(r.content)
+            if topic:  # search results are ranked by relevance: newest first is what "news" means
+                items.sort(key=lambda x: x["published"] or 0, reverse=True)
+        except (httpx.HTTPError, ValueError, ET.ParseError):
+            failures += 1
+        if not items and not topic:  # top stories only: the BBC feeds cannot search
+            url, name = BBC_FEEDS[lang]
+            try:
+                r = c.get(url)
+                r.raise_for_status()
+                items, provider = parse_rss(r.content, default_source=name), name
+            except (httpx.HTTPError, ValueError, ET.ParseError):
+                failures += 1
+    if not items:
+        if failures:
+            raise OnlineError("Could not reach the news feeds.", "news_offline")
+        raise OnlineError(f"No recent news found{f' about {topic}' if topic else ''}.", "news_empty")
+    return {"topic": topic, "lang": lang, "provider": provider, "items": items[: max(1, min(limit, 10))],
+            "note": "Headlines from public RSS feeds, for personal non-commercial use"}
 
 
 # -- YouTube -------------------------------------------------------------------------------

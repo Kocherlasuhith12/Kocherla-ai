@@ -333,6 +333,12 @@ class VoiceSession:
             await self.emit("notice", message=f"Understood as the action '{intent.tool}'.", router="llm")
         if intent is None:
             return False
+        # "news" without a language: headlines in the language KOCHERLA is answering in
+        for step in ([intent.args] if intent.kind == "tool" and intent.tool == "news" else
+                     [s["args"] for s in intent.args.get("steps", []) if s["tool"] == "news"]
+                     if intent.kind == "multi" else []):
+            if lang in ("en", "te", "hi"):
+                step.setdefault("lang", lang)
         if intent.kind == "stop":
             if self.s.media and self.s.media.player.active:
                 await asyncio.to_thread(self.s.media.player.stop, True)  # "stop" also stops music, as on a speaker

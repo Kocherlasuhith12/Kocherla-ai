@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Applies to KOCHERLA AI for Windows, version 0.x. Last updated 2026-12-20.*
+*Applies to KOCHERLA AI for Windows, version 0.x. Last updated 2026-12-21.*
 
 KOCHERLA AI is designed so that your voice, conversations and personal information never
 leave your computer.
@@ -54,6 +54,14 @@ search words to Wikipedia (your language first, then English) and to DuckDuckGo'
 API. The request names the app (KOCHERLA-AI) but carries no account, key, voice or conversation.
 It reaches their servers from your internet address. Ordinary questions are never searched.
 The results are used once to answer and recorded in the local audit log.
+
+**News headlines (optional, off by default).** If you turn on "News headlines" in Tools &
+Permissions, asking for the news ("what's the news", "cricket news", "తాజా వార్తలు", "आज की खबरें")
+fetches Google News' public RSS feed (news.google.com), or the BBC News feed if Google cannot be
+reached. The request contains only the topic words, if you named one, and the language (English,
+Telugu or Hindi, for India). The request names the app (KOCHERLA-AI) but carries no account, key,
+voice or conversation. It reaches their servers from your internet address. Headline links in the
+chat open in your browser only if you click them; the publisher's site then applies its own policy.
 
 **Local actions** (music, volume, apps, timers, routines) use no network at all. This is
 checked by tests that block every non-local connection.

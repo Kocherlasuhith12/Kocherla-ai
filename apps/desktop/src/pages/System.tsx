@@ -107,6 +107,7 @@ interface ToolsInfo {
   available_apps: string[]
   weather_enabled: boolean
   web_search_enabled: boolean
+  news_enabled: boolean
   youtube_api_key_set: boolean
 }
 type ToolsPatch = Partial<Omit<ToolsInfo, 'youtube_api_key_set'>> & { youtube_api_key?: string }
@@ -219,7 +220,20 @@ export function ToolsPage() {
             <p className="mt-1 text-xs text-muted">
               Only when you ask: “search the web for Chandrayaan 3”, “చార్మినార్ గురించి వెతుకు”, “ताजमहल के बारे में खोजो”. Only
               the search words are sent, to Wikipedia and DuckDuckGo Instant Answers (free, no account). The local model then
-              answers from the results. Good for facts; it does not cover today’s news. Wikipedia text is CC BY-SA 4.0.
+              answers from the results. Good for facts; for today’s headlines use News below. Wikipedia text is CC BY-SA 4.0.
+            </p>
+          </div>
+        )}
+        {info && (
+          <div className="mt-3 rounded-xl border border-line bg-contrast/[0.02] p-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="accent-teal" checked={info.news_enabled} onChange={(e) => save({ news_enabled: e.target.checked })} />
+              News headlines <span className="chip border-saffron/40 text-saffron">uses the internet</span>
+            </label>
+            <p className="mt-1 text-xs text-muted">
+              Only when you ask: “what’s the news”, “cricket news”, “తాజా వార్తలు చెప్పు”, “आज की खबरें सुनाओ”. Reads the top
+              headlines as published, from the public Google News feed (BBC News if it cannot be reached), with links in the chat.
+              Only the topic words and the language are sent. Free, no account; for personal, non-commercial use.
             </p>
           </div>
         )}

@@ -3,6 +3,9 @@
 Nothing here touches the screen, the browser or the internet: device functions are replaced by
 fakes, and online lookups get a fake HTTP transport (httpx.MockTransport) with canned answers.
 """
+import email.utils
+import time
+
 import httpx
 import pytest
 
@@ -91,6 +94,30 @@ CASES = [
     ("internet pe taj mahal search karo", "web_search", {"query": "taj mahal"}),
     ("वेब पर ताजमहल के बारे में खोजो", "web_search", {"query": "ताजमहल"}),
     ("google lo ipl score", "web_search", {"query": "ipl score"}),
+    # news headlines
+    ("news", "news", {}),
+    ("what is the news today", "news", {}),
+    ("tell me the latest news", "news", {}),
+    ("can you tell me the news", "news", {}),
+    ("top headlines", "news", {}),
+    ("cricket news", "news", {"topic": "cricket"}),
+    ("news about hyderabad", "news", {"topic": "hyderabad"}),
+    ("what are the headlines in english", "news", {"lang": "en"}),
+    ("telugu news cheppu", "news", {"lang": "te"}),
+    ("news cheppu", "news", {"lang": "te"}),
+    ("varthalu cheppu", "news", {"lang": "te"}),
+    ("తాజా వార్తలు చెప్పు", "news", {"lang": "te"}),
+    ("తెలుగులో వార్తలు చెప్పు", "news", {"lang": "te"}),
+    ("క్రికెట్ వార్తలు", "news", {"lang": "te", "topic": "క్రికెట్"}),
+    ("హైదరాబాద్ వార్తలు", "news", {"lang": "te", "topic": "హైదరాబాద్"}),
+    ("aaj ki khabar sunao", "news", {"lang": "hi"}),
+    ("आज की खबरें", "news", {"lang": "hi"}),
+    ("ताज़ा समाचार सुनाओ", "news", {"lang": "hi"}),
+    ("क्रिकेट की खबरें", "news", {"lang": "hi", "topic": "क्रिकेट"}),
+    ("हैदराबाद के बारे में खबरें", "news", {"lang": "hi", "topic": "हैदराबाद"}),
+    ("hindi news", "news", {"lang": "hi"}),
+    # a news video on YouTube stays YouTube
+    ("youtube lo telugu news pettu", "youtube_play", {"query": "telugu news"}),
 ]
 
 
@@ -103,6 +130,10 @@ def test_new_command_rules(text, tool, args):
 @pytest.mark.parametrize("text", [
     "how to increase brightness in python", "what is a to-do list app", "how do I manage tasks",
     "I watched a youtube video yesterday", "the screen of my phone is broken",
+    # talk about the news is conversation
+    "i saw the news today and felt sad", "what is fake news", "is this news true", "i have good news",
+    "which news channel is the best", "how do newspapers make money", "write a news article about cats",
+    "శుభవార్త చెప్పు", "मैंने आज खबर देखी",
 ])
 def test_conversation_is_not_an_action(text):
     assert parse_command(text) is None
@@ -158,6 +189,85 @@ def test_task_lifecycle(reg):
     assert reg.request("task_list")["result"]["tasks"] == []
     assert reg.request("task_done", {"task": "1"})["code"] == "task_empty"
     assert len(reg.store.list_tasks(include_done=True)) == 2  # done tasks are kept, not deleted
+
+
+# -- news ---------------------------------------------------------------------------------------------
+def _rss(*items: tuple[str, str, str], channel: str = "Google News") -> bytes:
+    body = ""
+    for i, (t, s, d) in enumerate(items):
+        title = f"{t} - {s}" if s else t  # Google News appends " - Publisher"
+        source = f"<source url='https://x.example'>{s}</source>" if s else ""
+        body += (f"<item><title>{title}</title><link>https://news.google.com/rss/articles/{i}</link>"
+                 f"<pubDate>{d}</pubDate>{source}</item>")
+    return f"<?xml version='1.0'?><rss version='2.0'><channel><title>{channel}</title>{body}</channel></rss>".encode()
+
+
+NOW = email.utils.formatdate(time.time() - 3600, usegmt=True)  # an hour ago
+OLD = email.utils.formatdate(time.time() - 20 * 86400, usegmt=True)  # three weeks ago
+
+
+def test_news_is_off_by_default_and_sends_only_topic_and_language(reg, monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(200, content=_rss(("Kohli scores 100", "Sakshi", NOW), ("Old story", "NTV", OLD)))
+
+    fake_http(monkeypatch, handler)
+    assert reg.request("news", {})["code"] == "news_off" and not seen
+    reg.store.set_setting("news_enabled", True)
+    res = reg.request("news", {"topic": "క్రికెట్", "lang": "te"})
+    assert res["status"] == "ok"
+    items = res["result"]["items"]
+    # " - Publisher" is taken off the title, and a 3-week-old item is not news
+    assert [(i["title"], i["source"]) for i in items] == [("Kohli scores 100", "Sakshi")]
+    q = seen[-1].url.params
+    assert seen[-1].url.host == "news.google.com" and q["q"] == "క్రికెట్ when:2d" and q["hl"] == "te"
+    assert set(q) == {"q", "hl", "gl", "ceid"}
+
+
+def test_news_falls_back_to_bbc_and_reports_failures(reg, monkeypatch):
+    reg.store.set_setting("news_enabled", True)
+
+    def google_down(request):
+        if request.url.host == "news.google.com":
+            raise httpx.ConnectError("down")
+        return httpx.Response(200, content=_rss(("मुख्य खबर", "", NOW), channel="BBC Hindi"))
+
+    fake_http(monkeypatch, google_down)
+    res = reg.request("news", {"lang": "hi"})
+    assert res["result"]["provider"] == "BBC Hindi"
+    assert phrases.phrase("news", res, "hi") == "बीबीसी हिंदी से ताज़ा खबरें। एक: मुख्य खबर।"
+
+    def all_down(request):
+        raise httpx.ConnectError("down")
+
+    fake_http(monkeypatch, all_down)
+    assert reg.request("news", {"lang": "en"})["code"] == "news_offline"
+    assert reg.request("news", {"topic": "cricket"})["code"] == "news_offline"  # topics have no BBC fallback
+    fake_http(monkeypatch, lambda r: httpx.Response(200, content=_rss()))
+    assert reg.request("news", {"topic": "zzzz"})["code"] == "news_empty"
+
+
+def test_news_feed_with_entities_is_refused(reg, monkeypatch):
+    reg.store.set_setting("news_enabled", True)
+    bomb = (b"<?xml version='1.0'?><!DOCTYPE r [<!ENTITY a 'aaaaaaaaaa'><!ENTITY b '&a;&a;&a;&a;'>]>"
+            b"<rss><channel><item><title>&b;</title></item></channel></rss>")
+    fake_http(monkeypatch, lambda r: httpx.Response(200, content=bomb))
+    assert reg.request("news", {"topic": "x"})["code"] == "news_offline"
+
+
+def test_news_phrases_read_headlines_as_published():
+    r = {"status": "ok", "result": {"provider": "Google News", "topic": "", "lang": "en", "items": [
+        {"title": "Rescue enters final phase", "source": "Reuters"}, {"title": "Trade deal signed.", "source": ""}]}}
+    assert phrases.phrase("news", r, "en") == ("Here are the latest headlines from Google News. "
+                                               "1. Rescue enters final phase, from Reuters. 2. Trade deal signed.")
+    r["result"].update(lang="te", topic="క్రికెట్", items=[{"title": "కోహ్లీ సెంచరీ", "source": "Sakshi"}])
+    # Telugu: no Latin publisher names, which the Telugu voice cannot read
+    assert phrases.phrase("news", r, "te") == "క్రికెట్ గురించి తాజా వార్తలు, గూగుల్ న్యూస్ నుండి. ఒకటి: కోహ్లీ సెంచరీ."
+    # "english news" asked while KOCHERLA answers in Telugu is read in English
+    r["result"].update(lang="en", topic="", items=[{"title": "Rescue", "source": "Reuters"}])
+    assert phrases.phrase("news", r, "te").startswith("Here are the latest headlines")
 
 
 # -- web search ---------------------------------------------------------------------------------------
