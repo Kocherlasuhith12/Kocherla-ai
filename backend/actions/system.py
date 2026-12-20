@@ -1,0 +1,346 @@
+"""Windows device actions: system volume, applications, browser links and media keys.
+
+Every action reports whether its effect was **verified**:
+* volume: the new level / mute state is read back from Windows Core Audio;
+* opening an app: its process (or window) is seen running afterwards;
+* closing an app: its windows are gone afterwards (apps are asked to close, like clicking X,
+  so they can still ask to save work; nothing is force-killed);
+* links (YouTube, Spotify web): the default browser's process is seen running. The page itself
+  cannot be checked, and the spoken reply says only that it was opened;
+* media keys (for players KOCHERLA does not control): Windows does not report whether a player
+  reacted, so these are always reported as **not verified**.
+
+No shell is used: executables come from a fixed list, URLs are built from fixed templates.
+"""
+from __future__ import annotations
+
+import contextlib
+import os
+import platform
+import re
+import shutil
+import subprocess
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import quote, quote_plus
+
+import psutil
+
+IS_WINDOWS = platform.system() == "Windows"
+
+
+class ActionError(RuntimeError):
+    def __init__(self, message: str, code: str = "") -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def _wait(pred, timeout: float, step: float = 0.15) -> bool:
+    end = time.monotonic() + timeout
+    while True:
+        if pred():
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(step)
+
+
+# -- volume (Windows Core Audio via pycaw) ------------------------------------------------
+@contextlib.contextmanager
+def _com():
+    import comtypes
+
+    init = False
+    try:
+        comtypes.CoInitialize()
+        init = True
+    except OSError:
+        pass  # already initialised in another mode on this thread
+    try:
+        yield
+    finally:
+        if init:
+            comtypes.CoUninitialize()
+
+
+def _endpoint():
+    from pycaw.pycaw import AudioUtilities
+
+    return AudioUtilities.GetSpeakers().EndpointVolume
+
+
+def get_volume() -> dict:
+    if not IS_WINDOWS:
+        raise ActionError("volume control is implemented for Windows only", "unsupported")
+    with _com():
+        ev = _endpoint()
+        return {"level": int(round(ev.GetMasterVolumeLevelScalar() * 100)), "muted": bool(ev.GetMute())}
+
+
+def set_volume(level: int) -> dict:
+    level = max(0, min(100, int(level)))
+    if not IS_WINDOWS:
+        raise ActionError("volume control is implemented for Windows only", "unsupported")
+    with _com():
+        ev = _endpoint()
+        before = int(round(ev.GetMasterVolumeLevelScalar() * 100))
+        ev.SetMasterVolumeLevelScalar(level / 100.0, None)
+        if level > 0 and ev.GetMute():
+            ev.SetMute(0, None)  # "volume 40" while muted should be audible
+        after = int(round(ev.GetMasterVolumeLevelScalar() * 100))
+        muted = bool(ev.GetMute())
+    ok = abs(after - level) <= 1
+    return {"before": before, "level": after, "muted": muted, "verified": ok,
+            "verification": f"Windows reports {after}%" + (" (muted)" if muted else "")}
+
+
+def change_volume(delta: int) -> dict:
+    cur = get_volume()["level"]
+    return set_volume(max(0, min(100, cur + int(delta))))
+
+
+def set_mute(muted: bool) -> dict:
+    if not IS_WINDOWS:
+        raise ActionError("volume control is implemented for Windows only", "unsupported")
+    with _com():
+        ev = _endpoint()
+        ev.SetMute(1 if muted else 0, None)
+        now = bool(ev.GetMute())
+        level = int(round(ev.GetMasterVolumeLevelScalar() * 100))
+    return {"muted": now, "level": level, "verified": now == muted,
+            "verification": "Windows reports " + ("muted" if now else "unmuted")}
+
+
+# -- windows (ctypes) ---------------------------------------------------------------------
+def _top_windows() -> list[tuple[int, int, str, str]]:
+    """Visible top-level windows with a title: (hwnd, pid, title, class)."""
+    if not IS_WINDOWS:
+        return []
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    out: list[tuple[int, int, str, str]] = []
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def cb(hwnd, _):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        n = user32.GetWindowTextLengthW(hwnd)
+        if n == 0:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1)
+        user32.GetWindowTextW(hwnd, buf, n + 1)
+        cls = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, cls, 256)
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        out.append((int(hwnd), int(pid.value), buf.value, cls.value))
+        return True
+
+    user32.EnumWindows(proc(cb), 0)
+    return out
+
+
+# -- applications ------------------------------------------------------------------------
+@dataclass(frozen=True)
+class AppSpec:
+    label: str
+    candidates: tuple[str, ...]  # exe path (env vars allowed), exe name, or URI scheme like "ms-settings:"
+    processes: tuple[str, ...] = ()  # process names that show the app is running
+    window_class: str = ""  # used when the process is always running (File Explorer)
+    uwp: bool = False  # window hosted by ApplicationFrameHost; matched by title
+
+
+APPS: dict[str, AppSpec] = {
+    "notepad": AppSpec("Notepad", ("notepad.exe",), ("notepad.exe",)),
+    "calculator": AppSpec("Calculator", ("calc.exe",), ("calculatorapp.exe", "calculator.exe"), uwp=True),
+    "paint": AppSpec("Paint", ("mspaint.exe",), ("mspaint.exe",)),
+    "explorer": AppSpec("File Explorer", ("explorer.exe",), window_class="CabinetWClass"),
+    "settings": AppSpec("Settings", ("ms-settings:",), ("systemsettings.exe",), uwp=True),
+    "task_manager": AppSpec("Task Manager", ("taskmgr.exe",), ("taskmgr.exe",)),
+    "vscode": AppSpec("VS Code", (r"%LOCALAPPDATA%\Programs\Microsoft VS Code\Code.exe",
+                                  r"%ProgramFiles%\Microsoft VS Code\Code.exe"), ("code.exe",)),
+    "chrome": AppSpec("Chrome", (r"%ProgramFiles%\Google\Chrome\Application\chrome.exe",
+                                 r"%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe",
+                                 r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"), ("chrome.exe",)),
+    "edge": AppSpec("Edge", (r"%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe",
+                             r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"), ("msedge.exe",)),
+    "spotify": AppSpec("Spotify", (r"%APPDATA%\Spotify\Spotify.exe", "spotify:"), ("spotify.exe",)),
+    "camera": AppSpec("Camera", ("microsoft.windows.camera:",), ("windowscamera.exe",), uwp=True),
+}
+_URI = re.compile(r"^[a-z][a-z0-9.+-]*:$", re.I)
+
+
+def _uri_registered(scheme: str) -> bool:
+    if not IS_WINDOWS:
+        return False
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, scheme.rstrip(":")):
+            return True
+    except OSError:
+        return False
+
+
+def resolve_app(app: str) -> str | None:
+    spec = APPS.get(app)
+    if spec is None:
+        return None
+    for c in spec.candidates:
+        if _URI.match(c):
+            if _uri_registered(c):
+                return c
+        elif "\\" in c:
+            p = Path(os.path.expandvars(c))
+            if p.is_file():
+                return str(p)
+        else:
+            found = shutil.which(c) or (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / c)
+            if Path(found).is_file():
+                return str(found)
+    return None
+
+
+def installed_apps() -> list[str]:
+    return [a for a in APPS if resolve_app(a)]
+
+
+def _pids(names: tuple[str, ...]) -> set[int]:
+    want = {n.lower() for n in names}
+    out = set()
+    for p in psutil.process_iter(["name"]):
+        with contextlib.suppress(Exception):
+            if (p.info["name"] or "").lower() in want:
+                out.add(p.pid)
+    return out
+
+
+def _app_windows(spec: AppSpec) -> list[tuple[int, int, str, str]]:
+    pids = _pids(spec.processes) if spec.processes else set()
+    wins = []
+    for w in _top_windows():
+        hwnd, pid, title, cls = w
+        if pid in pids or (spec.window_class and cls == spec.window_class) or \
+                (spec.uwp and cls == "ApplicationFrameWindow" and spec.label.lower() in title.lower()):
+            wins.append(w)
+    return wins
+
+
+def open_app(app: str) -> dict:
+    spec = APPS.get(app)
+    target = resolve_app(app)
+    if spec is None or target is None:
+        raise ActionError(f"'{app}' is not installed on this computer", "app_missing")
+    if not IS_WINDOWS:
+        raise ActionError("application launching is implemented for Windows only", "unsupported")
+    was_running = bool(_pids(spec.processes)) if spec.processes else False
+    wins_before = len(_app_windows(spec)) if spec.window_class else 0
+    if _URI.match(target):
+        os.startfile(target)  # type: ignore[attr-defined]  # noqa: S606 - fixed URI scheme
+    else:
+        subprocess.Popen([target], close_fds=True)  # noqa: S603 - fixed allowlist, no shell, no arguments
+    if spec.window_class:
+        ok = _wait(lambda: len(_app_windows(spec)) > wins_before, 6)
+        note = "a new window appeared" if ok else "no new window was seen"
+    else:
+        ok = _wait(lambda: bool(_pids(spec.processes)), 8)
+        note = ("it was already running" if was_running else "its process started") if ok else "its process was not seen"
+    return {"opened": app, "label": spec.label, "verified": ok, "verification": note}
+
+
+def close_app(app: str) -> dict:
+    spec = APPS.get(app)
+    if spec is None:
+        raise ActionError(f"unknown application '{app}'", "app_missing")
+    if not IS_WINDOWS:
+        raise ActionError("closing applications is implemented for Windows only", "unsupported")
+    wins = _app_windows(spec)
+    if not wins:
+        raise ActionError(f"{spec.label} is not open", "app_not_running")
+    import ctypes
+
+    WM_CLOSE = 0x0010
+    for hwnd, *_ in wins:
+        ctypes.windll.user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+    closed = _wait(lambda: not _app_windows(spec), 6)
+    return {"closed": app, "label": spec.label, "windows": len(wins), "verified": closed,
+            "verification": "its windows are gone" if closed else
+            "it is still open; it may be asking whether to save your work"}
+
+
+# -- browser links -------------------------------------------------------------------------
+def default_browser_exe() -> str | None:
+    if not IS_WINDOWS:
+        return None
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Associations"
+                                                      r"\UrlAssociations\https\UserChoice") as k:
+            prog = winreg.QueryValueEx(k, "ProgId")[0]
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, rf"{prog}\shell\open\command") as k:
+            cmd = winreg.QueryValueEx(k, "")[0]
+    except OSError:
+        return None
+    m = re.match(r'\s*"([^"]+)"|\s*(\S+)', cmd)
+    return (m.group(1) or m.group(2)) if m else None
+
+
+def open_url(url: str) -> dict:
+    """Open an https URL (built from a fixed template) in the default browser."""
+    if not url.startswith("https://"):
+        raise ActionError("only https links can be opened", "bad_url")
+    if not IS_WINDOWS:
+        raise ActionError("opening links is implemented for Windows only", "unsupported")
+    exe = default_browser_exe()
+    os.startfile(url)  # type: ignore[attr-defined]  # noqa: S606 - https URL from a fixed template
+    if exe:
+        name = Path(exe).name
+        ok = _wait(lambda: bool(_pids((name,))), 6)
+        note = f"{Path(exe).stem} is running; the page itself cannot be checked" if ok else f"{name} was not seen running"
+    else:
+        ok, note = False, "the default browser could not be identified"
+    return {"url": url, "verified": ok, "verification": note}
+
+
+def youtube_url(query: str) -> str:
+    q = query.strip()
+    return f"https://www.youtube.com/results?search_query={quote_plus(q)}" if q else "https://www.youtube.com/"
+
+
+def spotify_open(query: str) -> dict:
+    """Show Spotify search results: in the Spotify app if installed (spotify: URI), else on the web."""
+    q = query.strip()
+    if not IS_WINDOWS:
+        raise ActionError("Spotify is implemented for Windows only", "unsupported")
+    if resolve_app("spotify"):
+        uri = f"spotify:search:{quote(q)}" if q else "spotify:"
+        was = bool(_pids(("spotify.exe",)))
+        os.startfile(uri)  # type: ignore[attr-defined]  # noqa: S606 - official spotify: URI scheme
+        ok = _wait(lambda: bool(_pids(("spotify.exe",))), 8)
+        return {"where": "app", "query": q, "verified": ok,
+                "verification": ("Spotify was already running" if was else "Spotify started") if ok
+                else "Spotify was not seen running"}
+    url = f"https://open.spotify.com/search/{quote(q)}" if q else "https://open.spotify.com/"
+    return {"where": "web", "query": q, **open_url(url)}
+
+
+# -- media keys (for players KOCHERLA does not control) ----------------------------------------
+_VK = {"play_pause": 0xB3, "next": 0xB0, "previous": 0xB1, "stop": 0xB2}
+
+
+def media_key(key: str) -> dict:
+    if key not in _VK:
+        raise ActionError(f"unknown media key '{key}'", "bad_key")
+    if not IS_WINDOWS:
+        raise ActionError("media keys are implemented for Windows only", "unsupported")
+    import ctypes
+
+    ext, up = 0x0001, 0x0002
+    ctypes.windll.user32.keybd_event(_VK[key], 0, ext, 0)
+    ctypes.windll.user32.keybd_event(_VK[key], 0, ext | up, 0)
+    return {"key": key, "verified": False,
+            "verification": "media key sent; Windows does not report whether a player reacted"}

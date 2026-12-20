@@ -1,14 +1,19 @@
-"""Permission-controlled local tools.
+"""Action Engine core: permission-controlled, schema-validated, verified tools.
 
 Rules
 -----
-* No arbitrary shell execution. Applications are launched only from an
-  allowlist of fixed executables, with no user-supplied arguments.
-* File tools work only inside folders the user approved in Settings.
-* Tools marked ``confirm=True`` never run directly: ``request`` returns a
-  pending action that must be approved with ``confirm(action_id)`` within
-  2 minutes, from the KOCHERLA UI or by voice ("yes" / "avunu" / "haan").
-* Every request, confirmation, refusal and result is written to the audit log.
+* No arbitrary shell execution. Applications are launched only from a fixed list of
+  executables (backend/actions/system.py) that the user enables, with no user-supplied arguments.
+* File tools work only inside folders the user approved.
+* Every call's arguments are validated against the tool's schema before anything runs.
+* Tools marked ``confirm=True`` (or whose ``confirm_if`` says so for the given arguments) never
+  run directly: ``request`` returns a pending action that must be approved with
+  ``confirm(action_id)`` within 2 minutes, from the UI or by voice ("yes" / "avunu" / "haan").
+* Tools with ``verifies=True`` check their own effect (volume read back, process seen, audio
+  position moving...). The engine reports such a call as ``ok`` only when the tool says it was
+  verified; otherwise the status is ``unverified``, and replies never claim success.
+* Internet tools (``online=True``) run only when their own setting allows it.
+* Every request, confirmation, refusal, error and result is written to the audit log.
 """
 from __future__ import annotations
 
@@ -18,7 +23,7 @@ import operator
 import os
 import platform
 import shutil
-import subprocess
+import threading
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -27,20 +32,10 @@ from typing import Any, Callable
 
 import psutil
 
+from ..actions.schema import SchemaError, function_spec, normalise, required_params, validate
 from ..memory.store import Store
 
 PENDING_TTL_S = 120
-
-# Fixed executables only. Users can enable/disable entries; they cannot add
-# arbitrary commands through the API.
-WINDOWS_APPS = {
-    "notepad": ["notepad.exe"],
-    "calculator": ["calc.exe"],
-    "paint": ["mspaint.exe"],
-    "explorer": ["explorer.exe"],
-    "settings": ["explorer.exe", "ms-settings:"],
-    "task_manager": ["taskmgr.exe"],
-}
 
 
 class ToolError(RuntimeError):
@@ -53,10 +48,21 @@ class ToolError(RuntimeError):
 class Tool:
     name: str
     description: str
-    params: dict[str, str]
+    params: dict[str, Any]
     fn: Callable[..., Any]
     confirm: bool = False
     risk: str = "safe"  # safe | sensitive | destructive
+    verifies: bool = False  # fn returns {"verified": bool, "verification": str, ...}
+    online: bool = False  # reaches the internet (only when its setting allows)
+    category: str = "general"
+    confirm_if: Callable[[dict], bool] | None = None
+    summarize: Callable[[dict], str] | None = None
+    routable: bool = True  # offered to the LLM intent router
+    required: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.params = normalise(self.params)
+        self.required = required_params(self.fn)
 
 
 @dataclass
@@ -102,8 +108,12 @@ class ToolRegistry:
         self.store = store
         self.pending: dict[str, PendingAction] = {}
         self.tools: dict[str, Tool] = {}
+        self._ctx = threading.local()
         for t in self._builtin():
-            self.tools[t.name] = t
+            self.register(t)
+
+    def register(self, tool: Tool) -> None:
+        self.tools[tool.name] = tool
 
     # -- configuration ----------------------------------------------------------
     @property
@@ -119,6 +129,16 @@ class ToolRegistry:
         """Internet tool: off unless the user turns it on in Tools & Permissions."""
         return bool(self.store.get_setting("weather_enabled", False))
 
+    @property
+    def youtube_enabled(self) -> bool:
+        """Opens youtube.com in the user's own browser, only when asked. On by default."""
+        return bool(self.store.get_setting("youtube_enabled", True))
+
+    @property
+    def confirmed(self) -> bool:
+        """True while a tool runs after the user confirmed it (used by routines)."""
+        return bool(getattr(self._ctx, "confirmed", False))
+
     def _inside_approved(self, p: str | Path) -> Path:
         path = Path(p).expanduser().resolve()
         for root in self.approved_folders:
@@ -132,22 +152,36 @@ class ToolRegistry:
     # -- tool implementations -----------------------------------------------------
     def _builtin(self) -> list[Tool]:
         return [
-            Tool("get_time", "Current local date and time", {}, self._get_time),
-            Tool("calculate", "Evaluate an arithmetic expression", {"expression": "str"}, self._calc),
-            Tool("system_info", "CPU, memory, disk and battery status", {}, self._sysinfo),
-            Tool("create_note", "Save a local note", {"title": "str", "body": "str"}, self._note),
-            Tool("list_notes", "List saved notes", {}, lambda: self.store.list_notes()),
-            Tool("set_reminder", "Create a local reminder after N minutes", {"text": "str", "minutes": "float"},
-                 self._reminder),
-            Tool("open_app", "Open an approved application", {"app": "str"}, self._open_app,
-                 confirm=True, risk="sensitive"),
+            Tool("get_time", "Current local date and time", {}, self._get_time, category="info"),
+            Tool("calculate", "Evaluate an arithmetic expression",
+                 {"expression": {"type": "string", "maxLength": 200}}, self._calc, category="info"),
+            Tool("system_info", "CPU, memory, disk and battery status", {}, self._sysinfo, category="info"),
+            Tool("create_note", "Save a local note", {"title": {"type": "string", "maxLength": 200},
+                                                      "body": {"type": "string", "maxLength": 20000}},
+                 self._note, category="productivity"),
+            Tool("list_notes", "List saved notes", {}, lambda: self.store.list_notes(), category="productivity",
+                 routable=False),
+            Tool("set_reminder", "Create a local reminder after N minutes",
+                 {"text": {"type": "string", "maxLength": 300},
+                  "minutes": {"type": "number", "minimum": 1, "maximum": 43200}},
+                 self._reminder, category="productivity"),
+            Tool("open_app", "Open an approved application",
+                 {"app": {"type": "string", "maxLength": 40}}, self._open_app,
+                 confirm=True, risk="sensitive", verifies=True, category="apps",
+                 summarize=lambda a: f"open {a.get('app', '')}"),
             Tool("get_weather", "Live weather for a city (uses the internet: sends only the city name to "
-                 "Open-Meteo; off unless enabled)", {"city": "str", "day": "str"}, self._weather),
-            Tool("search_files", "Search file names in approved folders", {"query": "str"}, self._search),
-            Tool("open_file", "Open a file in an approved folder with its default app", {"path": "str"},
-                 self._open_file, confirm=True, risk="sensitive"),
-            Tool("move_file", "Move/rename a file within approved folders", {"src": "str", "dst": "str"},
-                 self._move, confirm=True, risk="destructive"),
+                 "Open-Meteo; off unless enabled)",
+                 {"city": {"type": "string", "maxLength": 80},
+                  "day": {"type": "string", "enum": ["today", "tomorrow"]}},
+                 self._weather, online=True, category="online"),
+            Tool("search_files", "Search file names in approved folders",
+                 {"query": {"type": "string", "maxLength": 200}}, self._search, category="files"),
+            Tool("open_file", "Open a file in an approved folder with its default app",
+                 {"path": {"type": "string", "maxLength": 1000}},
+                 self._open_file, confirm=True, risk="sensitive", category="files", routable=False),
+            Tool("move_file", "Move/rename a file within approved folders",
+                 {"src": {"type": "string", "maxLength": 1000}, "dst": {"type": "string", "maxLength": 1000}},
+                 self._move, confirm=True, risk="destructive", category="files", routable=False),
         ]
 
     def _get_time(self) -> dict:
@@ -196,13 +230,14 @@ class ToolRegistry:
         return w
 
     def _open_app(self, app: str) -> dict:
+        from ..actions import system
+
         app = app.lower().strip().replace(" ", "_")
-        if app not in WINDOWS_APPS or app not in self.enabled_apps:
-            raise ToolError(f"'{app}' is not in your approved applications")
-        if platform.system() != "Windows":
-            raise ToolError("application launching is only implemented for Windows")
-        subprocess.Popen(WINDOWS_APPS[app], close_fds=True)  # noqa: S603 - fixed allowlist, no shell
-        return {"opened": app}
+        if app not in system.APPS:
+            raise ToolError(f"'{app}' is not an application KOCHERLA can open", "app_missing")
+        if app not in self.enabled_apps:
+            raise ToolError(f"'{app}' is not in your approved applications", "app_disabled")
+        return system.open_app(app)
 
     def _search(self, query: str) -> dict:
         q = query.lower().strip()
@@ -235,26 +270,48 @@ class ToolRegistry:
         shutil.move(str(s), str(d))
         return {"moved": str(s), "to": str(d)}
 
-    # -- execution -------------------------------------------------------------------
+    # -- description ------------------------------------------------------------------
     def describe(self) -> list[dict]:
-        return [{"name": t.name, "description": t.description, "params": t.params,
-                 "requires_confirmation": t.confirm, "risk": t.risk} for t in self.tools.values()]
+        return [{"name": t.name, "description": t.description, "params": t.params, "required": t.required,
+                 "requires_confirmation": t.confirm or t.confirm_if is not None, "risk": t.risk,
+                 "verifies": t.verifies, "online": t.online, "category": t.category} for t in self.tools.values()]
+
+    def function_specs(self, routable_only: bool = False) -> list[dict]:
+        """Tool schemas in the OpenAI / MCP function format."""
+        return [function_spec(t.name, t.description, t.params, t.required)
+                for t in self.tools.values() if t.routable or not routable_only]
+
+    # -- execution -------------------------------------------------------------------
+    def check(self, name: str, args: dict | None) -> tuple[Tool, dict]:
+        """Validate a call without running it."""
+        tool = self.tools.get(name)
+        if tool is None:
+            raise ToolError(f"unknown tool '{name}'", "unknown_tool")
+        try:
+            return tool, validate(args or {}, tool.params, tool.required)
+        except SchemaError as e:
+            raise ToolError(str(e), "bad_args") from None
+
+    def needs_confirmation(self, tool: Tool, args: dict) -> bool:
+        return tool.confirm or bool(tool.confirm_if and tool.confirm_if(args))
 
     def request(self, name: str, args: dict | None = None, origin: str = "api") -> dict:
         args = args or {}
-        tool = self.tools.get(name)
-        if tool is None:
-            self.store.audit(name, args, "rejected", "unknown tool", False, origin)
-            raise ToolError(f"unknown tool '{name}'")
-        unknown = set(args) - set(tool.params)
-        if unknown:
-            raise ToolError(f"unexpected arguments: {sorted(unknown)}")
-        if tool.confirm:
+        try:
+            tool, args = self.check(name, args)
+        except ToolError as e:
+            self.store.audit(name, args if isinstance(args, dict) else {}, "rejected", str(e), False, origin)
+            if e.code == "unknown_tool":
+                raise
+            return {"status": "error", "tool": name, "error": str(e), "code": e.code, "args": args}
+        if self.needs_confirmation(tool, args):
             self._expire()
-            pa = PendingAction(uuid.uuid4().hex[:12], name, args, f"{tool.description}: {args}", origin)
+            summary = tool.summarize(args) if tool.summarize else f"{tool.description}: {args}"
+            pa = PendingAction(uuid.uuid4().hex[:12], name, args, summary, origin)
             self.pending[pa.id] = pa
             self.store.audit(name, args, "pending_confirmation", pa.id, False, origin)
-            return {"status": "needs_confirmation", "action_id": pa.id, "summary": pa.summary, "risk": tool.risk}
+            return {"status": "needs_confirmation", "action_id": pa.id, "summary": pa.summary, "risk": tool.risk,
+                    "tool": name, "args": args}
         return self._execute(tool, args, confirmed=False, origin=origin)
 
     def confirm(self, action_id: str, approve: bool = True) -> dict:
@@ -267,20 +324,59 @@ class ToolRegistry:
             return {"status": "declined", "tool": pa.tool}
         return self._execute(self.tools[pa.tool], pa.args, confirmed=True, origin=pa.origin)
 
+    def run_step(self, name: str, args: dict, origin: str, confirmed: bool) -> dict:
+        """Run one step of an already-approved multi-step action (routine, multi-command).
+
+        A step that needs confirmation runs only when the whole action was confirmed.
+        """
+        try:
+            tool, args = self.check(name, args)
+        except ToolError as e:
+            self.store.audit(name, args, "rejected", str(e), confirmed, origin)
+            return {"status": "error", "tool": name, "error": str(e), "code": e.code, "args": args}
+        if self.needs_confirmation(tool, args) and not confirmed:
+            self.store.audit(name, args, "rejected", "needs confirmation", False, origin)
+            return {"status": "error", "tool": name, "error": "needs confirmation", "code": "needs_confirmation",
+                    "args": args}
+        return self._execute(tool, args, confirmed=confirmed, origin=origin)
+
     def _execute(self, tool: Tool, args: dict, confirmed: bool, origin: str) -> dict:
+        from ..actions.system import ActionError
+
+        prev = getattr(self._ctx, "confirmed", False)
+        self._ctx.confirmed = confirmed
         try:
             result = tool.fn(**args)
-        except ToolError as e:
+        except (ToolError, ActionError) as e:
             self.store.audit(tool.name, args, "error", str(e), confirmed, origin)
-            return {"status": "error", "tool": tool.name, "error": str(e), "code": e.code}
+            return {"status": "error", "tool": tool.name, "error": str(e), "code": e.code, "args": args}
         except Exception as e:  # noqa: BLE001
             self.store.audit(tool.name, args, "error", f"{type(e).__name__}: {e}", confirmed, origin)
-            return {"status": "error", "tool": tool.name, "error": f"{type(e).__name__}: {e}"}
-        self.store.audit(tool.name, args, "ok", str(result), confirmed, origin)
-        return {"status": "ok", "tool": tool.name, "result": result}
+            return {"status": "error", "tool": tool.name, "error": f"{type(e).__name__}: {e}", "code": "",
+                    "args": args}
+        finally:
+            self._ctx.confirmed = prev
+        verified, note = True, ""
+        if tool.verifies:
+            verified = bool(isinstance(result, dict) and result.get("verified"))
+            note = str(result.get("verification", "")) if isinstance(result, dict) else "no verification reported"
+        status = "ok" if verified else "unverified"
+        self.store.audit(tool.name, args, status, (f"[{note}] " if note else "") + str(result), confirmed, origin)
+        return {"status": status, "tool": tool.name, "result": result, "verified": verified,
+                "verification": note, "args": args}
 
     def _expire(self) -> None:
         now = time.time()
         for k in [k for k, p in self.pending.items() if now - p.created > PENDING_TTL_S]:
             p = self.pending.pop(k)
             self.store.audit(p.tool, p.args, "expired", "confirmation timed out", False, p.origin)
+
+
+# Kept for compatibility: application names KOCHERLA knows (see backend/actions/system.py).
+def _known_apps() -> dict[str, list[str]]:
+    from ..actions.system import APPS
+
+    return {k: list(v.candidates) for k, v in APPS.items()}
+
+
+WINDOWS_APPS = _known_apps()

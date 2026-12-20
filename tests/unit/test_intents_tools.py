@@ -60,7 +60,7 @@ def test_sensitive_tool_requires_confirmation_and_is_audited(reg):
     r = reg.request("open_app", {"app": "not_allowed_app"})
     assert r["status"] == "needs_confirmation"
     out = reg.confirm(r["action_id"], approve=True)
-    assert out["status"] == "error" and "approved" in out["error"]
+    assert out["status"] == "error" and out["code"] in ("app_missing", "app_disabled")
     statuses = [e["status"] for e in reg.store.audit_entries()]
     assert statuses == ["error", "pending_confirmation"]
 

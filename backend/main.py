@@ -29,7 +29,7 @@ UI_DIST = Path(__file__).resolve().parent.parent / "apps" / "desktop" / "dist"
 async def _reminder_loop(app: FastAPI) -> None:
     s = app.state.services
     while True:
-        await asyncio.sleep(15)
+        await asyncio.sleep(2)  # timers need to fire close to on time
         try:
             for r in s.store.due_reminders():
                 lang = detect_language(r["text"]).language
@@ -58,6 +58,8 @@ async def lifespan(app: FastAPI):
     tool_server.app.state.services = services
     tasks = [asyncio.create_task(_reminder_loop(app)), asyncio.create_task(_idle_unload_loop(app))]
     yield
+    if services.media:
+        services.media.player.stop(wait=True)
     for t in tasks:
         t.cancel()
         with contextlib.suppress(asyncio.CancelledError):

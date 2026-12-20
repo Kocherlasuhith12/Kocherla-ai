@@ -93,8 +93,9 @@ def parse_intent(text: str) -> Intent | None:
         return Intent("tool", "get_weather", {"city": extract_city(t),
                                               "day": "tomorrow" if TOMORROW.search(t) else "today"})
     if OPEN_VERB.search(t):
-        low = t.lower()
-        for app, names in APP_NAMES.items():
-            if any(n.lower() in low for n in names):
-                return Intent("tool", "open_app", {"app": app})
+        from ..actions.commands import _app_in  # one app vocabulary for open and close
+
+        app = _app_in(t)
+        if app:
+            return Intent("tool", "open_app", {"app": app})
     return None

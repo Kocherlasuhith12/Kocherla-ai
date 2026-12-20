@@ -36,6 +36,14 @@ The internet is used only when **you** start a download:
 These requests contain only the name of the file being downloaded. Downloads are checked
 against pinned checksums.
 
+**YouTube and Spotify (when you ask).** "Play … on YouTube" or "… on Spotify" opens the search
+in your own browser or the Spotify app. Your search words then go to YouTube or Spotify, under
+their privacy policies, as if you had typed them yourself. KOCHERLA itself sends nothing to them.
+This can be turned off (`youtube_enabled`, see docs/actions.md).
+
+**Local actions** (music, volume, apps, timers, routines) use no network at all. This is
+checked by tests that block every non-local connection.
+
 **Live weather (optional, off by default).** If you turn on "Live weather" in Tools &
 Permissions, asking for the weather sends the city name to Open-Meteo's geocoding service and
 the city's coordinates to its forecast service (open-meteo.com). Nothing else is sent: no

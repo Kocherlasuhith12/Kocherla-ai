@@ -40,6 +40,10 @@ from ..speech.stt.whisper_stt import STTUnavailable
 from ..speech.tts.piper_tts import TTSUnavailable, script_language
 from ..speech.vad import FRAME, SR, EndpointConfig, Endpointer, StreamingVAD, pcm16_to_float
 from ..speech.wakeword import WAKE_PROMPT, match_wake
+from ..actions.phrases import confirm_summary
+from ..actions.phrases import phrase as action_phrase
+from ..actions.router import RouteContext, route
+from ..tools.registry import ToolError
 from .intents import parse_intent
 from .templates import say
 
@@ -106,6 +110,7 @@ class VoiceSession:
         self.audio_seq = 0
         self.played_seq = 0  # last audio chunk the client reports as fully played
         self.pending_action: str | None = None
+        self.pending_multi: dict | None = None
         self.conversation_id: str | None = None
         self.notified_missing: set[str] = set()
         self.closed = False
@@ -122,6 +127,9 @@ class VoiceSession:
     async def set_state(self, state: str) -> None:
         if state != self.state:
             self.state = state
+            if self.s.media is not None:
+                # lower the music while the user talks to KOCHERLA and while it answers
+                self.s.media.player.duck(state in ("listening", "thinking", "speaking"))
             if state == "listening":
                 self.listen_deadline = time.monotonic() + self.cfg.follow_up_s
             await self.emit("state", state=state, wake=self.cfg.wake_enabled)
@@ -306,20 +314,40 @@ class VoiceSession:
         await self.emit("stt", **tr.to_dict())
         return tr.text, tr.language
 
+    def _route_ctx(self) -> RouteContext:
+        p = self.s.media.player if self.s.media else None
+        return RouteContext(routines=self.s.devices.routines() if self.s.devices else [],
+                            player_active=bool(p and p.active), player_paused=bool(p and p.state == "paused"))
+
     async def _handle_intent(self, text: str, lang: str, turn: Turn) -> bool:
-        intent = parse_intent(text)
+        llm = self.s.llm_router if self.s.llm_router_enabled else None
+        intent, how = await route(text, self._route_ctx(), llm)
+        turn.metrics["router"] = how
+        if how == "llm" and self.s.llm_router:
+            turn.metrics["router_s"] = self.s.llm_router.last.get("latency_s")
+            try:
+                self.s.tools.check(intent.tool, intent.args)
+            except ToolError:
+                return False  # the model picked an invalid action: treat the text as conversation
+            await self.emit("notice", message=f"Understood as the action '{intent.tool}'.", router="llm")
         if intent is None:
             return False
         if intent.kind == "stop":
+            if self.s.media and self.s.media.player.active:
+                await asyncio.to_thread(self.s.media.player.stop, True)  # "stop" also stops music, as on a speaker
             await self.set_state("idle")
             return True
         if intent.kind in ("confirm", "deny"):
-            if self.pending_action is None:
+            pending = self.pending_action or (self.pending_multi or {}).get("id")
+            if pending is None:
                 if intent.kind == "deny":
                     await self.set_state("idle")
                     return True
                 return False  # a bare "ok"/"yes" with nothing pending is conversation
-            await self._resolve_confirmation(self.pending_action, intent.kind == "confirm", lang)
+            await self._resolve_confirmation(pending, intent.kind == "confirm", lang)
+            return True
+        if intent.kind == "multi":
+            await self._run_multi(intent.args["steps"], lang, turn, text)
             return True
         if intent.kind == "remember":
             if not self.s.memory_enabled:
@@ -335,43 +363,69 @@ class VoiceSession:
         await self.emit("tool", request={"tool": intent.tool, "args": intent.args}, result=res)
         if res["status"] == "needs_confirmation":
             self.pending_action = res["action_id"]
-            summary = f"open {intent.args.get('app', '')}".strip() if intent.tool == "open_app" else res["summary"]
+            summary = confirm_summary(intent.tool, intent.args, lang, self._routine_name(intent))
             await self.emit("confirm_required", action_id=res["action_id"], summary=res["summary"], risk=res["risk"])
             await self._reply_fixed(say("confirm", lang, summary=summary), lang, turn, text)
             return True
         await self._reply_fixed(self._tool_phrase(intent.tool, res, lang), lang, turn, text)
         return True
 
-    def _tool_phrase(self, tool: str, res: dict, lang: str) -> str:
-        if res["status"] != "ok":
-            code = res.get("code", "")
-            if code.startswith("weather_"):
-                return say(code, lang, error=res.get("error", ""))
-            return say("tool_error", lang, error=res.get("error", ""))
-        r = res["result"]
-        if tool == "get_weather":
-            from ..tools.weather import describe
+    def _routine_name(self, intent) -> str:
+        if intent.tool != "run_routine" or not self.s.devices:
+            return ""
+        rid = intent.args.get("routine", "")
+        return next((r["name"] for r in self.s.devices.routines() if r["id"] == rid), rid)
 
-            return describe(r, lang)
-        if tool == "get_time":
-            return say("time", lang, **r)
-        if tool == "calculate":
-            return say("calc", lang, **r)
-        if tool == "create_note":
-            return say("note", lang)
-        if tool == "set_reminder":
-            return say("reminder", lang, **r)
-        if tool == "open_app":
-            return say("opened", lang, app=r.get("opened", ""))
-        return say("done", lang)
+    def _tool_phrase(self, tool: str, res: dict, lang: str) -> str:
+        return action_phrase(tool, res, lang)
+
+    async def _run_multi(self, steps: list[dict], lang: str, turn: Turn, text: str, confirmed: bool = False) -> None:
+        """Several commands in one utterance; asks once if any step needs confirmation."""
+        if not confirmed:
+            needs = []
+            for st in steps:
+                try:
+                    tool, args = self.s.tools.check(st["tool"], st["args"])
+                except ToolError:
+                    continue  # reported when the step runs
+                if self.s.tools.needs_confirmation(tool, args):
+                    needs.append(st)
+            if needs:
+                self.pending_multi = {"id": "multi-" + uuid.uuid4().hex[:10], "steps": steps}
+                summary = confirm_summary("multi", {"steps": steps}, lang)
+                await self.emit("confirm_required", action_id=self.pending_multi["id"], risk="sensitive",
+                                summary="; ".join(f"{s['tool']} {s['args']}" for s in steps))
+                if turn is not None:
+                    await self._reply_fixed(say("confirm", lang, summary=summary), lang, turn, text)
+                return
+        phrases = []
+        for st in steps:
+            res = await asyncio.to_thread(self.s.tools.run_step, st["tool"], st["args"], "voice:multi", confirmed)
+            await self.emit("tool", request=st, result=res)
+            phrases.append(self._tool_phrase(st["tool"], res, lang))
+        reply = " ".join(phrases)
+        if turn is not None:
+            await self._reply_fixed(reply, lang, turn, text)
+        else:
+            await self._speak_short(reply, lang)
 
     async def _resolve_confirmation(self, action_id: str | None, approve: bool, lang: str) -> None:
         if not action_id:
             await self._speak_short(say("nothing_pending", lang), lang)
             return
+        multi = self.pending_multi if self.pending_multi and self.pending_multi["id"] == action_id else None
+        if multi is not None:
+            self.pending_multi = None
+            if not approve:
+                self.s.store.audit("multi", {"steps": multi["steps"]}, "declined", "user declined", False, "voice")
+                await self._speak_short(say("declined", lang), lang)
+                return
+            await self._run_multi(multi["steps"], lang, None, "", confirmed=True)
+            return
         self.pending_action = None
         try:
-            res = self.s.tools.confirm(action_id, approve)
+            # in a thread: confirmed actions (opening an app) wait to verify their effect
+            res = await asyncio.to_thread(self.s.tools.confirm, action_id, approve)
         except Exception as e:  # noqa: BLE001
             await self.emit("error", where="confirm", message=str(e))
             return

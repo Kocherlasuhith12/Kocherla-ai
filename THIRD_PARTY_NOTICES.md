@@ -65,6 +65,10 @@ Apache-2.0) is not a runtime dependency.
 | onnxruntime | MIT |
 | av (PyAV) | BSD-3-Clause; bundles FFmpeg (LGPL-2.1+) and libmp3lame (LGPL) as shared libraries |
 | piper-tts | GPL-3.0-or-later (piper1-gpl) — **see note below** |
+| sounddevice (bundles PortAudio, MIT) | MIT |
+| pycaw | MIT |
+| comtypes | MIT |
+| cffi, pycparser (sounddevice dependencies) | MIT / BSD-3-Clause |
 | pypdf | BSD-3-Clause |
 | python-docx | MIT |
 | pytest, pytest-asyncio (dev) | MIT / Apache-2.0 |

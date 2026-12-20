@@ -1,0 +1,1510 @@
+{
+  "summary": {
+    "commands": 88,
+    "commands_correct": 88,
+    "conversation": 13,
+    "false_actions": 0,
+    "by_group": {
+      "conversation": {
+        "n": 13,
+        "correct": 13
+      },
+      "en/script": {
+        "n": 38,
+        "correct": 38
+      },
+      "hi/mixed": {
+        "n": 2,
+        "correct": 2
+      },
+      "hi/roman": {
+        "n": 7,
+        "correct": 7
+      },
+      "hi/script": {
+        "n": 13,
+        "correct": 13
+      },
+      "te/mixed": {
+        "n": 2,
+        "correct": 2
+      },
+      "te/roman": {
+        "n": 10,
+        "correct": 10
+      },
+      "te/script": {
+        "n": 16,
+        "correct": 16
+      }
+    },
+    "routed_by": {
+      "rules": 88,
+      "llm": 0,
+      "none": 13
+    },
+    "llm_calls": 0,
+    "llm_latency_median_s": null,
+    "llm_latency_max_s": null
+  },
+  "rows": [
+    {
+      "text": "play some music",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": ""
+        }
+      },
+      "got": "tool:media_play{'query': '', 'shuffle': True}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "play arijit singh songs",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": "arijit singh"
+        }
+      },
+      "got": "tool:media_play{'query': 'arijit singh', 'shuffle': False}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "put on some lofi music",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": "lofi"
+        }
+      },
+      "got": "tool:media_play{'query': 'lofi', 'shuffle': False}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "pause the music",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "pause"
+        }
+      },
+      "got": "tool:media_control{'action': 'pause'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "pause",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "pause"
+        }
+      },
+      "got": "tool:media_control{'action': 'pause'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "resume",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "resume"
+        }
+      },
+      "got": "tool:media_control{'action': 'resume'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "next song",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "next"
+        }
+      },
+      "got": "tool:media_control{'action': 'next'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "skip this song",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "next"
+        }
+      },
+      "got": "tool:media_control{'action': 'next'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "play the previous song",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "previous"
+        }
+      },
+      "got": "tool:media_control{'action': 'previous'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "stop the music",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "stop"
+        }
+      },
+      "got": "tool:media_control{'action': 'stop'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "what's playing?",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "media_status",
+        "args": {}
+      },
+      "got": "tool:media_status{}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "play believer on youtube",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "youtube_open",
+        "args": {
+          "query": "believer"
+        }
+      },
+      "got": "tool:youtube_open{'query': 'believer'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "search youtube for python tutorials",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "youtube_open",
+        "args": {
+          "query": "python tutorials"
+        }
+      },
+      "got": "tool:youtube_open{'query': 'python tutorials'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "open youtube",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "youtube_open",
+        "args": {
+          "query": ""
+        }
+      },
+      "got": "tool:youtube_open{'query': ''}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "play shape of you on spotify",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "spotify_open",
+        "args": {
+          "query": "shape of you"
+        }
+      },
+      "got": "tool:spotify_open{'query': 'shape of you'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "volume up",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": 10
+        }
+      },
+      "got": "tool:volume_change{'delta': 10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "turn the volume down",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": -10
+        }
+      },
+      "got": "tool:volume_change{'delta': -10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "set volume to 40",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "volume_set",
+        "args": {
+          "level": 40
+        }
+      },
+      "got": "tool:volume_set{'level': 40}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "increase the volume by 20",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": 20
+        }
+      },
+      "got": "tool:volume_change{'delta': 20}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "louder",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": 10
+        }
+      },
+      "got": "tool:volume_change{'delta': 10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "mute",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "volume_mute",
+        "args": {
+          "muted": true
+        }
+      },
+      "got": "tool:volume_mute{'muted': True}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "unmute the sound",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "volume_mute",
+        "args": {
+          "muted": false
+        }
+      },
+      "got": "tool:volume_mute{'muted': False}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "max volume",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "volume_set",
+        "args": {
+          "level": 100
+        }
+      },
+      "got": "tool:volume_set{'level': 100}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "open notepad",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "open_app",
+        "args": {
+          "app": "notepad"
+        }
+      },
+      "got": "tool:open_app{'app': 'notepad'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "launch vs code",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "open_app",
+        "args": {
+          "app": "vscode"
+        }
+      },
+      "got": "tool:open_app{'app': 'vscode'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "open chrome",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "open_app",
+        "args": {
+          "app": "chrome"
+        }
+      },
+      "got": "tool:open_app{'app': 'chrome'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "close notepad",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "close_app",
+        "args": {
+          "app": "notepad"
+        }
+      },
+      "got": "tool:close_app{'app': 'notepad'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "close the calculator",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "close_app",
+        "args": {
+          "app": "calculator"
+        }
+      },
+      "got": "tool:close_app{'app': 'calculator'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "set a timer for 5 minutes",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "set_timer",
+        "args": {
+          "minutes": 5
+        }
+      },
+      "got": "tool:set_timer{'minutes': 5.0}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "start a 30 second timer",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "set_timer",
+        "args": {
+          "minutes": 0.5
+        }
+      },
+      "got": "tool:set_timer{'minutes': 0.5}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "set an alarm for 6:30 am",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "set_alarm",
+        "args": {
+          "at": "06:30"
+        }
+      },
+      "got": "tool:set_alarm{'at': '06:30'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "wake me up at 7 am",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "set_alarm",
+        "args": {
+          "at": "07:00"
+        }
+      },
+      "got": "tool:set_alarm{'at': '07:00'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "good morning",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "good_morning"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'good_morning'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "start coding mode",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "coding_mode"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'coding_mode'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "study mode on",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "study_mode"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'study_mode'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "good night kocherla",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "good_night"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'good_night'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "turn on entertainment mode",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "entertainment_mode"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'entertainment_mode'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "set volume to 30 and play some music",
+      "lang": "en",
+      "style": "script",
+      "expect": {
+        "multi": [
+          {
+            "tool": "volume_set",
+            "args": {
+              "level": 30
+            }
+          },
+          {
+            "tool": "media_play",
+            "args": {
+              "query": ""
+            }
+          }
+        ]
+      },
+      "got": "multi:volume_set{'level': 30};media_play{'query': '', 'shuffle': True}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "పాట పెట్టు",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": ""
+        }
+      },
+      "got": "tool:media_play{'query': '', 'shuffle': True}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "ఇళయరాజా పాటలు పెట్టు",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": "ఇళయరాజా"
+        }
+      },
+      "got": "tool:media_play{'query': 'ఇళయరాజా', 'shuffle': False}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "పాట ఆపు",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "pause"
+        }
+      },
+      "got": "tool:media_control{'action': 'pause'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "తర్వాతి పాట",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "next"
+        }
+      },
+      "got": "tool:media_control{'action': 'next'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "మ్యూజిక్ ఆపేయి",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "pause"
+        }
+      },
+      "got": "tool:media_control{'action': 'pause'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "సౌండ్ పెంచు",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": 10
+        }
+      },
+      "got": "tool:volume_change{'delta': 10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "వాల్యూమ్ తగ్గించు",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": -10
+        }
+      },
+      "got": "tool:volume_change{'delta': -10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "వాల్యూమ్ యాభై పెట్టు",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "volume_set",
+        "args": {
+          "level": 50
+        }
+      },
+      "got": "tool:volume_set{'level': 50}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "మ్యూట్ చేయి",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "volume_mute",
+        "args": {
+          "muted": true
+        }
+      },
+      "got": "tool:volume_mute{'muted': True}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "యూట్యూబ్ లో బాహుబలి పాటలు పెట్టు",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "youtube_open",
+        "args": {
+          "query": "బాహుబలి పాటలు"
+        }
+      },
+      "got": "tool:youtube_open{'query': 'బాహుబలి పాటలు'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "నోట్‌ప్యాడ్ ఓపెన్ చేయి",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "open_app",
+        "args": {
+          "app": "notepad"
+        }
+      },
+      "got": "tool:open_app{'app': 'notepad'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "కాలిక్యులేటర్ మూసేయి",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "close_app",
+        "args": {
+          "app": "calculator"
+        }
+      },
+      "got": "tool:close_app{'app': 'calculator'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "ఐదు నిమిషాలు టైమర్ పెట్టు",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "set_timer",
+        "args": {
+          "minutes": 5
+        }
+      },
+      "got": "tool:set_timer{'minutes': 5.0}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "ఉదయం ఆరు గంటలకి అలారం పెట్టు",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "set_alarm",
+        "args": {
+          "at": "06:00"
+        }
+      },
+      "got": "tool:set_alarm{'at': '06:00'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "శుభోదయం",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "good_morning"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'good_morning'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "కోడింగ్ మోడ్ ఆన్ చేయి",
+      "lang": "te",
+      "style": "script",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "coding_mode"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'coding_mode'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "paata pettu",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": ""
+        }
+      },
+      "got": "tool:media_play{'query': '', 'shuffle': True}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "arijit songs play cheyyi",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": "arijit"
+        }
+      },
+      "got": "tool:media_play{'query': 'arijit', 'shuffle': False}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "next paata",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "next"
+        }
+      },
+      "got": "tool:media_control{'action': 'next'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "sound penchu",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": 10
+        }
+      },
+      "got": "tool:volume_change{'delta': 10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "volume 30 ki tagginchu",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "volume_set",
+        "args": {
+          "level": 30
+        }
+      },
+      "got": "tool:volume_set{'level': 30}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "youtube lo pushpa songs pettu",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "youtube_open",
+        "args": {
+          "query": "pushpa songs"
+        }
+      },
+      "got": "tool:youtube_open{'query': 'pushpa songs'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "notepad open cheyyi",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "open_app",
+        "args": {
+          "app": "notepad"
+        }
+      },
+      "got": "tool:open_app{'app': 'notepad'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "vs code close cheyyi",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "close_app",
+        "args": {
+          "app": "vscode"
+        }
+      },
+      "got": "tool:close_app{'app': 'vscode'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "10 minutes timer pettu",
+      "lang": "te",
+      "style": "mixed",
+      "expect": {
+        "tool": "set_timer",
+        "args": {
+          "minutes": 10
+        }
+      },
+      "got": "tool:set_timer{'minutes': 10.0}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "study mode start cheyyi",
+      "lang": "te",
+      "style": "mixed",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "study_mode"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'study_mode'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "konchem sound penchu",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": 10
+        }
+      },
+      "got": "tool:volume_change{'delta': 10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "naaku manchi melody songs vinipinchu",
+      "lang": "te",
+      "style": "roman",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": "melody"
+        }
+      },
+      "got": "tool:media_play{'query': 'melody', 'shuffle': False}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "गाना चलाओ",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": ""
+        }
+      },
+      "got": "tool:media_play{'query': '', 'shuffle': True}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "किशोर कुमार के गाने बजाओ",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": "किशोर कुमार"
+        }
+      },
+      "got": "tool:media_play{'query': 'किशोर कुमार', 'shuffle': False}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "अगला गाना",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "next"
+        }
+      },
+      "got": "tool:media_control{'action': 'next'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "गाना रोको",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "pause"
+        }
+      },
+      "got": "tool:media_control{'action': 'pause'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "आवाज़ बढ़ाओ",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": 10
+        }
+      },
+      "got": "tool:volume_change{'delta': 10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "आवाज़ कम करो",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": -10
+        }
+      },
+      "got": "tool:volume_change{'delta': -10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "वॉल्यूम 60 करो",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "volume_set",
+        "args": {
+          "level": 60
+        }
+      },
+      "got": "tool:volume_set{'level': 60}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "यूट्यूब पर भजन चलाओ",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "youtube_open",
+        "args": {
+          "query": "भजन"
+        }
+      },
+      "got": "tool:youtube_open{'query': 'भजन'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "नोटपैड खोलो",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "open_app",
+        "args": {
+          "app": "notepad"
+        }
+      },
+      "got": "tool:open_app{'app': 'notepad'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "नोटपैड बंद करो",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "close_app",
+        "args": {
+          "app": "notepad"
+        }
+      },
+      "got": "tool:close_app{'app': 'notepad'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "दस मिनट का टाइमर लगाओ",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "set_timer",
+        "args": {
+          "minutes": 10
+        }
+      },
+      "got": "tool:set_timer{'minutes': 10.0}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "सुबह 6 बजे का अलार्म लगाओ",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "set_alarm",
+        "args": {
+          "at": "06:00"
+        }
+      },
+      "got": "tool:set_alarm{'at': '06:00'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "सुप्रभात",
+      "lang": "hi",
+      "style": "script",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "good_morning"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'good_morning'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "gaana chalao",
+      "lang": "hi",
+      "style": "roman",
+      "expect": {
+        "tool": "media_play",
+        "args": {
+          "query": ""
+        }
+      },
+      "got": "tool:media_play{'query': '', 'shuffle': True}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "awaaz badhao",
+      "lang": "hi",
+      "style": "roman",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": 10
+        }
+      },
+      "got": "tool:volume_change{'delta': 10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "volume kam karo",
+      "lang": "hi",
+      "style": "roman",
+      "expect": {
+        "tool": "volume_change",
+        "args": {
+          "delta": -10
+        }
+      },
+      "got": "tool:volume_change{'delta': -10}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "youtube pe lofi chalao",
+      "lang": "hi",
+      "style": "roman",
+      "expect": {
+        "tool": "youtube_open",
+        "args": {
+          "query": "lofi"
+        }
+      },
+      "got": "tool:youtube_open{'query': 'lofi'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "calculator kholo",
+      "lang": "hi",
+      "style": "roman",
+      "expect": {
+        "tool": "open_app",
+        "args": {
+          "app": "calculator"
+        }
+      },
+      "got": "tool:open_app{'app': 'calculator'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "chrome band karo",
+      "lang": "hi",
+      "style": "roman",
+      "expect": {
+        "tool": "close_app",
+        "args": {
+          "app": "chrome"
+        }
+      },
+      "got": "tool:close_app{'app': 'chrome'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "5 minute ka timer lagao",
+      "lang": "hi",
+      "style": "mixed",
+      "expect": {
+        "tool": "set_timer",
+        "args": {
+          "minutes": 5
+        }
+      },
+      "got": "tool:set_timer{'minutes': 5.0}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "coding mode chalu karo",
+      "lang": "hi",
+      "style": "mixed",
+      "expect": {
+        "tool": "run_routine",
+        "args": {
+          "routine": "coding_mode"
+        }
+      },
+      "got": "tool:run_routine{'routine': 'coding_mode'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "agla gaana",
+      "lang": "hi",
+      "style": "roman",
+      "expect": {
+        "tool": "media_control",
+        "args": {
+          "action": "next"
+        }
+      },
+      "got": "tool:media_control{'action': 'next'}",
+      "how": "rules",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "What is the capital of India?",
+      "lang": "en",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "how do I increase the volume of a video in python",
+      "lang": "en",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "what is your favourite song?",
+      "lang": "en",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "tell me a joke",
+      "lang": "en",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "I watched a youtube video about black holes yesterday",
+      "lang": "en",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "how to write a python program to play music",
+      "lang": "en",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "good morning, can you explain recursion?",
+      "lang": "en",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "నాకు ఒక కథ చెప్పు",
+      "lang": "te",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "ఈ పాట ఎవరు రాశారు అని నీకు తెలుసా?",
+      "lang": "te",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "em chestunnav",
+      "lang": "te",
+      "style": "roman",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "naaku python lo error vastundi",
+      "lang": "te",
+      "style": "roman",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "मुझे एक कहानी सुनाओ",
+      "lang": "hi",
+      "style": "script",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    },
+    {
+      "text": "aaj kya khana banaye",
+      "lang": "hi",
+      "style": "roman",
+      "expect": null,
+      "got": "none",
+      "how": "none",
+      "ok": true,
+      "llm_latency_s": null
+    }
+  ]
+}

@@ -1,0 +1,226 @@
+"""Localised spoken results for actions (not LLM output).
+
+Rules: a reply never claims success unless the action engine reports it as verified; an
+unverified result is worded as what was attempted. Telugu replies avoid digits and Latin
+letters where possible, because the Telugu voice (SYSPIN VITS) cannot read them.
+"""
+from __future__ import annotations
+
+import datetime as dt
+
+from ..tools.weather import te_number
+from ..voice.templates import say
+
+APP_NAMES = {
+    "notepad": ("Notepad", "నోట్‌ప్యాడ్", "नोटपैड"), "calculator": ("Calculator", "కాలిక్యులేటర్", "कैलकुलेटर"),
+    "paint": ("Paint", "పెయింట్", "पेंट"), "explorer": ("File Explorer", "ఫైల్ ఎక్స్‌ప్లోరర్", "फ़ाइल एक्सप्लोरर"),
+    "settings": ("Settings", "సెట్టింగ్స్", "सेटिंग्स"), "task_manager": ("Task Manager", "టాస్క్ మేనేజర్", "टास्क मैनेजर"),
+    "vscode": ("VS Code", "వీఎస్ కోడ్", "वीएस कोड"), "chrome": ("Chrome", "క్రోమ్", "क्रोम"),
+    "edge": ("Edge", "ఎడ్జ్", "एज"), "spotify": ("Spotify", "స్పాటిఫై", "स्पॉटिफ़ाई"),
+    "camera": ("Camera", "కెమెరా", "कैमरा"),
+}
+_LANG_I = {"en": 0, "te": 1, "hi": 2}
+TE_DAYS = ["సోమవారం", "మంగళవారం", "బుధవారం", "గురువారం", "శుక్రవారం", "శనివారం", "ఆదివారం"]
+TE_MONTHS = ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జూలై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్",
+             "నవంబర్", "డిసెంబర్"]
+
+
+def app_name(app: str, lang: str) -> str:
+    names = APP_NAMES.get(app)
+    return names[_LANG_I.get(lang, 0)] if names else app
+
+
+def te_clock(t: dt.datetime | dt.time) -> str:
+    """6:30 -> 'ఉదయం ఆరు గంటల ముప్పై నిమిషాలు' (spoken Telugu clock time)."""
+    h, m = t.hour, t.minute
+    part = "తెల్లవారుజాము" if h < 5 else "ఉదయం" if h < 12 else "మధ్యాహ్నం" if h < 16 else "సాయంత్రం" if h < 19 \
+        else "రాత్రి"
+    h12 = h % 12 or 12
+    return f"{part} {te_number(h12)} గంటల" + (f" {te_number(m)} నిమిషాలు" if m else "కి")
+
+
+def te_date(d: dt.date) -> str:
+    return f"{TE_DAYS[d.weekday()]}, {TE_MONTHS[d.month - 1]} {te_number(d.day)}"
+
+
+def duration(minutes: float, lang: str) -> str:
+    secs = round(minutes * 60)
+    if secs < 60:
+        return {"en": f"{secs} seconds", "te": f"{te_number(secs)} సెకన్ల", "hi": f"{secs} सेकंड"}.get(lang, f"{secs} s")
+    if secs % 3600 == 0:
+        h = secs // 3600
+        return {"en": f"{h} hour" + ("s" if h > 1 else ""), "te": f"{te_number(h)} గంటల", "hi": f"{h} घंटे"}[lang] \
+            if lang in ("en", "te", "hi") else f"{h} h"
+    m = round(secs / 60)
+    return {"en": f"{m} minute" + ("s" if m != 1 else ""), "te": f"{te_number(m)} నిమిషాల",
+            "hi": f"{m} मिनट"}.get(lang, f"{m} min")
+
+
+P: dict[str, dict[str, str]] = {
+    "unverified": {"en": "I tried, but I couldn't confirm that it worked ({note}).",
+                   "te": "ప్రయత్నించాను, కానీ అది పని చేసిందో లేదో నిర్ధారించలేకపోయాను.",
+                   "hi": "मैंने कोशिश की, लेकिन पक्का नहीं कर पाया कि यह हुआ या नहीं।"},
+    "media_key": {"en": "I sent the {key} command to your media player.",
+                  "te": "మీడియా ప్లేయర్‌కి {key} కమాండ్ పంపాను.",
+                  "hi": "मीडिया प्लेयर को {key} का कमांड भेज दिया।"},
+    "playing": {"en": "Playing {track}.", "te": "పాట ప్లే చేస్తున్నాను: {track}.", "hi": "गाना चल रहा है: {track}।"},
+    "playing_more": {"en": "Playing {track}, and {more} more.", "te": "పాటలు ప్లే చేస్తున్నాను: {track}.",
+                     "hi": "गाने चल रहे हैं: {track}।"},
+    "paused": {"en": "Paused.", "te": "పాజ్ చేశాను.", "hi": "रोक दिया।"},
+    "resumed": {"en": "Resuming.", "te": "మళ్ళీ ప్లే చేస్తున్నాను.", "hi": "फिर से चला दिया।"},
+    "next": {"en": "Next: {track}.", "te": "తర్వాతి పాట: {track}.", "hi": "अगला गाना: {track}।"},
+    "previous": {"en": "Previous: {track}.", "te": "ముందటి పాట: {track}.", "hi": "पिछला गाना: {track}।"},
+    "queue_end": {"en": "That was the last song.", "te": "అదే చివరి పాట.", "hi": "वह आख़िरी गाना था।"},
+    "stopped": {"en": "Stopped the music.", "te": "పాట ఆపేశాను.", "hi": "गाना बंद कर दिया।"},
+    "volume": {"en": "Volume is {level} percent.", "te": "వాల్యూమ్ {level} శాతం.", "hi": "वॉल्यूम {level} प्रतिशत है।"},
+    "muted": {"en": "Muted.", "te": "మ్యూట్ చేశాను.", "hi": "म्यूट कर दिया।"},
+    "unmuted": {"en": "Unmuted.", "te": "మ్యూట్ తీసేశాను.", "hi": "म्यूट हटा दिया।"},
+    "closed": {"en": "Closed {app}.", "te": "{app} మూసేశాను.", "hi": "{app} बंद कर दिया।"},
+    "close_pending": {"en": "I asked {app} to close, but it is still open. It may be asking to save your work.",
+                      "te": "{app} మూసేయమని చెప్పాను, కానీ ఇంకా తెరిచే ఉంది. సేవ్ చేయమని అడుగుతుందేమో చూడు.",
+                      "hi": "{app} को बंद करने को कहा, लेकिन वह अभी भी खुला है। शायद सेव करने के लिए पूछ रहा है।"},
+    "youtube": {"en": "Opened YouTube results for {query} in your browser.",
+                "te": "యూట్యూబ్‌లో వెతికి బ్రౌజర్‌లో తెరిచాను: {query}.",
+                "hi": "ब्राउज़र में यूट्यूब पर {query} खोल दिया।"},
+    "youtube_home": {"en": "Opened YouTube in your browser.", "te": "బ్రౌజర్‌లో యూట్యూబ్ తెరిచాను.",
+                     "hi": "ब्राउज़र में यूट्यूब खोल दिया।"},
+    "spotify": {"en": "Opened Spotify search for {query}. Choose a result to play it.",
+                "te": "స్పాటిఫైలో వెతికాను: {query}. ప్లే చేయడానికి ఒక పాట ఎంచుకో.",
+                "hi": "स्पॉटिफ़ाई में {query} खोज दिया। चलाने के लिए कोई गाना चुनिए।"},
+    "spotify_home": {"en": "Opened Spotify.", "te": "స్పాటిఫై తెరిచాను.", "hi": "स्पॉटिफ़ाई खोल दिया।"},
+    "timer": {"en": "Timer set for {dur}.", "te": "{dur} టైమర్ పెట్టాను.", "hi": "{dur} का टाइमर लगा दिया।"},
+    "alarm": {"en": "Alarm set for {time}.", "te": "{time}కి అలారం పెట్టాను.", "hi": "{time} का अलार्म लगा दिया।"},
+    "now_playing": {"en": "Now playing: {track}.", "te": "ఇప్పుడు ప్లే అవుతున్న పాట: {track}.",
+                    "hi": "अभी चल रहा है: {track}।"},
+    "nothing_playing": {"en": "Nothing is playing right now.", "te": "ఇప్పుడు ఏ పాటా ప్లే అవ్వడం లేదు.",
+                        "hi": "अभी कुछ नहीं चल रहा है।"},
+    "rescanned": {"en": "Found {n} songs in your music folders.", "te": "మ్యూజిక్ ఫోల్డర్లలో {n} పాటలు ఉన్నాయి.",
+                  "hi": "म्यूज़िक फ़ोल्डर में {n} गाने मिले।"},
+    "routine_failed": {"en": "These steps didn't work: {steps}.", "te": "కొన్ని పనులు కుదరలేదు: {steps}.",
+                       "hi": "ये काम नहीं हो पाए: {steps}।"},
+    "routines": {"en": "Your routines: {names}.", "te": "నీ రొటీన్లు: {names}.", "hi": "आपके रूटीन: {names}।"},
+    "time_te": {"te": "ఇప్పుడు సమయం {clock}. ఈ రోజు {date}."},
+}
+KEY_WORDS = {"play_pause": ("play/pause", "ప్లే లేదా పాజ్", "प्ले/पॉज़"), "next": ("next", "నెక్స్ట్", "अगला"),
+             "previous": ("previous", "ముందటి", "पिछला"), "stop": ("stop", "స్టాప్", "स्टॉप")}
+
+ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "app_missing", "app_disabled", "app_not_running",
+               "youtube_off", "bad_args", "routine_unknown", "unsupported"}
+
+
+def p(_key: str, lang: str, **kw) -> str:
+    t = P[_key]
+    text = t.get(lang) or t.get("en") or next(iter(t.values()))
+    try:
+        return text.format(**kw)
+    except (KeyError, IndexError):
+        return t.get("en", text).format(**kw)
+
+
+def phrase(tool: str, res: dict, lang: str) -> str:
+    """The spoken reply for one action result."""
+    status = res.get("status")
+    if status == "error":
+        code = res.get("code", "")
+        if code.startswith("weather_") or code in ERROR_CODES:
+            return say(code, lang, error=res.get("error", ""),
+                       app=app_name((res.get("args") or {}).get("app", ""), lang))
+        return say("tool_error", lang, error=res.get("error", ""))
+    r = res.get("result") or {}
+    if status == "unverified":
+        if "key" in r:
+            return p("media_key", lang, key=KEY_WORDS.get(r["key"], (r["key"],) * 3)[_LANG_I.get(lang, 0)])
+        if tool == "close_app":
+            return p("close_pending", lang, app=app_name(r.get("closed", ""), lang))
+        return p("unverified", lang, note=res.get("verification", ""))
+    n = te_number if lang == "te" else (lambda x: x)
+    if tool == "get_time":
+        if lang == "te":
+            now = dt.datetime.fromisoformat(r["iso"])
+            return p("time_te", "te", clock=te_clock(now), date=te_date(now.date()))
+        return say("time", lang, **r)
+    if tool == "get_weather":
+        from ..tools.weather import describe
+
+        return describe(r, lang)
+    if tool == "media_play":
+        more = r.get("queue_length", 1) - 1
+        return p("playing_more" if more > 0 else "playing", lang, track=r.get("track", ""), more=more)
+    if tool == "media_control":
+        a = r.get("action")
+        if a in ("next", "previous") and not r.get("track"):
+            return p("queue_end", lang)
+        return p({"pause": "paused", "resume": "resumed", "next": "next", "previous": "previous",
+                  "stop": "stopped"}[a], lang, track=r.get("track", ""))
+    if tool == "media_status":
+        t = r.get("track")
+        return p("now_playing", lang, track=f"{t['title']}" + (f" – {t['artist']}" if t.get("artist") else "")) \
+            if t and r.get("state") in ("playing", "paused") else p("nothing_playing", lang)
+    if tool == "music_rescan":
+        return p("rescanned", lang, n=n(r.get("tracks", 0)))
+    if tool in ("volume_set", "volume_change"):
+        return p("volume", lang, level=n(r.get("level", 0)))
+    if tool == "volume_mute":
+        return p("muted" if r.get("muted") else "unmuted", lang)
+    if tool == "open_app":
+        return say("opened", lang, app=app_name(r.get("opened", ""), lang))
+    if tool == "close_app":
+        return p("closed", lang, app=app_name(r.get("closed", ""), lang))
+    if tool == "youtube_open":
+        return p("youtube", lang, query=r["query"]) if r.get("query") else p("youtube_home", lang)
+    if tool == "spotify_open":
+        return p("spotify", lang, query=r["query"]) if r.get("query") else p("spotify_home", lang)
+    if tool == "set_timer":
+        return p("timer", lang, dur=duration(r.get("minutes", 0), lang))
+    if tool == "set_alarm":
+        due = dt.datetime.fromtimestamp(r["due_at"])
+        return p("alarm", lang, time=te_clock(due) if lang == "te" else due.strftime("%I:%M %p").lstrip("0"))
+    if tool == "list_routines":
+        return p("routines", lang, names=", ".join(x["name"] for x in r.get("routines", [])))
+    if tool == "run_routine":
+        return routine_phrase(r, lang)
+    if tool == "calculate":
+        return say("calc", lang, **r)
+    if tool == "create_note":
+        return say("note", lang)
+    if tool == "set_reminder":
+        return say("reminder", lang, **r)
+    return say("done", lang)
+
+
+def confirm_summary(tool: str, args: dict, lang: str, routine_name: str = "") -> str:
+    """The action part of the spoken question "Shall I ...? / ... చేయాలా? / क्या मैं ... करूँ?"."""
+    app = args.get("app", "")
+    if tool == "open_app":
+        return {"en": f"open {app_name(app, 'en')}", "te": f"{app_name(app, 'te')} ఓపెన్",
+                "hi": f"{app_name(app, 'hi')} को ओपन"}.get(lang, f"open {app}")
+    if tool == "close_app":
+        return {"en": f"close {app_name(app, 'en')}", "te": f"{app_name(app, 'te')} క్లోజ్",
+                "hi": f"{app_name(app, 'hi')} को बंद"}.get(lang, f"close {app}")
+    if tool == "run_routine":
+        return {"en": f"run the {routine_name or args.get('routine', '')} routine", "te": "ఈ రొటీన్ రన్",
+                "hi": "यह रूटीन शुरू"}.get(lang, "run the routine")
+    if tool == "multi":
+        if lang == "en":
+            return "do these: " + ", ".join(s["tool"].replace("_", " ") for s in args.get("steps", []))
+        return {"te": "ఈ పనులు", "hi": "ये काम"}.get(lang, "do these")
+    return {"en": tool.replace("_", " "), "te": "ఈ పని", "hi": "यह काम"}.get(lang, tool)
+
+
+def routine_phrase(r: dict, lang: str) -> str:
+    parts, failed = [], []
+    for step in r.get("steps", []):
+        if "say" in step:
+            parts.append(step["say"].get(lang) or step["say"].get("en", ""))
+            continue
+        if step.get("skipped"):
+            continue
+        if step["status"] in ("ok", "unverified"):
+            parts.append(phrase(step["tool"], step, lang))
+        else:
+            failed.append(step["tool"].replace("_", " "))
+    if failed:
+        # Telugu voice cannot read the English step names
+        parts.append(p("routine_failed", lang, steps=", ".join(failed)) if lang != "te"
+                     else "కొన్ని పనులు కుదరలేదు.")
+    return " ".join(x for x in parts if x)

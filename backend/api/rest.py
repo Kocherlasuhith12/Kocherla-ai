@@ -266,10 +266,21 @@ async def delete_conversation(request: Request, cid: str):
 # -- tools --------------------------------------------------------------------------------------
 @router.get("/tools")
 async def tools(request: Request):
-    t = svc(request).tools
+    s = svc(request)
+    t = s.tools
+    from ..actions import system as device_sys
+    from ..services import music_folders
+
     return {"tools": t.describe(), "approved_folders": [str(p) for p in t.approved_folders],
-            "enabled_apps": t.enabled_apps, "available_apps": list(WINDOWS_APPS),
-            "weather_enabled": t.weather_enabled}
+            "enabled_apps": t.enabled_apps, "available_apps": await asyncio.to_thread(device_sys.installed_apps),
+            "weather_enabled": t.weather_enabled, "youtube_enabled": t.youtube_enabled,
+            "music_folders": [str(p) for p in music_folders(s.store)], "llm_router_enabled": s.llm_router_enabled}
+
+
+@router.get("/actions")
+async def actions(request: Request):
+    """Action schemas in the OpenAI / MCP function format (for external tool clients)."""
+    return {"functions": svc(request).tools.function_specs()}
 
 
 class ToolCall(BaseModel):
@@ -293,7 +304,7 @@ class Confirm(BaseModel):
 @router.post("/tools/confirm")
 async def tool_confirm(request: Request, body: Confirm):
     try:
-        return svc(request).tools.confirm(body.action_id, body.approve)
+        return await asyncio.to_thread(svc(request).tools.confirm, body.action_id, body.approve)
     except ToolError as e:
         raise HTTPException(404, str(e)) from e
 
@@ -302,6 +313,9 @@ class ToolSettings(BaseModel):
     approved_folders: list[str] | None = None
     enabled_apps: list[str] | None = None
     weather_enabled: bool | None = None
+    youtube_enabled: bool | None = None
+    music_folders: list[str] | None = None
+    llm_router_enabled: bool | None = None
 
 
 @router.put("/tools/settings")
@@ -327,7 +341,55 @@ async def tool_settings(request: Request, body: ToolSettings):
     if body.weather_enabled is not None:
         s.store.set_setting("weather_enabled", body.weather_enabled)
         s.store.audit("get_weather", {}, "setting", f"weather_enabled={body.weather_enabled}", True, "ui")
+    if body.youtube_enabled is not None:
+        s.store.set_setting("youtube_enabled", body.youtube_enabled)
+        s.store.audit("youtube_open", {}, "setting", f"youtube_enabled={body.youtube_enabled}", True, "ui")
+    if body.llm_router_enabled is not None:
+        s.store.set_setting("llm_router_enabled", body.llm_router_enabled)
+    if body.music_folders is not None:
+        folders = []
+        for f in body.music_folders:
+            p = Path(f).expanduser()
+            if not p.is_dir():
+                raise HTTPException(400, f"not a folder: {f}")
+            if p.resolve() == Path(p.anchor).resolve():
+                raise HTTPException(400, "an entire drive cannot be a music folder")
+            folders.append(str(p.resolve()))
+        s.store.set_setting("music_folders", folders)
+        if s.media:
+            await asyncio.to_thread(s.media.library.scan)
     return await tools(request)
+
+
+# -- routines and media ------------------------------------------------------------------------------
+@router.get("/routines")
+async def routines(request: Request):
+    return svc(request).devices.routines()
+
+
+@router.put("/routines")
+async def save_routines(request: Request, body: list[dict]):
+    try:
+        return svc(request).devices.save_routines(body)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.post("/routines/{rid}/run")
+async def run_routine(request: Request, rid: str):
+    return await asyncio.to_thread(svc(request).tools.request, "run_routine", {"routine": rid}, "ui")
+
+
+@router.get("/media/status")
+async def media_status(request: Request):
+    return svc(request).media.status()
+
+
+@router.post("/media/rescan")
+async def media_rescan(request: Request):
+    s = svc(request)
+    n = await asyncio.to_thread(s.media.library.scan)
+    return {"tracks": n, **s.media.library.stats()}
 
 
 @router.get("/tools/audit")

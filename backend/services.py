@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 
+from .actions.catalog import DeviceActions, register_device_actions
+from .actions.media import LocalPlayer, MediaActions, MusicLibrary, default_music_folders
+from .actions.router import LLMRouter
 from .config import Settings
 from .inference.providers.ollama import OllamaProvider
 from .inference.providers.openai_compat import build_openai_compat_providers
@@ -27,11 +31,32 @@ class Services:
     tools: ToolRegistry
     monitor: Monitor
     downloads: DownloadManager
+    media: MediaActions | None = None
+    devices: DeviceActions | None = None
+    llm_router: LLMRouter | None = None
     sessions: set = field(default_factory=set)
 
     @property
     def memory_enabled(self) -> bool:
         return bool(self.store.get_setting("memory_enabled", self.settings.memory_enabled))
+
+    @property
+    def llm_router_enabled(self) -> bool:
+        # Off by default. Measured 2026-12-20 (gemma3:4b, held-out commands): +3/45 commands recovered, but
+        # 2/5 conversation lines turned into actions and a median 8.4 s (max 16.7 s) added before the reply.
+        return bool(self.store.get_setting("llm_router_enabled", False))
+
+
+def music_folders(store: Store) -> list[Path]:
+    """User-chosen music folders (default: the Windows Music folder) plus approved folders."""
+    chosen = store.get_setting("music_folders", None)
+    base = [Path(p) for p in chosen] if chosen is not None else default_music_folders()
+    extra = [Path(p) for p in store.get_setting("approved_folders", [])]
+    out = []
+    for p in base + extra:
+        if p.is_dir() and p not in out:
+            out.append(p)
+    return out
 
 
 def build_services(settings: Settings) -> Services:
@@ -48,9 +73,16 @@ def build_services(settings: Settings) -> Services:
     )
     voices = {"en": settings.tts_voice_en, "te": settings.tts_voice_te, "hi": settings.tts_voice_hi}
     voices.update(store.get_setting("voices", {}))
+    tools = ToolRegistry(store)
+    media = MediaActions(MusicLibrary(lambda: music_folders(store)), LocalPlayer())
+    devices = register_device_actions(tools, media)
+    llm_router = LLMRouter(settings.ollama_url, lambda: router.default_model,
+                           lambda: tools.function_specs(routable_only=True),
+                           num_ctx=settings.num_ctx, keep_alive=settings.keep_alive)
     return Services(
         settings=settings, router=router, ollama=ollama, store=store,
         stt=WhisperSTT(settings.models_dir, settings.stt_threads, settings.stt_languages),
         tts=PiperTTS(settings.models_dir, voices),
-        tools=ToolRegistry(store), monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
+        tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
+        media=media, devices=devices, llm_router=llm_router,
     )

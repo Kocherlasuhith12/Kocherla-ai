@@ -1,0 +1,167 @@
+"""Intent router: text -> action intent, or None for ordinary conversation.
+
+Order:
+1. Core intents (backend/voice/intents.py): stop, yes/no, remember, notes, reminders, time,
+   weather, calculator, open app.
+2. Routine triggers ("good morning", "coding mode on", "స్టడీ మోడ్ ఆన్ చేయి").
+3. Device command rules (backend/actions/commands.py).
+4. Multi-step commands joined by "and / then / aur / ఆ తర్వాత": every part must match a rule.
+5. Optional local-LLM classifier, for short command-like texts that no rule matched. It uses the
+   local Ollama model with a JSON-schema constrained output ("structured outputs") listing the
+   action schemas, and its choice is validated by the action engine like any other call.
+   It never runs for questions or long texts, so conversation is not slowed down.
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+from dataclasses import dataclass, field
+
+import httpx
+
+from ..voice.intents import Intent, parse_intent
+from .commands import QUESTION, parse_command
+from .routines import match_routine
+
+SPLIT = re.compile(r"\s*(?:,?\s*\band then\b|,?\s*\bthen\b|,?\s*\band also\b|,?\s*\band\b|\baur phir\b|\baur\b|"
+                   r"\btarvata\b|(?<!\w)ఆ\s*తర్వాత(?!\w)|(?<!\w)తర్వాత(?!\w)|(?<!\w)ఇంకా(?!\w)|(?<!\w)और(?!\w)|"
+                   r"(?<!\w)फिर(?!\w))\s*", re.I)
+ACTION_HINT = re.compile(
+    r"\b(open|launch|play|close|quit|set|turn|start|stop|pause|resume|skip|increase|decrease|raise|lower|mute|"
+    r"unmute|search|show|put|switch|volume|sound|music|song|songs|timer|alarm|youtube|spotify|routine|mode|"
+    r"pettu|cheyyi|chey|karo|kar do|chalao|lagao|bajao|band|kholo|penchu|tagginchu|aapu|vinipinchu)\b|"
+    r"పెట్టు|చేయి|చెయ్యి|తెరువు|పెంచు|తగ్గించు|ఆపు|మూసేయి|వినిపించు|ఓపెన్|ప్లే|"
+    r"करो|चलाओ|लगाओ|बजाओ|खोलो|बढ़ाओ|घटाओ|बंद|प्ले", re.I)
+LLM_MAX_WORDS = 14
+# Narration and comparisons mention actions without asking for them: "my friend told me to open...",
+# "which is better, spotify or youtube?" (both became wrong actions in the 2026-12-20 benchmark)
+NARRATIVE = re.compile(r"\b(told|said|says|asked|wanted|watched|played|opened|yesterday|which|better|or|than|"
+                       r"friend|someone|he|she|they|cheppadu|chesadu|kaha|bola)\b|\?", re.I)
+
+
+@dataclass
+class RouteContext:
+    routines: list[dict] = field(default_factory=list)
+    player_active: bool = False
+    player_paused: bool = False
+
+
+# Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
+QUERY_TOOLS = {"media_play", "youtube_open", "spotify_open"}
+
+
+def _multi(text: str, ctx: RouteContext) -> Intent | None:
+    parts = [p for p in SPLIT.split(text) if p and p.strip()]
+    if len(parts) < 2:
+        return None
+    steps = []
+    for p in parts:
+        s = parse_intent(p) or parse_command(p, ctx.player_active, ctx.player_paused)
+        if s is None or s.kind != "tool":
+            return None
+        steps.append({"tool": s.tool, "args": s.args})
+    return Intent("multi", args={"steps": steps})
+
+
+def route_rules(text: str, ctx: RouteContext) -> Intent | None:
+    """Deterministic routing only (no model)."""
+    it = parse_intent(text)
+    if it is not None and it.kind != "tool":
+        return it  # stop / yes / no / remember
+    if it is None:
+        r = match_routine(text, ctx.routines)
+        if r is not None:
+            return Intent("tool", "run_routine", {"routine": r["id"]})
+        it = parse_command(text, ctx.player_active, ctx.player_paused)
+    multi = _multi(text, ctx)
+    # Prefer the multi-step reading when it includes a non-search step:
+    # "set volume to 30 and play some music", but not "play tom and jerry on youtube".
+    if multi is not None and (it is None or any(s["tool"] not in QUERY_TOOLS for s in multi.args["steps"])):
+        return multi
+    return it
+
+
+def looks_like_command(text: str) -> bool:
+    words = text.split()
+    return (0 < len(words) <= LLM_MAX_WORDS and bool(ACTION_HINT.search(text)) and not QUESTION.search(text)
+            and not NARRATIVE.search(text))
+
+
+SYSTEM = """You map one spoken command to one action for KOCHERLA, a voice assistant on a Windows laptop.
+Commands may be English, Telugu, Hindi, romanised Telugu/Hindi, or a mix.
+Choose "none" if the text is conversation, a question, or does not clearly ask for one of the actions.
+Use only the listed actions and arguments. Leave out arguments you are not sure about.
+Actions:
+{actions}
+Examples:
+"naaku manchi melody songs vinipinchu" -> {{"tool": "media_play", "args": {{"query": "melody"}}}}
+"konchem sound penchu" -> {{"tool": "volume_change", "args": {{"delta": 10}}}}
+"vs code ni close cheyyi" -> {{"tool": "close_app", "args": {{"app": "vscode"}}}}
+"गाना थोड़ी देर रोक दो" -> {{"tool": "media_control", "args": {{"action": "pause"}}}}
+"what do you think about music?" -> {{"tool": "none", "args": {{}}}}"""
+
+
+class LLMRouter:
+    """Classifies command-like text with the local model (structured JSON output)."""
+
+    def __init__(self, ollama_url: str, model_fn, specs_fn, num_ctx: int = 4096, keep_alive: str = "10m",
+                 timeout_s: float = 20.0) -> None:
+        self.url = ollama_url.rstrip("/")
+        self.model_fn = model_fn
+        self.specs_fn = specs_fn
+        self.num_ctx = num_ctx
+        self.keep_alive = keep_alive
+        self.timeout_s = timeout_s
+        self.last: dict = {}
+
+    def _prompt(self, specs: list[dict]) -> str:
+        lines = []
+        for s in specs:
+            props = s["parameters"]["properties"]
+            args = ", ".join(f"{k}: {v.get('type')}" + (f" one of {v['enum']}" if "enum" in v else "")
+                             for k, v in props.items())
+            lines.append(f"- {s['name']}({args}): {s['description']}")
+        return SYSTEM.format(actions="\n".join(lines))
+
+    async def classify(self, text: str) -> Intent | None:
+        specs = self.specs_fn()
+        schema = {"type": "object", "properties": {
+            "tool": {"type": "string", "enum": [s["name"] for s in specs] + ["none"]},
+            "args": {"type": "object"}}, "required": ["tool", "args"]}
+        body = {"model": self.model_fn(), "stream": False, "format": schema, "keep_alive": self.keep_alive,
+                "messages": [{"role": "system", "content": self._prompt(specs)}, {"role": "user", "content": text}],
+                "options": {"temperature": 0, "num_predict": 96, "num_ctx": self.num_ctx}}
+        if "qwen3" in body["model"]:
+            body["think"] = False
+        t0 = time.perf_counter()
+        from ..inference.base import shared_ssl_context
+
+        async with httpx.AsyncClient(timeout=self.timeout_s, verify=shared_ssl_context()) as c:
+            r = await c.post(f"{self.url}/api/chat", json=body)
+            r.raise_for_status()
+            content = r.json().get("message", {}).get("content", "")
+        self.last = {"text": text, "raw": content, "latency_s": round(time.perf_counter() - t0, 3)}
+        try:
+            data = json.loads(content)
+        except json.JSONDecodeError:
+            return None
+        tool, args = data.get("tool"), data.get("args") or {}
+        if tool in (None, "none") or not isinstance(args, dict):
+            return None
+        return Intent("tool", tool, args)
+
+
+async def route(text: str, ctx: RouteContext, llm: LLMRouter | None = None) -> tuple[Intent | None, str]:
+    """Returns (intent, how): how is "rules", "llm" or "none"."""
+    it = route_rules(text, ctx)
+    if it is not None:
+        return it, "rules"
+    if llm is not None and looks_like_command(text):
+        try:
+            it = await llm.classify(text)
+        except Exception:  # noqa: BLE001 - model unavailable: treat as conversation
+            it = None
+        if it is not None:
+            return it, "llm"
+    return None, "none"

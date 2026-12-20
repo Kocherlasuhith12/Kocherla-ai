@@ -13,6 +13,10 @@ ctranslate2==4.9.4
 onnxruntime==1.32.0
 av==18.1.1
 piper-tts==1.9.2
+# device actions (Windows): local music output, system volume
+sounddevice==0.5.6
+pycaw==20260927
+comtypes==1.5.0
 # documents (reserved for local tools; RAG runs in Open WebUI during prototyping)
 pypdf==7.4.2
 python-docx==1.2.0
