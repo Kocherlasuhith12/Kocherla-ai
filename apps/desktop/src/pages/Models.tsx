@@ -47,7 +47,7 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-xs text-slate-400">
+              <thead className="text-xs text-muted">
                 <tr>
                   <th className="py-2 pr-3 font-medium">Model</th>
                   <th className="pr-3 font-medium">Engine</th>
@@ -60,17 +60,17 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
               </thead>
               <tbody>
                 {models.map((m) => (
-                  <tr key={`${m.provider}/${m.id}`} className="border-t border-white/5">
+                  <tr key={`${m.provider}/${m.id}`} className="border-t border-line">
                     <td className="py-2 pr-3">
                       <span className="font-medium">{m.id}</span>
                       {isDefault(m) && <span className="chip ml-2 border-teal/40 text-teal">default</span>}
                       {m.loaded && <span className="chip ml-2 border-saffron/40 text-saffron">loaded</span>}
                     </td>
-                    <td className="pr-3 text-slate-400">{m.provider}</td>
+                    <td className="pr-3 text-muted">{m.provider}</td>
                     <td className="pr-3">{m.parameters ?? '—'}</td>
                     <td className="pr-3">{m.quantization ?? '—'}</td>
                     <td className="pr-3">{fmtBytes(m.size_bytes)}</td>
-                    <td className="pr-3 text-slate-400" title="File size + 20 % runtime overhead (context buffers). Estimate, not a measurement.">
+                    <td className="pr-3 text-muted" title="File size + 20 % runtime overhead (context buffers). Estimate, not a measurement.">
                       {m.size_bytes ? `~${fmtBytes(m.size_bytes * 1.2)}` : '—'}
                     </td>
                     <td className="space-x-1 whitespace-nowrap text-right">
@@ -109,11 +109,11 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
               const job = m.job
               const running = job && ['queued', 'downloading', 'verifying'].includes(job.status)
               return (
-                <div key={m.id} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                <div key={m.id} className="rounded-xl border border-line bg-contrast/[0.02] p-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-medium">{m.id}</p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-muted">
                         {m.kind === 'stt' ? 'Speech recognition' : 'Voice'} · {m.languages.join(', ')} · {m.size_mb} MB
                       </p>
                     </div>
@@ -123,20 +123,20 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
                       <span className="chip">{job!.status}</span>
                     ) : null}
                   </div>
-                  <p className="mt-2 text-xs text-slate-400">{m.notes}</p>
-                  <p className={`mt-1 text-xs ${m.redistributable ? 'text-slate-500' : 'text-saffron'}`}>
+                  <p className="mt-2 text-xs text-muted">{m.notes}</p>
+                  <p className={`mt-1 text-xs ${m.redistributable ? 'text-subtle' : 'text-saffron'}`}>
                     Licence: {m.license}
                     {!m.redistributable && ' — personal use; not bundled in releases'}
                   </p>
                   {running && (
-                    <div className="mt-2 h-1.5 overflow-hidden rounded bg-white/10" role="progressbar" aria-valuenow={Math.round(job!.progress * 100)}>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded bg-contrast/10" role="progressbar" aria-valuenow={Math.round(job!.progress * 100)}>
                       <div className="h-full bg-gradient-to-r from-saffron to-teal transition-all" style={{ width: `${job!.progress * 100}%` }} />
                     </div>
                   )}
                   {job?.status === 'error' && <p className="mt-1 text-xs text-kumkum">{job.error}</p>}
                   <div className="mt-3 flex gap-2">
                     {!m.installed && !running && m.install === 'convert' && (
-                      <span className="text-xs text-slate-500">Installed by a conversion script: see the notes above.</span>
+                      <span className="text-xs text-subtle">Installed by a conversion script: see the notes above.</span>
                     )}
                     {!m.installed && !running && m.install !== 'convert' && (
                       <button className="btn-ghost !py-1 text-xs" onClick={() => act(m.id, () => api.post(`/api/speech/models/${m.id}/download`))}>
@@ -203,16 +203,16 @@ export function Engines() {
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {providers.map((p) => (
-            <div key={p.name} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+            <div key={p.name} className="rounded-xl border border-line bg-contrast/[0.02] p-3">
               <div className="flex items-center justify-between">
                 <p className="font-medium capitalize">{p.name}</p>
-                <span className={`chip ${p.health.available ? 'border-teal/40 text-teal' : 'text-slate-500'}`}>
-                  <span className={`size-1.5 rounded-full ${p.health.available ? 'bg-teal' : 'bg-slate-600'}`} />
+                <span className={`chip ${p.health.available ? 'border-teal/40 text-teal' : 'text-subtle'}`}>
+                  <span className={`size-1.5 rounded-full ${p.health.available ? 'bg-teal' : 'bg-subtle'}`} />
                   {p.health.available ? `running${p.health.version ? ` ${p.health.version}` : ''}` : 'not running'}
                 </span>
               </div>
-              <p className="mt-1 text-xs text-slate-400">{p.capabilities.notes}</p>
-              {!p.health.available && <p className="mt-1 text-xs text-slate-500">{p.health.detail}</p>}
+              <p className="mt-1 text-xs text-muted">{p.capabilities.notes}</p>
+              {!p.health.available && <p className="mt-1 text-xs text-subtle">{p.health.detail}</p>}
               <div className="mt-2 flex flex-wrap gap-1">
                 {(['streaming', 'load_unload', 'cancel', 'metrics', 'embeddings'] as const).map((k) => (
                   <span key={k} className={`chip ${p.capabilities[k] ? '' : 'line-through opacity-40'}`}>

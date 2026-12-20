@@ -223,30 +223,50 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
   const speechMissing = status && !status.speech.stt_installed
   const visualState: VoiceState = micOn || state === 'thinking' || state === 'speaking' ? state : 'off'
 
+
+  const hint =
+    state === 'speaking'
+      ? 'Talk or press Stop to interrupt'
+      : state === 'listening'
+        ? 'Go ahead, I’m listening'
+        : micOn && wake
+          ? 'Or hold Space to talk'
+          : micOn
+            ? 'Hold Space to talk'
+            : 'Your voice stays on this device'
+
   return (
     <div className="flex h-full min-h-0 flex-col lg:flex-row">
       {/* Presence column */}
-      <section className="flex flex-1 flex-col items-center justify-center gap-6 px-6 py-8">
-        <Orb state={visualState} level={level} />
-        <div className="text-center" aria-live="polite">
-          <p className="indic text-xl font-medium tracking-tight sm:text-2xl">{label}</p>
+      <section className="relative flex flex-1 flex-col items-center justify-center gap-7 overflow-hidden px-6 py-10">
+        {/* Soft vignette so the ring sits in its own space */}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ background: 'radial-gradient(60% 55% at 50% 42%, color-mix(in oklab, var(--k-contrast) 4%, transparent), transparent 70%)' }}
+        />
+
+        <Orb state={visualState} level={level} outputLevel={() => client.current?.outputLevel() ?? 0} />
+
+        <div className="relative -mt-2 text-center" aria-live="polite">
+          <p className="indic font-display text-2xl font-light tracking-tight text-fg sm:text-[28px]">{label}</p>
+          <p className="mt-1.5 text-sm text-subtle">{hint}</p>
           {micOn && (
-            <p className="mt-2 inline-flex items-center gap-2 text-xs text-kumkum">
-              <span className="relative flex size-2">
+            <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-kumkum/25 bg-kumkum/[0.07] px-3 py-1 text-xs text-kumkum">
+              <span className="relative flex size-1.5">
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-kumkum opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-kumkum" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-kumkum" />
               </span>
               {t('mic_on', uiLang)} · audio stays on this device
             </p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button className={micOn ? 'btn-ghost' : 'btn-primary'} onClick={toggleMic}>
+        <div className="relative flex flex-wrap items-center justify-center gap-2.5">
+          <button className={`${micOn ? 'btn-ghost' : 'btn-primary'} !px-5 !py-2.5`} onClick={toggleMic}>
             <MicIcon /> {micOn ? t('stop', uiLang) : t('start', uiLang)}
           </button>
           <button
-            className="btn-ghost"
+            className="btn-ghost !px-5 !py-2.5"
             disabled={!micOn}
             onPointerDown={() => client.current?.pttStart()}
             onPointerUp={() => client.current?.pttEnd()}
@@ -255,58 +275,71 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
           >
             Hold to talk
           </button>
-          <button className="btn-ghost" disabled={state !== 'thinking' && state !== 'speaking'} onClick={() => client.current?.interrupt()}>
-            Stop
+          <button
+            className="btn-ghost !px-5 !py-2.5"
+            disabled={state !== 'thinking' && state !== 'speaking'}
+            onClick={() => client.current?.interrupt()}
+          >
+            <StopIcon /> Stop
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
-          <div className="flex rounded-xl border border-white/10 p-0.5" role="radiogroup" aria-label="Conversation language">
+        <div className="relative flex flex-wrap items-center justify-center gap-2.5 text-sm">
+          <div className="flex rounded-full border border-line bg-contrast/[0.03] p-1" role="radiogroup" aria-label="Conversation language">
             {LANGS.map((l) => (
               <button
                 key={l.id}
                 role="radio"
                 aria-checked={language === l.id}
                 onClick={() => setLanguage(l.id)}
-                className={`rounded-lg px-3 py-1 transition ${language === l.id ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200'}`}
+                className={`rounded-full px-3.5 py-1 transition ${
+                  language === l.id ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg'
+                }`}
               >
                 {l.label}
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-1.5 text-slate-300">
-            <input type="checkbox" checked={wake} onChange={(e) => setWake(e.target.checked)} className="accent-teal" />
+          <button
+            role="switch"
+            aria-checked={wake}
+            onClick={() => setWake(!wake)}
+            className="flex items-center gap-2.5 rounded-full border border-line bg-contrast/[0.03] py-1 pl-1.5 pr-3.5 text-muted transition hover:text-fg"
+          >
+            <span className={`relative h-5 w-9 rounded-full transition ${wake ? 'bg-teal' : 'bg-contrast/15'}`}>
+              <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${wake ? 'left-[18px]' : 'left-0.5'}`} />
+            </span>
             “Hey Kocherla”
-          </label>
+          </button>
         </div>
 
         {speechMissing && (
-          <p className="max-w-md text-center text-sm text-saffron">
+          <p className="relative max-w-md text-center text-sm text-saffron">
             The speech recognition model is not installed. Open <b>AI Models → Speech</b> to download it, or type below.
           </p>
         )}
         {connLost && (
-          <p role="status" className="inline-flex items-center gap-2 text-sm text-saffron">
+          <p role="status" className="relative inline-flex items-center gap-2 text-sm text-saffron">
             <span className="size-2 animate-pulse rounded-full bg-saffron" />
             Reconnecting to the local KOCHERLA service…
           </p>
         )}
         {error && (
-          <p role="alert" className="max-w-md text-center text-sm text-kumkum">
+          <p role="alert" className="relative max-w-md text-center text-sm text-kumkum">
             {error}
           </p>
         )}
         {notices.map((n, i) => (
-          <p key={i} className="max-w-md text-center text-xs text-slate-400">
+          <p key={i} className="relative max-w-md text-center text-xs text-muted">
             {n}
           </p>
         ))}
       </section>
 
       {/* Conversation column */}
-      <section className="flex min-h-0 w-full flex-col border-t border-white/5 lg:w-[440px] lg:border-l lg:border-t-0">
-        <div className="flex items-center gap-2 border-b border-white/5 p-3">
-          <select className="input !w-auto flex-1" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
+      <section className="flex min-h-0 w-full flex-col border-t border-line bg-surface/60 lg:w-[440px] lg:border-l lg:border-t-0">
+        <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+          <select className="input !w-auto flex-1 !rounded-full !py-1.5" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
             {models
               // Models that read their reasoning aloud are not offered for voice.
               .filter((m) => !status?.voice_excluded_models?.includes(m.id))
@@ -317,46 +350,50 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
                 </option>
               ))}
           </select>
-          <label className="flex items-center gap-1 text-xs text-slate-400" title="Speech speed">
+          <label className="flex items-center gap-1.5 text-xs tabular-nums text-muted" title="Speech speed">
             {speed.toFixed(1)}×
-            <input type="range" min={0.7} max={1.4} step={0.1} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-16 accent-saffron" />
+            <input type="range" min={0.7} max={1.4} step={0.1} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-16 accent-teal" />
           </label>
           <button
-            className="btn-ghost !px-2.5"
+            className="btn-ghost !px-3 !py-1.5"
             title="New conversation"
             onClick={() => {
               client.current?.send({ type: 'new_conversation' })
               setLines([])
             }}
           >
-            New
+            <PlusIcon /> New
           </button>
         </div>
 
-        <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
           {lines.length === 0 && (
-            <div className="mt-10 space-y-2 text-center text-sm text-slate-500">
-              <p>Try saying:</p>
-              <p className="indic">“Hey Kocherla, what time is it?”</p>
-              <p className="indic">“హే కొచ్చెర్ల, కృత్రిమ మేధస్సు అంటే ఏమిటి?”</p>
-              <p className="indic">“हे कोचेर्ला, मुझे एक कहानी सुनाओ”</p>
+            <div className="mt-8 space-y-3 text-center">
+              <p className="label">Try saying</p>
+              {['“Hey Kocherla, what time is it?”', '“హే కొచ్చెర్ల, కృత్రిమ మేధస్సు అంటే ఏమిటి?”', '“हे कोचेर्ला, मुझे एक कहानी सुनाओ”'].map((s) => (
+                <p key={s} className="indic mx-auto w-fit rounded-full border border-line bg-contrast/[0.02] px-4 py-1.5 text-sm text-muted">
+                  {s}
+                </p>
+              ))}
             </div>
           )}
           {lines.map((l) =>
             l.role === 'system' ? (
-              <p key={l.id} className="text-center text-xs text-slate-500">
+              <p key={l.id} className="fade-up text-center text-[11px] text-subtle">
                 {l.text}
               </p>
             ) : (
-              <div key={l.id} className={`flex ${l.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div key={l.id} className={`fade-up flex ${l.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
                   lang={l.lang}
-                  className={`indic max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-[15px] ${
-                    l.role === 'user' ? 'bg-teal/15 text-teal-50' : 'bg-white/[0.05] text-slate-100'
+                  className={`indic max-w-[85%] whitespace-pre-wrap text-[15px] ${
+                    l.role === 'user'
+                      ? 'rounded-2xl rounded-br-md bg-fg px-3.5 py-2 text-canvas'
+                      : 'rounded-2xl rounded-bl-md border border-line bg-contrast/[0.03] px-3.5 py-2 text-fg'
                   }`}
                 >
                   {l.text}
-                  {l.meta && <div className="mt-1 text-[11px] text-slate-500">{l.meta}</div>}
+                  {l.meta && <div className={`mt-1 text-[11px] ${l.role === 'user' ? 'opacity-60' : 'text-subtle'}`}>{l.meta}</div>}
                 </div>
               </div>
             ),
@@ -364,10 +401,10 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         </div>
 
         {pending && (
-          <div className="m-3 rounded-xl border border-saffron/40 bg-saffron/10 p-3 text-sm" role="alertdialog" aria-label="Confirm action">
+          <div className="fade-up m-3 rounded-2xl border border-saffron/35 bg-saffron/[0.07] p-4 text-sm" role="alertdialog" aria-label="Confirm action">
             <p className="font-medium text-saffron">Confirmation needed ({pending.risk})</p>
-            <p className="mt-1 text-slate-200">{pending.summary}</p>
-            <div className="mt-2 flex gap-2">
+            <p className="mt-1 text-fg">{pending.summary}</p>
+            <div className="mt-3 flex gap-2">
               <button className="btn-primary" onClick={() => client.current?.send({ type: 'confirm', action_id: pending.action_id, approve: true })}>
                 Allow
               </button>
@@ -385,19 +422,27 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         )}
 
         <form
-          className="flex gap-2 border-t border-white/5 p-3"
+          className="p-3"
           onSubmit={(e) => {
             e.preventDefault()
             void sendTyped()
           }}
         >
-          <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={t('type_here', uiLang)} aria-label="Message" />
-          <button className="btn-primary" type="submit" disabled={!typed.trim()}>
-            Send
-          </button>
+          <div className="flex items-center gap-2 rounded-full border border-line bg-raised py-1.5 pl-4 pr-1.5 transition focus-within:border-contrast/25 focus-within:ring-4 focus-within:ring-contrast/[0.05]">
+            <input
+              className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder={t('type_here', uiLang)}
+              aria-label="Message"
+            />
+            <button className="btn-primary !size-9 !p-0" type="submit" disabled={!typed.trim()} aria-label="Send" title="Send">
+              <SendIcon />
+            </button>
+          </div>
         </form>
         {lastMetrics && (
-          <p className="px-3 pb-2 text-[11px] text-slate-500">
+          <p className="px-5 pb-3 text-[11px] text-subtle">
             Last turn: {String(lastMetrics.provider ?? '')} {String(lastMetrics.model ?? '')}
             {lastMetrics.turn_s != null && ` · total ${lastMetrics.turn_s}s`}
           </p>
@@ -412,6 +457,30 @@ function MicIcon() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
       <rect x="9" y="3" width="6" height="11" rx="3" />
       <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </svg>
+  )
+}
+
+function StopIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <rect x="5" y="5" width="14" height="14" rx="3" />
+    </svg>
+  )
+}
+
+function PlusIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  )
+}
+
+function SendIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 19V5M5 12l7-7 7 7" />
     </svg>
   )
 }

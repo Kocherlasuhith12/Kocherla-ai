@@ -6,6 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="KOCHERLA AI - Your Language. Your Intelligence. Your Privacy." />
     <title>KOCHERLA AI</title>
+    <script>
+      // Apply the saved theme before the first paint, so the white theme never flashes dark.
+      if (localStorage.getItem('theme') === 'light') document.documentElement.classList.remove('dark')
+    </script>
   </head>
   <body>
     <div id="root"></div>

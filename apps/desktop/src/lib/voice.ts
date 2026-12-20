@@ -45,6 +45,8 @@ export class VoiceClient {
   private stream: MediaStream | null = null
   private node: AudioWorkletNode | null = null
   private playCtx: AudioContext | null = null
+  private analyser: AnalyserNode | null = null
+  private levelBuf: Float32Array<ArrayBuffer> | null = null
   private playing = new Set<AudioBufferSourceNode>()
   private nextTime = 0
   private lastSeq = 0
@@ -211,8 +213,22 @@ export class VoiceClient {
       this.playCtx = new AudioContext()
       const ctx = this.playCtx as AudioContext & { setSinkId?: (id: string) => Promise<void> }
       if (this.opts.outputDeviceId && ctx.setSinkId) void ctx.setSinkId(this.opts.outputDeviceId)
+      // Measures the assistant's voice for the on-screen waves; the audio itself is unchanged.
+      this.analyser = ctx.createAnalyser()
+      this.analyser.fftSize = 512
+      this.levelBuf = new Float32Array(this.analyser.fftSize)
+      this.analyser.connect(ctx.destination)
     }
     return this.playCtx
+  }
+
+  /** Loudness (RMS, 0..1) of the assistant's voice being played right now. */
+  outputLevel(): number {
+    if (!this.analyser || !this.levelBuf || this.playing.size === 0) return 0
+    this.analyser.getFloatTimeDomainData(this.levelBuf)
+    let sum = 0
+    for (const v of this.levelBuf) sum += v * v
+    return Math.sqrt(sum / this.levelBuf.length)
   }
 
   private playChunk(buf: ArrayBuffer) {
@@ -228,7 +244,7 @@ export class VoiceClient {
     for (let i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768
     const src = ctx.createBufferSource()
     src.buffer = audio
-    src.connect(ctx.destination)
+    src.connect(this.analyser ?? ctx.destination)
     const start = Math.max(ctx.currentTime + 0.03, this.nextTime)
     src.start(start)
     this.nextTime = start + audio.duration
@@ -281,6 +297,7 @@ export class VoiceClient {
     }
     void this.playCtx?.close()
     this.playCtx = null
+    this.analyser = null
     this.state = 'off'
   }
 }

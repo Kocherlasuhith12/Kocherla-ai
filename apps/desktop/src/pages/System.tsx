@@ -23,7 +23,7 @@ interface Summary {
   errors: { ts: number; where: string; message: string }[]
 }
 
-const NA = <span className="text-sm font-normal text-slate-500">not measured</span>
+const NA = <span className="text-sm font-normal text-subtle">not measured</span>
 
 export function SystemPage() {
   const [s, setS] = useState<Snapshot | null>(null)
@@ -63,7 +63,7 @@ export function SystemPage() {
                 <div key={i} className="flex-1 rounded-t bg-gradient-to-t from-teal/40 to-saffron/80" style={{ height: `${Math.max(3, c)}%` }} title={`core ${i}: ${c}%`} />
               ))}
             </div>
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-subtle">
               Loaded LLMs:{' '}
               {s.inference.loaded?.length
                 ? s.inference.loaded.map((l) => `${l.model} (ctx ${l.context}, unloads ${new Date(l.expires_at).toLocaleTimeString()})`).join('; ')
@@ -90,7 +90,7 @@ export function SystemPage() {
           <ul className="space-y-1 text-sm">
             {m.errors.map((e, i) => (
               <li key={i} className="text-kumkum">
-                <span className="text-slate-500">{fmtTime(e.ts)} · {e.where}:</span> {e.message}
+                <span className="text-subtle">{fmtTime(e.ts)} · {e.where}:</span> {e.message}
               </li>
             ))}
           </ul>
@@ -158,7 +158,7 @@ export function ToolsPage() {
             </div>
             <div>
               <p className="label mb-2">Folders it may search and organise</p>
-              {info.approved_folders.length === 0 && <p className="text-sm text-slate-500">No folders approved.</p>}
+              {info.approved_folders.length === 0 && <p className="text-sm text-subtle">No folders approved.</p>}
               {info.approved_folders.map((f) => (
                 <div key={f} className="flex items-center justify-between gap-2 py-1 text-sm">
                   <span className="truncate font-mono text-xs">{f}</span>
@@ -181,7 +181,7 @@ export function ToolsPage() {
           </div>
         )}
         {info && (
-          <div className="mt-5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+          <div className="mt-5 rounded-xl border border-line bg-contrast/[0.02] p-3">
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -191,7 +191,7 @@ export function ToolsPage() {
               />
               Live weather <span className="chip border-saffron/40 text-saffron">uses the internet</span>
             </label>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-muted">
               Ask “weather in Hyderabad”, “హైదరాబాద్ వాతావరణం” or “दिल्ली का मौसम”. Only the city name is sent, to Open-Meteo
               (free, no account). Everything else in KOCHERLA stays offline. Weather data by{' '}
               <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
@@ -218,7 +218,7 @@ export function ToolsPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="text-slate-400">
+              <thead className="text-muted">
                 <tr>
                   <th className="py-1.5 pr-3">Time</th>
                   <th className="pr-3">Tool</th>
@@ -229,12 +229,12 @@ export function ToolsPage() {
               </thead>
               <tbody>
                 {audit.map((a) => (
-                  <tr key={a.id} className="border-t border-white/5 align-top">
-                    <td className="whitespace-nowrap py-1.5 pr-3 text-slate-500">{fmtTime(a.ts)}</td>
+                  <tr key={a.id} className="border-t border-line align-top">
+                    <td className="whitespace-nowrap py-1.5 pr-3 text-subtle">{fmtTime(a.ts)}</td>
                     <td className="pr-3 font-medium">{a.tool}</td>
                     <td className="pr-3">{a.origin}</td>
                     <td className={`pr-3 ${a.status === 'ok' ? 'text-teal' : a.status === 'error' ? 'text-kumkum' : 'text-saffron'}`}>{a.status}</td>
-                    <td className="max-w-md truncate font-mono text-slate-400" title={`${a.args} → ${a.result}`}>
+                    <td className="max-w-md truncate font-mono text-muted" title={`${a.args} → ${a.result}`}>
                       {a.args} → {a.result}
                     </td>
                   </tr>
@@ -262,10 +262,10 @@ export function SettingsPage({ status, theme, setTheme }: { status: Status | nul
         </div>
       </Section>
       <Section title="Privacy & data" subtitle="Everything below is stored only on this computer.">
-        <p className="text-sm text-slate-300">
+        <p className="text-sm text-fg">
           Data folder: <span className="font-mono text-xs">{status?.data_dir ?? '…'}</span>
         </p>
-        <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-slate-400">
+        <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-muted">
           <li>No account, no telemetry, no cloud inference.</li>
           <li>Microphone audio is processed in memory and never saved.</li>
           <li>Internet is used only when you press a Download button.</li>

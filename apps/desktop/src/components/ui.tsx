@@ -6,7 +6,7 @@ export function Section({ title, subtitle, action, children }: { title: string; 
       <header className="mb-4 flex items-start justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold">{title}</h2>
-          {subtitle && <p className="mt-0.5 text-sm text-slate-400">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
         </div>
         {action}
       </header>
@@ -16,7 +16,7 @@ export function Section({ title, subtitle, action, children }: { title: string; 
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="py-6 text-center text-sm text-slate-500">{children}</p>
+  return <p className="py-6 text-center text-sm text-subtle">{children}</p>
 }
 
 export function ErrorText({ error }: { error: string | null }) {
@@ -30,7 +30,7 @@ export function ErrorText({ error }: { error: string | null }) {
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3" title={hint}>
+    <div className="rounded-xl border border-line bg-contrast/[0.02] p-3" title={hint}>
       <p className="label">{label}</p>
       <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
     </div>

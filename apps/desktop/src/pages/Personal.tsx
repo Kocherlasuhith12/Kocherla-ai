@@ -57,7 +57,7 @@ export function MemoryPage({ onChange }: { onChange: () => void }) {
       ) : data.items.length === 0 ? (
         <Empty>No memories yet.</Empty>
       ) : (
-        <ul className="divide-y divide-white/5">
+        <ul className="divide-y divide-line">
           {data.items.map((m) => (
             <li key={m.id} className="flex items-start gap-3 py-2.5">
               <span className={`chip mt-0.5 ${m.category === 'preference' ? 'border-saffron/40 text-saffron' : ''}`}>{m.category}</span>
@@ -77,7 +77,7 @@ export function MemoryPage({ onChange }: { onChange: () => void }) {
                 ) : (
                   <p className="indic text-sm">{m.text}</p>
                 )}
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-subtle">
                   {m.source} · {fmtTime(m.updated_at)}
                 </p>
               </div>
@@ -131,11 +131,11 @@ export function Conversations() {
             {list.map((c) => (
               <li key={c.id}>
                 <button
-                  className={`w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5 ${open?.id === c.id ? 'bg-white/[0.07]' : ''}`}
+                  className={`w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-contrast/5 ${open?.id === c.id ? 'bg-contrast/[0.07]' : ''}`}
                   onClick={async () => setOpen({ id: c.id, msgs: await api.get<Msg[]>(`/api/conversations/${c.id}`) })}
                 >
                   <span className="indic line-clamp-1">{c.title}</span>
-                  <span className="text-[11px] text-slate-500">{fmtTime(c.updated_at)}</span>
+                  <span className="text-[11px] text-subtle">{fmtTime(c.updated_at)}</span>
                 </button>
               </li>
             ))}
@@ -165,7 +165,7 @@ export function Conversations() {
         ) : (
           <div className="space-y-2">
             {open.msgs.map((m) => (
-              <div key={m.id} className={`indic rounded-xl px-3 py-2 text-sm ${m.role === 'user' ? 'bg-teal/10' : 'bg-white/[0.04]'}`} lang={m.language ?? undefined}>
+              <div key={m.id} className={`indic rounded-xl px-3 py-2 text-sm ${m.role === 'user' ? 'bg-teal/10' : 'bg-contrast/[0.04]'}`} lang={m.language ?? undefined}>
                 <span className="label mr-2">{m.role}</span>
                 {m.content}
               </div>

@@ -74,22 +74,24 @@ export default function App() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      <nav className="flex w-16 shrink-0 flex-col border-r border-white/5 bg-ink-900/60 md:w-60" aria-label="Main">
-        <div className="flex items-center gap-3 px-4 py-5">
+      <nav className="flex w-16 shrink-0 flex-col border-r border-line bg-surface/70 md:w-64" aria-label="Main">
+        <div className="flex items-center gap-3 px-4 pb-6 pt-5 md:px-5">
           <img src="/favicon.svg" alt="" className="size-8" />
           <div className="hidden md:block">
-            <p className="text-sm font-bold tracking-[0.18em]">KOCHERLA AI</p>
-            <p className="indic text-[10px] leading-tight text-slate-500">{t('tagline', uiLang)}</p>
+            <p className="font-display text-sm font-semibold tracking-[0.22em] text-fg">KOCHERLA AI</p>
+            <p className="indic text-[10px] leading-tight text-subtle">{t('tagline', uiLang)}</p>
           </div>
         </div>
-        <ul className="flex-1 space-y-0.5 px-2">
+        <ul className="flex-1 space-y-1 px-2 md:px-3">
           {NAV.map((n) => (
             <li key={n.id}>
               <button
                 onClick={() => setPage(n.id)}
                 aria-current={page === n.id ? 'page' : undefined}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${
-                  page === n.id ? 'bg-white/[0.08] text-white' : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                  page === n.id
+                    ? 'bg-contrast/[0.07] font-medium text-fg'
+                    : 'text-muted hover:bg-contrast/[0.04] hover:text-fg'
                 }`}
                 title={n.label}
               >
@@ -101,30 +103,33 @@ export default function App() {
             </li>
           ))}
         </ul>
-        <div className="hidden space-y-2 border-t border-white/5 p-4 text-xs md:block">
+        <div className="hidden space-y-2 border-t border-line p-4 text-xs md:block">
           <StatusDot ok={!offline} label={offline ? 'Local service unreachable' : 'Local service running'} />
           <StatusDot ok={!!engineUp} label={engineUp ? `${status?.default_provider} · ${status?.default_model}` : 'Inference engine offline'} />
           <StatusDot ok={!!status?.speech.stt_installed} label={status?.speech.stt_installed ? 'Offline speech ready' : 'Speech model missing'} />
-          <p className="pt-1 text-slate-500">Works without internet</p>
-          <select className="input !py-1 text-xs" value={uiLang} onChange={(e) => setUiLang(e.target.value as UiLang)} aria-label="Interface language">
+          <p className="pt-1 text-subtle">Works without internet</p>
+          <div className="flex items-center gap-2 pt-1">
+          <select className="input !rounded-full !py-1.5 text-xs" value={uiLang} onChange={(e) => setUiLang(e.target.value as UiLang)} aria-label="Interface language">
             <option value="en">Interface: English</option>
             <option value="te">ఇంటర్‌ఫేస్: తెలుగు</option>
             <option value="hi">इंटरफ़ेस: हिन्दी</option>
           </select>
+          <ThemeToggle theme={theme} setTheme={setTheme} />
+          </div>
         </div>
       </nav>
 
       <main className="min-w-0 flex-1 overflow-y-auto">
         {offline && (
-          <div role="alert" className="border-b border-kumkum/30 bg-kumkum/10 px-6 py-2 text-sm text-kumkum">
+          <div role="alert" className="border-b border-kumkum/25 bg-kumkum/[0.07] px-6 py-2 text-sm text-kumkum">
             Cannot reach the local KOCHERLA service on 127.0.0.1:8765. Start it with <code className="font-mono">scripts\dev.ps1</code>.
           </div>
         )}
         {page === 'assistant' ? (
           <Assistant uiLang={uiLang} status={status} onStatusChange={refresh} />
         ) : (
-          <div className="mx-auto max-w-6xl p-6">
-            <h1 className="mb-5 text-2xl font-semibold tracking-tight">{NAV.find((n) => n.id === page)?.label}</h1>
+          <div className="mx-auto max-w-6xl px-6 py-8">
+            <h1 className="font-display mb-6 text-[28px] font-light tracking-tight">{NAV.find((n) => n.id === page)?.label}</h1>
             {page === 'conversations' && <Conversations />}
             {page === 'memory' && <MemoryPage onChange={refresh} />}
             {page === 'models' && <Models status={status} onChange={refresh} />}
@@ -141,9 +146,32 @@ export default function App() {
 
 function StatusDot({ ok, label }: { ok: boolean; label: string }) {
   return (
-    <p className="flex items-center gap-2 text-slate-400">
+    <p className="flex items-center gap-2 text-muted">
       <span className={`size-1.5 shrink-0 rounded-full ${ok ? 'bg-teal' : 'bg-kumkum'}`} />
       <span className="truncate">{label}</span>
     </p>
+  )
+}
+
+function ThemeToggle({ theme, setTheme }: { theme: 'dark' | 'light'; setTheme: (t: 'dark' | 'light') => void }) {
+  const dark = theme === 'dark'
+  return (
+    <button
+      className="btn-ghost !size-8 shrink-0 !p-0"
+      onClick={() => setTheme(dark ? 'light' : 'dark')}
+      title={dark ? 'Switch to the white theme' : 'Switch to the dark theme'}
+      aria-label={dark ? 'Switch to the white theme' : 'Switch to the dark theme'}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+        {dark ? (
+          <>
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+          </>
+        ) : (
+          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
+        )}
+      </svg>
+    </button>
   )
 }
