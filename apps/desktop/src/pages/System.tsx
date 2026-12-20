@@ -105,6 +105,7 @@ interface ToolsInfo {
   approved_folders: string[]
   enabled_apps: string[]
   available_apps: string[]
+  weather_enabled: boolean
 }
 interface Audit {
   id: number
@@ -177,6 +178,27 @@ export function ToolsPage() {
                 <button className="btn-ghost">Approve</button>
               </form>
             </div>
+          </div>
+        )}
+        {info && (
+          <div className="mt-5 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="accent-teal"
+                checked={info.weather_enabled}
+                onChange={(e) => save({ weather_enabled: e.target.checked })}
+              />
+              Live weather <span className="chip border-saffron/40 text-saffron">uses the internet</span>
+            </label>
+            <p className="mt-1 text-xs text-slate-400">
+              Ask “weather in Hyderabad”, “హైదరాబాద్ వాతావరణం” or “दिल्ली का मौसम”. Only the city name is sent, to Open-Meteo
+              (free, no account). Everything else in KOCHERLA stays offline. Weather data by{' '}
+              <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+                Open-Meteo.com
+              </a>{' '}
+              (CC BY 4.0).
+            </p>
           </div>
         )}
         {info && (

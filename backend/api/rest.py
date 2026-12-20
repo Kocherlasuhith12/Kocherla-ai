@@ -268,7 +268,8 @@ async def delete_conversation(request: Request, cid: str):
 async def tools(request: Request):
     t = svc(request).tools
     return {"tools": t.describe(), "approved_folders": [str(p) for p in t.approved_folders],
-            "enabled_apps": t.enabled_apps, "available_apps": list(WINDOWS_APPS)}
+            "enabled_apps": t.enabled_apps, "available_apps": list(WINDOWS_APPS),
+            "weather_enabled": t.weather_enabled}
 
 
 class ToolCall(BaseModel):
@@ -279,7 +280,7 @@ class ToolCall(BaseModel):
 @router.post("/tools/request")
 async def tool_request(request: Request, body: ToolCall):
     try:
-        return svc(request).tools.request(body.tool, body.args, origin="ui")
+        return await asyncio.to_thread(svc(request).tools.request, body.tool, body.args, "ui")
     except ToolError as e:
         raise HTTPException(400, str(e)) from e
 
@@ -300,6 +301,7 @@ async def tool_confirm(request: Request, body: Confirm):
 class ToolSettings(BaseModel):
     approved_folders: list[str] | None = None
     enabled_apps: list[str] | None = None
+    weather_enabled: bool | None = None
 
 
 @router.put("/tools/settings")
@@ -322,6 +324,9 @@ async def tool_settings(request: Request, body: ToolSettings):
         if bad:
             raise HTTPException(400, f"unknown apps: {bad}")
         s.store.set_setting("enabled_apps", body.enabled_apps)
+    if body.weather_enabled is not None:
+        s.store.set_setting("weather_enabled", body.weather_enabled)
+        s.store.audit("get_weather", {}, "setting", f"weather_enabled={body.weather_enabled}", True, "ui")
     return await tools(request)
 
 

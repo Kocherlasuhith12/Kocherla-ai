@@ -35,6 +35,12 @@ vits_Telugu_Male (MIT) were compared on 2026-12-20 and are not part of KOCHERLA.
 evaluation-only Python environment (`coqui-tts` MPL-2.0, `torch` BSD-3-Clause, `transformers`
 Apache-2.0) is not a runtime dependency.
 
+## Online services (optional, off by default)
+
+| Service | Used for | Terms |
+|---|---|---|
+| Open-Meteo (open-meteo.com) | the "Live weather" tool, only when turned on in Tools & Permissions | free API for **non-commercial** use, no key; data licensed CC BY 4.0, with attribution shown in the Tools page. A commercial release would need an Open-Meteo subscription or another provider. |
+
 ## Runtime software (installed separately, not bundled)
 
 | Component | Licence | Notes |

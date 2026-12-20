@@ -25,6 +25,14 @@ TIME = re.compile(r"\b(what(?:'s| is) the time|current time|time (?:enta|entha|e
                   # Hindi: समय / टाइम + क्या / कितना ; कितने बजे
                   r"(?:समय|टाइम|टाईम)\s*(?:क्या|कितना)|कितने\s*बजे|आज\s*की\s*तारीख", re.I)
 
+WEATHER = re.compile(r"\b(weather|wether|forecast|mausam|mosam|vatavaranam|vathavaranam|will it rain|"
+                     r"is it raining|varsham (?:padutunda|vastunda|padutundi|vastundi)|baarish hogi|barish hogi)\b|"
+                     r"వాతావరణం|వెదర్|వర్షం\s*(?:పడుతుందా|వస్తుందా|పడుతుంది|వస్తుంది)|"
+                     r"मौसम|वेदर|बारिश\s*(?:होगी|हो रही)", re.I)
+# "write a python weather app" is a coding request, not a weather lookup
+NOT_WEATHER = re.compile(r"\b(app|application|code|python|java|api|program|script|function|project|website|"
+                         r"html|build|develop|essay|poem|story|meaning|mean)\b", re.I)
+
 APP_NAMES = {
     "notepad": ["notepad", "నోట్‌ప్యాడ్", "నోట్ప్యాడ్", "नोटपैड"],
     "calculator": ["calculator", "calc", "కాలిక్యులేటర్", "कैलकुलेटर"],
@@ -79,6 +87,11 @@ def parse_intent(text: str) -> Intent | None:
             return Intent("tool", "calculate", {"expression": expr.strip()})
     if TIME.search(t):
         return Intent("tool", "get_time")
+    if WEATHER.search(t) and not NOT_WEATHER.search(t):
+        from ..tools.weather import TOMORROW, extract_city
+
+        return Intent("tool", "get_weather", {"city": extract_city(t),
+                                              "day": "tomorrow" if TOMORROW.search(t) else "today"})
     if OPEN_VERB.search(t):
         low = t.lower()
         for app, names in APP_NAMES.items():

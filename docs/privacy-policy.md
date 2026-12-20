@@ -36,6 +36,13 @@ The internet is used only when **you** start a download:
 These requests contain only the name of the file being downloaded. Downloads are checked
 against pinned checksums.
 
+**Live weather (optional, off by default).** If you turn on "Live weather" in Tools &
+Permissions, asking for the weather sends the city name to Open-Meteo's geocoding service and
+the city's coordinates to its forecast service (open-meteo.com). Nothing else is sent: no
+account, no API key, no voice, no conversation. Like every Open-Meteo request, it reaches their
+servers from your internet address. Each lookup is recorded in the local audit log. The last
+city you asked about is stored locally, so "weather" on its own means that city.
+
 The optional Open WebUI workbench runs with its offline mode and telemetry turned off.
 
 ## Your controls

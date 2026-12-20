@@ -330,7 +330,8 @@ class VoiceSession:
             await self._reply_fixed(say("remembered", lang), lang, turn, text)
             return True
         # tool
-        res = self.s.tools.request(intent.tool, intent.args, origin="voice")
+        # in a thread: some tools (weather) wait on the network and must not block the event loop
+        res = await asyncio.to_thread(self.s.tools.request, intent.tool, intent.args, "voice")
         await self.emit("tool", request={"tool": intent.tool, "args": intent.args}, result=res)
         if res["status"] == "needs_confirmation":
             self.pending_action = res["action_id"]
@@ -343,8 +344,15 @@ class VoiceSession:
 
     def _tool_phrase(self, tool: str, res: dict, lang: str) -> str:
         if res["status"] != "ok":
+            code = res.get("code", "")
+            if code.startswith("weather_"):
+                return say(code, lang, error=res.get("error", ""))
             return say("tool_error", lang, error=res.get("error", ""))
         r = res["result"]
+        if tool == "get_weather":
+            from ..tools.weather import describe
+
+            return describe(r, lang)
         if tool == "get_time":
             return say("time", lang, **r)
         if tool == "calculate":

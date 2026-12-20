@@ -44,7 +44,9 @@ WINDOWS_APPS = {
 
 
 class ToolError(RuntimeError):
-    pass
+    def __init__(self, message: str, code: str = "") -> None:
+        super().__init__(message)
+        self.code = code  # machine-readable reason, e.g. "weather_off", for localised replies
 
 
 @dataclass
@@ -112,6 +114,11 @@ class ToolRegistry:
     def enabled_apps(self) -> list[str]:
         return self.store.get_setting("enabled_apps", ["notepad", "calculator"])
 
+    @property
+    def weather_enabled(self) -> bool:
+        """Internet tool: off unless the user turns it on in Tools & Permissions."""
+        return bool(self.store.get_setting("weather_enabled", False))
+
     def _inside_approved(self, p: str | Path) -> Path:
         path = Path(p).expanduser().resolve()
         for root in self.approved_folders:
@@ -134,6 +141,8 @@ class ToolRegistry:
                  self._reminder),
             Tool("open_app", "Open an approved application", {"app": "str"}, self._open_app,
                  confirm=True, risk="sensitive"),
+            Tool("get_weather", "Live weather for a city (uses the internet: sends only the city name to "
+                 "Open-Meteo; off unless enabled)", {"city": "str", "day": "str"}, self._weather),
             Tool("search_files", "Search file names in approved folders", {"query": "str"}, self._search),
             Tool("open_file", "Open a file in an approved folder with its default app", {"path": "str"},
                  self._open_file, confirm=True, risk="sensitive"),
@@ -167,6 +176,24 @@ class ToolRegistry:
         r = self.store.add_reminder(text, time.time() + minutes * 60)
         r["due_local"] = dt.datetime.fromtimestamp(r["due_at"]).strftime("%I:%M %p, %d %b")
         return r
+
+    def _weather(self, city: str = "", day: str = "today") -> dict:
+        from . import weather
+
+        if not self.weather_enabled:
+            raise ToolError("Live weather uses the internet and is turned off. Turn it on in Tools & Permissions.",
+                            "weather_off")
+        city = (city or "").strip()[:80] or self.store.get_setting("weather_city", "")
+        if not city:
+            raise ToolError("Which city? For example: weather in Hyderabad.", "weather_no_city")
+        try:
+            w = weather.fetch(city, "tomorrow" if day == "tomorrow" else "today")
+        except LookupError:
+            raise ToolError(f"Could not find a place called '{city}'.", "weather_not_found") from None
+        except Exception as e:  # noqa: BLE001 - network errors
+            raise ToolError(f"Could not reach the weather service ({type(e).__name__}).", "weather_offline") from e
+        self.store.set_setting("weather_city", city)  # "weather" with no city next time uses this one
+        return w
 
     def _open_app(self, app: str) -> dict:
         app = app.lower().strip().replace(" ", "_")
@@ -245,7 +272,7 @@ class ToolRegistry:
             result = tool.fn(**args)
         except ToolError as e:
             self.store.audit(tool.name, args, "error", str(e), confirmed, origin)
-            return {"status": "error", "tool": tool.name, "error": str(e)}
+            return {"status": "error", "tool": tool.name, "error": str(e), "code": e.code}
         except Exception as e:  # noqa: BLE001
             self.store.audit(tool.name, args, "error", f"{type(e).__name__}: {e}", confirmed, origin)
             return {"status": "error", "tool": tool.name, "error": f"{type(e).__name__}: {e}"}
