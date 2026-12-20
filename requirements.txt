@@ -1,0 +1,18 @@
+﻿# KOCHERLA AI core service (Python 3.11, Windows x64). Pinned to versions verified on the dev laptop.
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+httpx==0.29.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-multipart==0.0.37
+psutil==7.2.2
+numpy==2.4.6
+# speech (CPU, INT8 / ONNX)
+faster-whisper==1.2.1
+ctranslate2==4.9.4
+onnxruntime==1.32.0
+av==18.1.1
+piper-tts==1.9.2
+# documents (reserved for local tools; RAG runs in Open WebUI during prototyping)
+pypdf==7.4.2
+python-docx==1.2.0

@@ -1,0 +1,83 @@
+"""Deterministic multilingual command intents for the voice assistant.
+
+Small CPU models (gemma3:4b) have no reliable tool calling, and a mis-fired
+tool is worse than a missed one. Commands are therefore matched with explicit
+patterns in English, Telugu and Hindi (native script and romanised). Anything
+not matched goes to the LLM as normal conversation.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+YES = re.compile(r"^\s*(yes|yeah|yep|sure|ok(ay)?|confirm|go ahead|do it|avunu|aunu|haa|sare|sari|"
+                 r"cheyyi|haan|ha|ji haan|theek hai|thik hai|kar do|అవును|సరే|చేయి|హా|हाँ|हां|ठीक है|कर दो)[\s.!]*$", re.I)
+NO = re.compile(r"^\s*(no|nope|cancel|stop|don'?t|vaddu|ledu|kaadu|nahi|nahin|mat karo|rehne do|వద్దు|లేదు|"
+                r"नहीं|मत करो|रहने दो)[\s.!]*$", re.I)
+
+STOP = re.compile(r"^\s*(stop|be quiet|quiet|shut up|aagu|aapu|aapey|chup|ruko|bas|ఆగు|ఆపు|रुको|बस|चुप)[\s.!]*$", re.I)
+
+TIME = re.compile(r"\b(what(?:'s| is) the time|current time|time (?:enta|entha|ento)|samay kya|kitne baje|"
+                  r"what time is it|time kya hai|today'?s date|what(?:'s| is) the date|date enti|aaj ki tareekh)\b|"
+                  r"టైం ఎంత|సమయం ఎంత|ఎన్ని గంటలు|समय क्या|कितने बजे|आज की तारीख", re.I)
+
+APP_NAMES = {
+    "notepad": ["notepad", "నోట్‌ప్యాడ్", "నోట్ప్యాడ్", "नोटपैड"],
+    "calculator": ["calculator", "calc", "కాలిక్యులేటర్", "कैलकुलेटर"],
+    "paint": ["paint", "पेंट"],
+    "explorer": ["file explorer", "explorer", "files"],
+    "settings": ["settings", "సెట్టింగ్స్", "सेटिंग्स"],
+    "task_manager": ["task manager"],
+}
+OPEN_VERB = re.compile(r"\b(open|launch|start|kholo|khol do|chalu karo|open cheyyi|open chey|teruvu|tereu)\b|"
+                       r"ఓపెన్|తెరువు|खोलो|खोल दो|चालू करो", re.I)
+
+NOTE = re.compile(r"^(?:please\s+)?(?:take a note|make a note|note down|write down|create a note|note(?=[\s:,-]))\s*[:,-]?\s*(?P<body>.+)$", re.I)
+REMEMBER = re.compile(r"^(?:please\s+)?(?:remember(?: that)?|don'?t forget(?: that)?|gurtupettuko|gurthupettuko|"
+                      r"yaad rakhna|yaad rakho|గుర్తుపెట్టుకో|याद रखना|याद रखो)\s*[:,-]?\s*(?P<fact>.+)$", re.I)
+REMEMBER_SUFFIX = re.compile(r"^(?P<fact>.+?)\s*(?:,\s*)?(?:gurtupettuko|gurthupettuko|yaad rakhna|yaad rakho|"
+                             r"గుర్తుపెట్టుకో|याद रखना|याद रखो)[\s.!]*$", re.I)
+REMIND = re.compile(r"remind me (?:in|after) (?P<n>\d+(?:\.\d+)?)\s*(?P<unit>min(?:ute)?s?|hours?|hrs?)\s*(?:to\s+)?(?P<text>.+)", re.I)
+CALC = re.compile(r"^(?:what(?:'s| is)|calculate|compute|evaluate)\s+(?P<expr>[\d\s.+\-*/()x×÷^%]+)\??$", re.I)
+
+
+@dataclass
+class Intent:
+    kind: str  # tool | remember | confirm | deny | stop
+    tool: str | None = None
+    args: dict = field(default_factory=dict)
+
+
+def parse_intent(text: str) -> Intent | None:
+    t = text.strip().rstrip("?.!। ").strip()
+    if not t:
+        return None
+    if STOP.match(t):
+        return Intent("stop")
+    if YES.match(t):
+        return Intent("confirm")
+    if NO.match(t):
+        return Intent("deny")
+    if m := REMEMBER.match(t):
+        return Intent("remember", args={"fact": m.group("fact").strip()})
+    if m := REMEMBER_SUFFIX.match(t):
+        return Intent("remember", args={"fact": m.group("fact").strip()})
+    if m := REMIND.search(t):
+        n = float(m.group("n"))
+        minutes = n * 60 if m.group("unit").lower().startswith(("hour", "hr")) else n
+        return Intent("tool", "set_reminder", {"text": m.group("text").strip(), "minutes": minutes})
+    if m := NOTE.match(t):
+        body = m.group("body").strip()
+        return Intent("tool", "create_note", {"title": body[:60], "body": body})
+    if m := CALC.match(t):
+        expr = m.group("expr").replace("x", "*")
+        if re.search(r"\d\s*[-+*/×÷^%]\s*\d", expr):
+            return Intent("tool", "calculate", {"expression": expr.strip()})
+    if TIME.search(t):
+        return Intent("tool", "get_time")
+    if OPEN_VERB.search(t):
+        low = t.lower()
+        for app, names in APP_NAMES.items():
+            if any(n.lower() in low for n in names):
+                return Intent("tool", "open_app", {"app": app})
+    return None

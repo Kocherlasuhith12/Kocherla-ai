@@ -1,0 +1,145 @@
+"""Offline speech-to-text with faster-whisper (CTranslate2, INT8 on CPU)."""
+from __future__ import annotations
+
+import asyncio
+import threading
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+
+from ..catalog import CATALOG, is_installed, model_dir
+
+SR = 16000
+
+# Initial prompts nudge Whisper towards the right script and vocabulary.
+PROMPTS = {
+    "te": "ఇది తెలుగు సంభాషణ.",
+    "hi": "यह हिंदी बातचीत है।",
+    "en": "This is a conversation with KOCHERLA AI.",
+}
+
+
+class STTUnavailable(RuntimeError):
+    pass
+
+
+@dataclass
+class Transcript:
+    text: str
+    language: str
+    language_probability: float | None
+    audio_s: float
+    processing_s: float
+    rtf: float  # processing time / audio duration (< 1 is faster than real time)
+    model: str
+    language_candidates: dict | None = None
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+class WhisperSTT:
+    def __init__(self, models_root: Path, threads: int = 4, allowed_languages: list[str] | None = None,
+                 idle_unload_s: float = 600.0, language_models: dict[str, str] | None = None) -> None:
+        self.models_root = models_root
+        self.threads = threads
+        self.allowed = allowed_languages or ["en", "te", "hi"]
+        self.idle_unload_s = idle_unload_s
+        # Language-specialised models used after language ID, when installed,
+        # e.g. {"te": "te-small"}: multilingual Whisper small fails on Telugu.
+        self.language_models = (language_models if language_models is not None
+                                else {"te": "te-small", "hi": "hi-small"})
+        self._models: dict[str, object] = {}
+        self._last_used: dict[str, float] = {}
+        self._lock = threading.Lock()
+
+    @staticmethod
+    def catalog_id(size: str) -> str:
+        return size if size.startswith("whisper-") else f"whisper-{size}"
+
+    def available(self, size: str) -> bool:
+        m = CATALOG.get(self.catalog_id(size))
+        return bool(m and is_installed(self.models_root, m))
+
+    def _get(self, size: str):
+        cid = self.catalog_id(size)
+        if cid not in self._models:
+            m = CATALOG.get(cid)
+            if m is None or not is_installed(self.models_root, m):
+                raise STTUnavailable(f"speech model '{cid}' is not installed; download it from AI Models > Speech")
+            from faster_whisper import WhisperModel
+
+            self._models[cid] = WhisperModel(str(model_dir(self.models_root, m)), device="cpu",
+                                             compute_type="int8", cpu_threads=self.threads)
+        self._last_used[cid] = time.monotonic()
+        return self._models[cid]
+
+    def loaded(self) -> list[str]:
+        return list(self._models)
+
+    def unload_idle(self) -> list[str]:
+        now = time.monotonic()
+        gone = [k for k, t in self._last_used.items() if now - t > self.idle_unload_s and k in self._models]
+        for k in gone:
+            self._models.pop(k, None)
+        return gone
+
+    def unload_all(self) -> None:
+        self._models.clear()
+
+    def transcribe_sync(self, audio: np.ndarray, size: str, language: str | None = None,
+                        beam_size: int = 1, initial_prompt: str | None = None,
+                        use_language_models: bool = True) -> Transcript:
+        dur = len(audio) / SR
+        with self._lock:
+            model = self._get(size)
+            t0 = time.perf_counter()
+            candidates = None
+            prob = None
+            if language is None:
+                # Restrict language ID to the languages KOCHERLA supports, so Hindi is not
+                # reported as Urdu and Telugu not as Tamil/Kannada.
+                _, _, all_probs = model.detect_language(audio)
+                ranked = {lang: p for lang, p in all_probs if lang in self.allowed}
+                language = max(ranked, key=ranked.get) if ranked else "en"
+                total = sum(ranked.values()) or 1.0
+                prob = ranked.get(language, 0.0) / total
+                candidates = {k: round(v / total, 3) for k, v in ranked.items()}
+            used = size
+            special = self.language_models.get(language) if use_language_models else None
+            if special and special != size and self.available(special):
+                model = self._get(special)
+                used = special
+                # The fine-tune learned its own output style; a generic prompt can hurt it.
+                if initial_prompt is None:
+                    initial_prompt = ""
+            segments, _info = model.transcribe(
+                audio, language=language, beam_size=beam_size, vad_filter=False,
+                condition_on_previous_text=False, without_timestamps=True,
+                initial_prompt=(initial_prompt if initial_prompt is not None else PROMPTS.get(language)) or None,
+                # Guards against Whisper's repetition loops, which otherwise turn a 3 s
+                # utterance into 20 s of decoding on CPU.
+                temperature=[0.0, 0.4], compression_ratio_threshold=2.2, no_repeat_ngram_size=4,
+                repetition_penalty=1.1, max_new_tokens=min(440, int(40 + dur * 30)),
+            )
+            text = " ".join(s.text.strip() for s in segments).strip()
+            dt = time.perf_counter() - t0
+        return Transcript(text=text, language=language,
+                          language_probability=round(prob, 3) if prob is not None else None,
+                          audio_s=round(dur, 3), processing_s=round(dt, 3),
+                          rtf=round(dt / dur, 3) if dur else 0.0, model=self.catalog_id(used),
+                          language_candidates=candidates)
+
+    async def transcribe(self, audio: np.ndarray, size: str, language: str | None = None, **kw) -> Transcript:
+        return await asyncio.to_thread(self.transcribe_sync, audio, size, language, **kw)
+
+
+def load_audio_file(data: bytes) -> np.ndarray:
+    """Decode any container/codec supported by PyAV to 16 kHz mono float32."""
+    import io
+
+    from faster_whisper.audio import decode_audio
+
+    return decode_audio(io.BytesIO(data), sampling_rate=SR)

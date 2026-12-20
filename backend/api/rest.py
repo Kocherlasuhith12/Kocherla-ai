@@ -1,0 +1,366 @@
+"""KOCHERLA REST API (/api/*)."""
+from __future__ import annotations
+
+import asyncio
+
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel
+
+from ..inference.base import InferenceError
+from ..multilingual.detect import detect_language
+from ..services import Services
+from ..speech.catalog import CATALOG, catalog_status
+from ..speech.stt.whisper_stt import STTUnavailable, load_audio_file
+from ..speech.tts.piper_tts import TTSUnavailable, pcm16_to_wav
+from ..tools.registry import WINDOWS_APPS, ToolError
+
+router = APIRouter(prefix="/api")
+
+
+def svc(request: Request) -> Services:
+    return request.app.state.services
+
+
+# -- status -------------------------------------------------------------------------
+@router.get("/status")
+async def status(request: Request):
+    s = svc(request)
+    health = await s.router.health_all()
+    return {
+        "app": "KOCHERLA AI", "offline_core": True,
+        "providers": [h.__dict__ for h in health],
+        "default_provider": s.router.default_provider, "default_model": s.router.default_model,
+        "speech": {"stt_model": s.settings.stt_model, "stt_installed": s.stt.available(s.settings.stt_model),
+                   "wake_model_installed": s.stt.available(s.settings.wake_stt_model),
+                   "stt_loaded": s.stt.loaded(), "voices": s.tts.installed_voices()},
+        "memory_enabled": s.memory_enabled,
+        "data_dir": str(s.settings.data_dir),
+    }
+
+
+# -- inference ------------------------------------------------------------------------
+@router.get("/providers")
+async def providers(request: Request, refresh: bool = False):
+    s = svc(request)
+    health = {h.provider: h.__dict__ for h in await s.router.health_all(force=refresh)}
+    return [{**p.describe(), "health": health[p.name]} for p in s.router.providers.values()]
+
+
+@router.get("/models")
+async def models(request: Request):
+    s = svc(request)
+    return [m.to_dict() for m in await s.router.all_models()]
+
+
+@router.get("/models/{provider}/{model:path}/details")
+async def model_details(request: Request, provider: str, model: str):
+    s = svc(request)
+    if provider != "ollama":
+        raise HTTPException(404, "details are only available for Ollama models")
+    try:
+        return await s.ollama.show(model)
+    except InferenceError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+class ModelAction(BaseModel):
+    provider: str
+    model: str
+
+
+@router.post("/models/load")
+async def load_model(request: Request, body: ModelAction):
+    s = svc(request)
+    p = s.router.providers.get(body.provider)
+    if p is None:
+        raise HTTPException(404, "unknown provider")
+    ms = await s.router.models(body.provider, force=True)
+    info = next((m for m in ms if m.id == body.model), None)
+    ok, why = s.router._memory_ok(info)
+    if not ok:
+        raise HTTPException(409, f"not enough memory: {why}")
+    try:
+        return await p.load_model(body.model)
+    except InferenceError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.post("/models/unload")
+async def unload_model(request: Request, body: ModelAction):
+    p = svc(request).router.providers.get(body.provider)
+    if p is None:
+        raise HTTPException(404, "unknown provider")
+    try:
+        return await p.unload_model(body.model)
+    except InferenceError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+@router.put("/models/default")
+async def set_default(request: Request, body: ModelAction):
+    s = svc(request)
+    if body.provider not in s.router.providers:
+        raise HTTPException(404, "unknown provider")
+    s.router.default_provider, s.router.default_model = body.provider, body.model
+    s.store.set_setting("default_provider", body.provider)
+    s.store.set_setting("default_model", body.model)
+    return {"default_provider": body.provider, "default_model": body.model}
+
+
+# -- speech ---------------------------------------------------------------------------
+@router.get("/speech/models")
+async def speech_models(request: Request):
+    s = svc(request)
+    jobs = {k: j.to_dict() for k, j in s.downloads.jobs.items()}
+    return [{**m, "job": jobs.get(m["id"])} for m in catalog_status(s.settings.models_dir)]
+
+
+@router.post("/speech/models/{model_id}/download")
+async def speech_download(request: Request, model_id: str):
+    if model_id not in CATALOG:
+        raise HTTPException(404, "unknown speech model")
+    return svc(request).downloads.start(model_id).to_dict()
+
+
+@router.post("/speech/models/{model_id}/cancel")
+async def speech_cancel(request: Request, model_id: str):
+    return {"cancelled": svc(request).downloads.cancel(model_id)}
+
+
+@router.delete("/speech/models/{model_id}")
+async def speech_delete(request: Request, model_id: str, confirm: bool = False):
+    if model_id not in CATALOG:
+        raise HTTPException(404, "unknown speech model")
+    if not confirm:
+        raise HTTPException(400, "add ?confirm=true to delete the model files")
+    s = svc(request)
+    s.stt.unload_all()
+    s.tts.unload_all()
+    return {"deleted": s.downloads.delete(model_id)}
+
+
+@router.post("/speech/transcribe")
+async def transcribe(request: Request, file: UploadFile = File(...), language: str | None = Form(None),
+                     model: str | None = Form(None)):
+    s = svc(request)
+    data = await file.read()
+    if len(data) > 50 * 1024 * 1024:
+        raise HTTPException(413, "audio too large")
+    try:
+        audio = await asyncio.to_thread(load_audio_file, data)
+        tr = await s.stt.transcribe(audio, model or s.settings.stt_model,
+                                    language=language if language in ("en", "te", "hi") else None)
+    except STTUnavailable as e:
+        raise HTTPException(503, str(e)) from e
+    return tr.to_dict()
+
+
+class SpeakBody(BaseModel):
+    text: str
+    language: str | None = None
+    voice: str | None = None
+    speed: float = 1.0
+
+
+@router.post("/speech/speak")
+async def speak(request: Request, body: SpeakBody):
+    s = svc(request)
+    try:
+        sp = await s.tts.synthesize(body.text[:2000], lang=body.language, voice_id=body.voice, speed=body.speed)
+    except TTSUnavailable as e:
+        raise HTTPException(503, str(e)) from e
+    return Response(pcm16_to_wav(sp.pcm16, sp.sample_rate), media_type="audio/wav",
+                    headers={"X-Voice": sp.voice, "X-Synthesis-Seconds": str(sp.processing_s),
+                             "X-Audio-Seconds": str(sp.audio_s)})
+
+
+class VoiceSettings(BaseModel):
+    en: str | None = None
+    te: str | None = None
+    hi: str | None = None
+
+
+@router.put("/speech/voices")
+async def set_voices(request: Request, body: VoiceSettings):
+    s = svc(request)
+    for lang, v in body.model_dump(exclude_none=True).items():
+        if v not in CATALOG or CATALOG[v].kind != "tts" or lang not in CATALOG[v].languages:
+            raise HTTPException(400, f"'{v}' is not a {lang} voice")
+        s.tts.voices[lang] = v
+    s.store.set_setting("voices", s.tts.voices)
+    return s.tts.voices
+
+
+# -- language -------------------------------------------------------------------------------
+class DetectBody(BaseModel):
+    text: str
+    previous: str | None = None
+
+
+@router.post("/language/detect")
+async def detect(body: DetectBody):
+    return detect_language(body.text, body.previous).to_dict()
+
+
+# -- memory ---------------------------------------------------------------------------------
+class MemoryBody(BaseModel):
+    text: str
+    category: str = "fact"
+    ttl_days: float | None = None
+
+
+@router.get("/memory")
+async def list_memory(request: Request):
+    s = svc(request)
+    return {"enabled": s.memory_enabled, "items": s.store.list_memories()}
+
+
+@router.post("/memory")
+async def add_memory(request: Request, body: MemoryBody):
+    if body.category not in ("fact", "preference"):
+        raise HTTPException(400, "category must be fact or preference")
+    return svc(request).store.add_memory(body.text, body.category, source="manual", ttl_days=body.ttl_days)
+
+
+@router.put("/memory/{mid}")
+async def edit_memory(request: Request, mid: str, body: MemoryBody):
+    m = svc(request).store.update_memory(mid, body.text)
+    if m is None:
+        raise HTTPException(404, "not found")
+    return m
+
+
+@router.delete("/memory/{mid}")
+async def delete_memory(request: Request, mid: str):
+    return {"deleted": svc(request).store.delete_memory(mid)}
+
+
+class Toggle(BaseModel):
+    enabled: bool
+
+
+@router.put("/memory-settings")
+async def memory_settings(request: Request, body: Toggle):
+    svc(request).store.set_setting("memory_enabled", body.enabled)
+    return {"enabled": body.enabled}
+
+
+# -- conversations ----------------------------------------------------------------------------
+@router.get("/conversations")
+async def conversations(request: Request, q: str | None = None):
+    return svc(request).store.list_conversations(q)
+
+
+@router.get("/conversations/{cid}")
+async def conversation(request: Request, cid: str):
+    return svc(request).store.get_messages(cid)
+
+
+@router.delete("/conversations/{cid}")
+async def delete_conversation(request: Request, cid: str):
+    return {"deleted": svc(request).store.delete_conversation(cid)}
+
+
+# -- tools --------------------------------------------------------------------------------------
+@router.get("/tools")
+async def tools(request: Request):
+    t = svc(request).tools
+    return {"tools": t.describe(), "approved_folders": [str(p) for p in t.approved_folders],
+            "enabled_apps": t.enabled_apps, "available_apps": list(WINDOWS_APPS)}
+
+
+class ToolCall(BaseModel):
+    tool: str
+    args: dict = {}
+
+
+@router.post("/tools/request")
+async def tool_request(request: Request, body: ToolCall):
+    try:
+        return svc(request).tools.request(body.tool, body.args, origin="ui")
+    except ToolError as e:
+        raise HTTPException(400, str(e)) from e
+
+
+class Confirm(BaseModel):
+    action_id: str
+    approve: bool
+
+
+@router.post("/tools/confirm")
+async def tool_confirm(request: Request, body: Confirm):
+    try:
+        return svc(request).tools.confirm(body.action_id, body.approve)
+    except ToolError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+class ToolSettings(BaseModel):
+    approved_folders: list[str] | None = None
+    enabled_apps: list[str] | None = None
+
+
+@router.put("/tools/settings")
+async def tool_settings(request: Request, body: ToolSettings):
+    from pathlib import Path
+
+    s = svc(request)
+    if body.approved_folders is not None:
+        folders = []
+        for f in body.approved_folders:
+            p = Path(f).expanduser()
+            if not p.is_dir():
+                raise HTTPException(400, f"not a folder: {f}")
+            if p.resolve() == Path(p.anchor).resolve():
+                raise HTTPException(400, "approving an entire drive is not allowed")
+            folders.append(str(p.resolve()))
+        s.store.set_setting("approved_folders", folders)
+    if body.enabled_apps is not None:
+        bad = [a for a in body.enabled_apps if a not in WINDOWS_APPS]
+        if bad:
+            raise HTTPException(400, f"unknown apps: {bad}")
+        s.store.set_setting("enabled_apps", body.enabled_apps)
+    return await tools(request)
+
+
+@router.get("/tools/audit")
+async def audit(request: Request, limit: int = 200):
+    return svc(request).store.audit_entries(limit)
+
+
+@router.get("/notes")
+async def notes(request: Request):
+    return svc(request).store.list_notes()
+
+
+@router.get("/reminders")
+async def reminders(request: Request):
+    return svc(request).store.list_reminders(include_fired=True)
+
+
+# -- monitoring -----------------------------------------------------------------------------------
+@router.get("/system")
+async def system(request: Request):
+    s = svc(request)
+    return {**s.monitor.snapshot(), "inference": await s.ollama.get_metrics(), "stt_loaded": s.stt.loaded()}
+
+
+@router.get("/metrics")
+async def metrics(request: Request):
+    return svc(request).monitor.summary()
+
+
+# -- privacy ----------------------------------------------------------------------------------------
+@router.get("/privacy/export")
+async def export(request: Request):
+    return JSONResponse(svc(request).store.export_all(),
+                        headers={"Content-Disposition": "attachment; filename=kocherla-export.json"})
+
+
+@router.post("/privacy/erase")
+async def erase(request: Request, confirm: str = ""):
+    if confirm != "ERASE":
+        raise HTTPException(400, "send ?confirm=ERASE to delete all local conversations, memories, notes and logs")
+    svc(request).store.erase_all()
+    return {"erased": True}

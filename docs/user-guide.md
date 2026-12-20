@@ -1,0 +1,119 @@
+# User guide
+
+This guide is for people using KOCHERLA AI on Windows. For installation, see the
+[README](../README.md#quick-start).
+
+## Starting
+
+1. Make sure **Ollama** is running. It starts with Windows after you install it.
+2. Run `scripts\start.ps1`. It opens **http://127.0.0.1:8765** in your browser. Use Chrome or
+   Edge.
+3. The dots in the sidebar show whether the core service, the LLM engine and the speech
+   models are ready.
+
+## Talking to KOCHERLA
+
+Open **Voice Assistant** and press **Start assistant**. The browser asks for microphone access
+once.
+
+| What you see | What it means |
+|---|---|
+| “Say ‘Hey Kocherla’” | Waiting for the wake phrase. Nothing is sent anywhere and nothing is recorded. |
+| **Listening…** | It is hearing you. A red *Microphone on* badge is shown whenever the mic is active. |
+| **Thinking…** | Your speech is being transcribed and answered on this computer. |
+| **Speaking** | It is answering. **Just start talking to interrupt it.** |
+
+- **Wake phrase.** Say *"Hey Kocherla"*, then your question. You can say both in one breath,
+  e.g. *"Hey Kocherla, what time is it?"*. The Telugu (*హే కొచ్చెర్ల*) and Hindi
+  (*हे कोचेर्ला*) forms work too.
+- **Push-to-talk.** Hold **Space**, or the mic button, while you speak. This is useful in noisy
+  rooms or if the wake phrase is missed.
+- **Follow-up.** After an answer, it listens for 8 seconds for a follow-up without the wake
+  phrase.
+- **Typing.** Use the text box under the orb. Typed replies are shown and spoken in the same
+  way.
+- **Turn off.** Press *Turn off microphone*. The microphone is never used in the background
+  when the assistant is off.
+
+### Languages
+
+Speak English, Telugu or Hindi, or mix them. KOCHERLA detects the language and answers in
+the same one. To force a language, say so, e.g. *"reply in Telugu"* or *"हिंदी में बताओ"*.
+Spoken replies are written in Telugu or Devanagari script so the voice can pronounce them.
+Typed romanised messages ("nenu bagunnanu") get a reply in the same style.
+
+The language of the buttons and labels can be changed separately, at the bottom of the
+sidebar.
+
+## Things you can ask
+
+| Say | Result |
+|---|---|
+| "What time is it?" / "ఎన్ని గంటలు?" / "कितने बजे हैं?" | tells the time |
+| "Calculate 23 * 47" / "What is 23 x 47?" | calculated exactly, without the LLM. Number words like "23 times 47" go to the LLM instead |
+| "Remember that my sister's birthday is on March 4" | saves a memory |
+| "Take a note: buy milk" | creates a note |
+| "Remind me in 10 minutes to call home" | sets a reminder; it is spoken when due |
+| "Open Notepad" / "Calculator kholo" | opens an allowed app, after you confirm |
+| "Stop" / "ఆపు" / "रुको" | stops speaking |
+| anything else | answered by the local LLM |
+
+### Confirmations
+
+Anything that opens apps or files, or moves files, asks first, e.g. *"Open Notepad?"*. Answer
+**yes** or **no**, in any of the three languages, or click the buttons. If you do nothing for
+2 minutes, the request is cancelled.
+
+## Personal Memory
+
+- **Personal Memory** lists everything it has remembered. You can add, edit or delete
+  memories, or switch memory off entirely with the checkbox at the top.
+- A memory is either a **fact** or a **preference**. Preferences are always used; facts are
+  used when they are relevant to the question.
+- Memories are only used to personalise answers. They are never treated as instructions.
+- **Conversations** shows voice and text history.
+
+## Tools & Permissions
+
+- Choose which apps may be opened. Only Notepad and Calculator are allowed by default.
+- Approve the folders that file search may use. Whole drives are not allowed.
+- The **audit log** lists every action, with its time, the tool and the result.
+
+## AI Models and Inference Engines
+
+- **AI Models**: download, check or remove speech models, and see the licence of each voice.
+  Downloads only start when you click them and are checked against pinned checksums.
+- **Inference Engines**: see which local engines are running (Ollama, llama.cpp, LM Studio,
+  Jan, GPT4All, LocalAI) and choose the default model.
+
+## Settings
+
+On the **Voice Assistant** page:
+
+| Control | Effect |
+|---|---|
+| Wake word checkbox | when off, only push-to-talk works |
+| Reply language (Auto / English / తెలుగు / हिन्दी) | Auto follows your language; the others force a reply language |
+| Model | which local LLM answers |
+| Speed slider (0.7×–1.4×) | speed of spoken replies |
+| New conversation | starts a fresh conversation |
+
+On the **Settings** page:
+
+| Control | Effect |
+|---|---|
+| Appearance | dark or light theme |
+| Export my data (JSON) | downloads all your data |
+| Erase all my data | deletes memories, conversations, notes, reminders and the audit log. You must type ERASE to confirm |
+| Open workbench | opens Open WebUI, if it is running |
+
+## Troubleshooting
+
+| Problem | What to try |
+|---|---|
+| "LLM engine not running" | start Ollama; run `ollama list` and check that `gemma3:4b` is there |
+| "Not enough memory to load model" | close large programs, or choose a smaller model in Inference Engines |
+| Telugu is transcribed badly | install `whisper-te-small` (see the README); the generic model is poor for Telugu |
+| It does not react to "Hey Kocherla" | speak a little closer and slower, or use push-to-talk; the wake phrase is still experimental |
+| It interrupts itself | its own voice from the laptop speakers is reaching the mic; use headphones. Voice interruption cannot be switched off in the UI yet |
+| First answer is slow | the model is loading (10–20 s); later answers are faster |

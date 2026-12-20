@@ -1,0 +1,35 @@
+{
+  "description": "Reference sentences for speech evaluation. Used for (a) synthetic TTS->STT round trips and (b) as prompts for users to record their own voice (scripts/record_eval_set.md).",
+  "en": [
+    "What is the weather like today?",
+    "Please set a reminder for my meeting at five.",
+    "Explain how a neural network learns.",
+    "Open the calculator application.",
+    "My sister lives in Vijayawada.",
+    "How many kilometres is it from Hyderabad to Chennai?",
+    "Tell me a short story about a clever crow.",
+    "What time is it right now?"
+  ],
+  "te": [
+    "ఈరోజు వాతావరణం ఎలా ఉంది?",
+    "కృత్రిమ మేధస్సు అంటే ఏమిటి?",
+    "నాకు ఒక చిన్న కథ చెప్పండి.",
+    "రేపు ఉదయం ఏడు గంటలకు నన్ను నిద్ర లేపండి.",
+    "హైదరాబాద్ నుండి విజయవాడకు ఎంత దూరం?",
+    "మా అమ్మ పేరు లక్ష్మి.",
+    "ఈ పాట చాలా బాగుంది.",
+    "ఇప్పుడు సమయం ఎంత?"
+  ],
+  "hi": [
+    "आज मौसम कैसा है?",
+    "कृत्रिम बुद्धिमत्ता क्या है?",
+    "मुझे एक छोटी सी कहानी सुनाओ।",
+    "कल सुबह सात बजे मुझे जगा देना।",
+    "दिल्ली से मुंबई कितनी दूर है?",
+    "मेरी बहन का नाम प्रिया है।",
+    "यह गाना बहुत अच्छा है।",
+    "अभी कितने बजे हैं?"
+  ],
+  "wake_positive": ["Hey Kocherla.", "Hey Kocherla, what time is it?", "Hi Kocherla."],
+  "wake_negative": ["Hey Google.", "Hello there.", "I went to Kerala last week.", "Hey Charlie, come here.", "Okay, let's start the meeting."]
+}

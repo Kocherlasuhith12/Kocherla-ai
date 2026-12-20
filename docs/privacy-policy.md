@@ -1,0 +1,66 @@
+# Privacy policy
+
+*Applies to KOCHERLA AI for Windows, version 0.x. Last updated 2026-12-20.*
+
+KOCHERLA AI is designed so that your voice, conversations and personal information never
+leave your computer.
+
+## What is processed, and where
+
+| Data | Where it is processed | Stored? |
+|---|---|---|
+| Microphone audio | in memory on your computer, only while the assistant is switched on | **No.** Audio is discarded after transcription |
+| Transcribed speech and typed messages | on your computer, by the local speech and language models | Yes, in conversation history, in a local SQLite database |
+| Memories you ask it to keep | on your computer | Yes, until you delete them |
+| Notes, reminders | on your computer | Yes, until you delete them |
+| Actions performed (open app, move file, …) | on your computer | Yes, in the local audit log |
+
+All of this is stored in `%LOCALAPPDATA%\KocherlaAI\data` on your computer.
+
+## What is not done
+
+- **No cloud processing.** No audio, text or memory is sent to any server. There is no
+  fallback to a cloud AI service.
+- **No account, analytics, telemetry or advertising.**
+- **No background listening.** The microphone is used only after you press *Start assistant*,
+  and a "Microphone on" indicator is shown the whole time. Until the wake phrase is heard,
+  short sounds are checked locally and then discarded.
+- **No sharing or sale** of any data.
+
+## When the internet is used
+
+The internet is used only when **you** start a download:
+- speech models from Hugging Face;
+- LLMs through Ollama.
+
+These requests contain only the name of the file being downloaded. Downloads are checked
+against pinned checksums.
+
+The optional Open WebUI workbench runs with its offline mode and telemetry turned off.
+
+## Your controls
+
+- **See and change:** the *Personal Memory*, *Conversations* and *Tools & Permissions* pages
+  show what is stored, including the audit log.
+- **Switch off memory:** use the checkbox on the Personal Memory page.
+- **Export:** *Settings → Export my data* downloads everything as JSON.
+- **Erase:** *Settings → Erase all my data* permanently deletes memories, conversations, notes,
+  reminders and the audit log. Uninstalling and deleting the data folder removes everything
+  else.
+
+## Security
+
+- The assistant's service only accepts connections from this computer (127.0.0.1).
+- Other websites open in your browser cannot use it.
+- Other programs need a per-install access key.
+- Tools can only open allowed apps and approved folders.
+- Sensitive actions require your confirmation.
+
+## Children
+
+KOCHERLA AI is not directed at children under 13 and does not knowingly collect their data.
+Because all data stays on the device, no data reaches the developer in any case.
+
+## Contact
+
+For questions, open an issue on the project's GitHub repository.

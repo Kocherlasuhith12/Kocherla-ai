@@ -1,0 +1,76 @@
+# Third-party notices
+
+KOCHERLA AI uses the components below. **No model weights and no third-party binaries are
+included in this repository.** Models are downloaded or converted on the user's machine, from
+the sources listed, after the user asks for them. Before any redistribution (installers,
+bundles), recheck each licence.
+
+Licence details were checked on 2026-12-20.
+
+## Models
+
+| Model | Used for | Source | Licence | Redistribution |
+|---|---|---|---|---|
+| Gemma 3 4B (`gemma3:4b`) | default LLM | Google, via Ollama | Gemma Terms of Use + Prohibited Use Policy | only under the Gemma Terms; do not bundle without review |
+| Qwen3 4B / 8B | optional LLM | Alibaba, via Ollama | Apache-2.0 | yes, with notice |
+| Whisper base / small (CTranslate2 INT8) | speech recognition, wake phrase | OpenAI weights, converted by Systran (`Systran/faster-whisper-*`) | MIT | yes, with notice |
+| whisper-telugu-small, whisper-hindi-small | Telugu/Hindi recognition | `vasista22/*` on Hugging Face (IIT Madras SPRING Lab); converted locally to CTranslate2 INT8 | Apache-2.0 | yes, with notice |
+| Piper voice te_IN-padmavathi-medium, te_IN-venkatesh-medium | Telugu speech | `rhasspy/piper-voices`, trained on IndicVoices-R (AI4Bharat) | CC-BY-4.0 | yes, **with attribution** |
+| Piper voice hi_IN-priyamvada-medium | Hindi speech | `rhasspy/piper-voices` | CC-BY-NC-SA-4.0 | **no**: non-commercial and share-alike; personal use only |
+| Piper voice hi_IN-rohan-medium | Hindi speech (catalog) | `rhasspy/piper-voices`, IIT Madras IndicTTS data | IndicTTS licence | **not until reviewed** |
+| Piper voice en_US-lessac-medium | English speech | `rhasspy/piper-voices`, Blizzard 2013 Lessac data | Blizzard Challenge licence (non-commercial) | **no** |
+| Silero VAD v6 | voice activity detection | `snakers4/silero-vad`, shipped inside faster-whisper | MIT | yes, with notice |
+| nomic-embed-text | RAG embeddings in Open WebUI | Nomic AI, via Ollama | Apache-2.0 | yes, with notice |
+
+**Attribution for the Telugu voices:** Piper voices "padmavathi" and "venkatesh", from the
+rhasspy/piper-voices project, trained on IndicVoices-R by AI4Bharat. Licensed under CC BY 4.0.
+
+## Runtime software (installed separately, not bundled)
+
+| Component | Licence | Notes |
+|---|---|---|
+| Ollama | MIT | separate install |
+| Open WebUI 0.14.3 | Open WebUI Licence: BSD-3-Clause **plus a branding clause** | runs unmodified in its own venv; its name and logo must not be removed or altered unless ≤ 50 users in 30 days, with written permission, or under an enterprise licence |
+| Microsoft Edge WebView2 (for Tauri) | Microsoft software licence | part of Windows 11 |
+
+## Python libraries (`requirements.txt`)
+
+| Package | Licence |
+|---|---|
+| fastapi, starlette | MIT / BSD-3-Clause |
+| uvicorn | BSD-3-Clause |
+| httpx | BSD-3-Clause |
+| pydantic, pydantic-settings | MIT |
+| python-multipart | Apache-2.0 |
+| psutil | BSD-3-Clause |
+| numpy | BSD-3-Clause |
+| faster-whisper | MIT |
+| ctranslate2 | MIT |
+| onnxruntime | MIT |
+| av (PyAV) | BSD-3-Clause; bundles FFmpeg (LGPL-2.1+) and libmp3lame (LGPL) as shared libraries |
+| piper-tts | GPL-3.0-or-later (piper1-gpl) — **see note below** |
+| pypdf | BSD-3-Clause |
+| python-docx | MIT |
+| pytest, pytest-asyncio (dev) | MIT / Apache-2.0 |
+
+> **Note on Piper.** The maintained `piper-tts` 1.3+ package is the GPL-3.0 "piper1-gpl"
+> project. KOCHERLA loads it as a separate library inside the user's own environment and does
+> not distribute it. A packaged installer that ships it would have to comply with GPL-3.0.
+> The alternative is to run the Piper ONNX voices directly with onnxruntime (MIT) or
+> sherpa-onnx (Apache-2.0). Decide this before release.
+
+## JavaScript libraries (`apps/desktop/package.json`)
+
+| Package | Licence |
+|---|---|
+| react, react-dom | MIT |
+| vite, @vitejs/plugin-react | MIT |
+| tailwindcss, @tailwindcss/vite | MIT |
+| typescript | Apache-2.0 |
+| oxlint (dev) | MIT |
+| @types/* (dev) | MIT |
+
+## Fonts
+
+The UI uses system fonts that ship with Windows (Segoe UI, Nirmala UI). They are not
+redistributed.

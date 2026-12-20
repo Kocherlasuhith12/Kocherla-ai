@@ -1,0 +1,493 @@
+"""Voice conversation session: the heart of KOCHERLA AI.
+
+State machine
+-------------
+    idle ──wake phrase / push-to-talk──▶ listening ──end of speech──▶ thinking
+      ▲                                     ▲                            │
+      │                                     │                     first sentence
+      └──follow-up window expires───────────┴──playback done── speaking ◀┘
+                                                 (barge-in: user speech while
+                                                  speaking cancels LLM + TTS
+                                                  and returns to listening)
+
+Wire protocol (see docs/voice-protocol.md)
+* client → server binary: little-endian int16 PCM, mono, 16 kHz.
+* server → client binary: b"KAUD" + uint32 seq + uint32 sample_rate + int16 PCM.
+* everything else is JSON text frames with a "type" field.
+
+Privacy: the browser only streams microphone audio after the user presses
+Start, shows a live indicator while doing so, and audio is processed in memory
+only. Nothing is recorded to disk.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import struct
+import time
+import uuid
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from ..inference.base import ChatMessage, GenerationOptions, InferenceError
+from ..multilingual.detect import detect_language
+from ..multilingual.policy import build_system_prompt, resolve_response_language
+from ..services import Services
+from ..speech.segmenter import SentenceSegmenter
+from ..speech.stt.whisper_stt import STTUnavailable
+from ..speech.tts.piper_tts import TTSUnavailable, script_language
+from ..speech.vad import FRAME, SR, EndpointConfig, Endpointer, StreamingVAD, pcm16_to_float
+from ..speech.wakeword import WAKE_PROMPT, match_wake
+from .intents import parse_intent
+from .templates import say
+
+MAX_HISTORY_TURNS = 6
+
+
+@dataclass
+class VoiceConfig:
+    wake_enabled: bool = True
+    language: str = "auto"  # auto | en | te | hi
+    provider: str = "auto"
+    model: str | None = None
+    speed: float = 1.0
+    barge_in: bool = True
+    barge_in_threshold: float = 0.85
+    barge_in_ms: int = 300
+    follow_up_s: float = 8.0
+    stt_model: str = "small"
+    wake_model: str = "base"
+    save_history: bool = True
+    max_tokens: int = 320
+
+
+@dataclass
+class Turn:
+    id: str = field(default_factory=lambda: uuid.uuid4().hex[:10])
+    t_speech_end: float = 0.0
+    metrics: dict = field(default_factory=dict)
+
+
+class VoiceSession:
+    def __init__(self, services: Services, send_json, send_bytes) -> None:
+        self.s = services
+        self._send_json = send_json
+        self._send_bytes = send_bytes
+        self.cfg = VoiceConfig(stt_model=services.settings.stt_model, wake_model=services.settings.wake_stt_model)
+        self.vad = StreamingVAD()
+        self.ep = Endpointer(EndpointConfig())
+        self.state = "idle"
+        self.pcm_buf = np.zeros(0, dtype=np.float32)
+        self.history: list[ChatMessage] = []
+        self.language = "en"  # conversation language for continuity
+        self.turn_task: asyncio.Task | None = None
+        self.wake_task: asyncio.Task | None = None
+        self.request_id: str | None = None
+        self.listen_deadline = 0.0
+        self.barge_run = 0
+        self.ptt = False
+        self.audio_seq = 0
+        self.played_seq = 0  # last audio chunk the client reports as fully played
+        self.pending_action: str | None = None
+        self.conversation_id: str | None = None
+        self.notified_missing: set[str] = set()
+        self.closed = False
+
+    # -- outbound --------------------------------------------------------------
+    async def emit(self, kind: str, **data) -> None:
+        if self.closed:
+            return
+        try:
+            await self._send_json({"type": kind, **data})
+        except Exception:  # noqa: BLE001 - socket gone
+            self.closed = True
+
+    async def set_state(self, state: str) -> None:
+        if state != self.state:
+            self.state = state
+            if state == "listening":
+                self.listen_deadline = time.monotonic() + self.cfg.follow_up_s
+            await self.emit("state", state=state, wake=self.cfg.wake_enabled)
+
+    async def send_audio(self, pcm: bytes, sample_rate: int) -> None:
+        self.audio_seq += 1
+        try:
+            await self._send_bytes(b"KAUD" + struct.pack("<II", self.audio_seq, sample_rate) + pcm)
+        except Exception:  # noqa: BLE001
+            self.closed = True
+
+    # -- inbound -----------------------------------------------------------------
+    async def start(self) -> None:
+        await self.emit("ready", config=self.cfg.__dict__, stt_installed=self.s.stt.available(self.cfg.stt_model),
+                        wake_model_installed=self.s.stt.available(self.cfg.wake_model),
+                        voices=self.s.tts.installed_voices(), memory_enabled=self.s.memory_enabled)
+        await self.emit("state", state=self.state, wake=self.cfg.wake_enabled)
+
+    async def on_text(self, raw: str) -> None:
+        msg = json.loads(raw)
+        t = msg.get("type")
+        if t == "config":
+            for k, v in msg.items():
+                if k != "type" and hasattr(self.cfg, k):
+                    setattr(self.cfg, k, v)
+            await self.emit("config", config=self.cfg.__dict__)
+        elif t == "ptt_start":
+            await self.interrupt(reason="ptt")
+            self.ptt = True
+            self.ep.force_start()
+            await self.set_state("listening")
+        elif t == "ptt_end":
+            self.ptt = False
+            audio = self.ep.force_end()
+            if audio is not None:
+                self._start_turn(audio)
+            else:
+                await self.set_state("idle")
+        elif t == "text":
+            text = (msg.get("text") or "").strip()
+            if text:
+                await self.interrupt(reason="text")
+                self.turn_task = asyncio.create_task(self._turn(None, typed=text))
+        elif t == "interrupt":
+            await self.interrupt(reason="user")
+            await self.set_state("idle")
+        elif t == "playback_done":
+            self.played_seq = max(self.played_seq, int(msg.get("seq") or 0))
+            if self.state == "speaking" and self.played_seq >= self.audio_seq and (
+                    self.turn_task is None or self.turn_task.done()):
+                await self._after_reply()
+        elif t == "confirm":
+            await self._resolve_confirmation(msg.get("action_id"), bool(msg.get("approve")), self.language)
+        elif t == "new_conversation":
+            self.history.clear()
+            self.conversation_id = None
+            await self.emit("conversation_reset")
+
+    async def on_audio(self, data: bytes) -> None:
+        if len(data) % 2:
+            data = data[:-1]
+        self.pcm_buf = np.concatenate([self.pcm_buf, pcm16_to_float(data)])
+        while len(self.pcm_buf) >= FRAME:
+            frame, self.pcm_buf = self.pcm_buf[:FRAME], self.pcm_buf[FRAME:]
+            await self._on_frame(frame)
+        if (self.state == "listening" and not self.ptt and not self.ep.active
+                and time.monotonic() > self.listen_deadline):
+            await self.set_state("idle")
+
+    async def _on_frame(self, frame: np.ndarray) -> None:
+        prob = self.vad(frame)
+        if self.state in ("thinking", "speaking"):
+            if self.state == "speaking" and self.cfg.barge_in:
+                self.barge_run = self.barge_run + 1 if prob >= self.cfg.barge_in_threshold else 0
+                if self.barge_run * FRAME / SR * 1000 >= self.cfg.barge_in_ms:
+                    self.barge_run = 0
+                    await self.interrupt(reason="barge_in")
+                    await self.set_state("listening")
+                    self.ep.force_start()  # include the pre-roll of the interrupting speech
+                    self.ep.forced = False  # but let VAD decide where it ends
+            self.ep.preroll.append(frame)
+            return
+        for kind, audio in self.ep.push(frame, prob):
+            if kind == "start":
+                await self.emit("vad", speaking=True)
+            elif kind == "end":
+                await self.emit("vad", speaking=False)
+                if audio is None:
+                    continue
+                if self.state == "listening":
+                    self._start_turn(audio)
+                elif self.state == "idle" and self.cfg.wake_enabled:
+                    if self.wake_task is None or self.wake_task.done():
+                        self.wake_task = asyncio.create_task(self._check_wake(audio))
+
+    # -- wake word ---------------------------------------------------------------
+    async def _check_wake(self, audio: np.ndarray) -> None:
+        if len(audio) / SR > 8.0:
+            return  # long speech while idle is ordinary conversation in the room, not a wake phrase
+        if not self.s.stt.available(self.cfg.wake_model):
+            await self._notify_missing("wake", f"Wake-word model whisper-{self.cfg.wake_model} is not installed.")
+            return
+        try:
+            tr = await self.s.stt.transcribe(audio, self.cfg.wake_model, language="en", initial_prompt=WAKE_PROMPT)
+        except STTUnavailable as e:
+            await self.emit("error", where="wake", message=str(e))
+            return
+        m = match_wake(tr.text)
+        await self.emit("wake_check", heard=tr.text, matched=m.matched, score=m.score, processing_s=tr.processing_s)
+        if not m.matched or self.state != "idle":
+            return
+        await self.emit("wake", heard=tr.text, score=m.score)
+        if len(m.remainder.split()) >= 2:
+            # "Hey Kocherla, <command>": transcribe the whole utterance with the main model
+            self._start_turn(audio, strip_wake=True)
+        else:
+            await self.set_state("listening")
+            # Stays in "speaking" while the acknowledgement plays; playback_done then
+            # opens the listening window, so the mic does not hear the assistant itself.
+            await self._speak_short(say("listening", self.language), self.language)
+
+    # -- turns -------------------------------------------------------------------
+    def _start_turn(self, audio: np.ndarray, strip_wake: bool = False) -> None:
+        if self.turn_task and not self.turn_task.done():
+            self.turn_task.cancel()
+        self.turn_task = asyncio.create_task(self._turn(audio, strip_wake=strip_wake))
+
+    async def _turn(self, audio: np.ndarray | None, typed: str | None = None, strip_wake: bool = False) -> None:
+        turn = Turn(t_speech_end=time.perf_counter())
+        await self.set_state("thinking")
+        try:
+            if typed is not None:
+                text, stt_lang = typed, None
+            else:
+                text, stt_lang = await self._transcribe(audio, turn)
+                if text is None:
+                    return
+                if strip_wake:
+                    m = match_wake(text)
+                    text = m.remainder if m.matched and m.remainder else text
+            if not text.strip():
+                await self.set_state("listening")
+                return
+            det = detect_language(text, previous=self.language)
+            if stt_lang and det.script == "latin" and not det.transliterated and stt_lang != "en":
+                det.language = stt_lang  # Whisper heard Telugu/Hindi; trust the acoustic decision
+            lang, style = resolve_response_language(det, self.cfg.language)
+            self.language = lang
+            await self.emit("transcript", text=text, language=det.to_dict(), response_language=lang,
+                            style=style, typed=typed is not None)
+            if await self._handle_intent(text, lang, turn):
+                return
+            await self._llm_reply(text, lang, style, turn)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            self.s.monitor.record_error("voice_turn", f"{type(e).__name__}: {e}")
+            await self.emit("error", where="turn", message=f"{type(e).__name__}: {e}")
+            await self.set_state("idle")
+
+    async def _transcribe(self, audio: np.ndarray, turn: Turn) -> tuple[str | None, str | None]:
+        if not self.s.stt.available(self.cfg.stt_model):
+            await self._notify_missing("stt", f"Speech model whisper-{self.cfg.stt_model} is not installed. "
+                                              "Download it in AI Models, or type your message.")
+            await self.set_state("idle")
+            return None, None
+        forced = self.cfg.language if self.cfg.language in ("en", "te", "hi") else None
+        tr = await self.s.stt.transcribe(audio, self.cfg.stt_model, language=forced)
+        turn.metrics.update(stt_s=tr.processing_s, stt_rtf=tr.rtf, audio_s=tr.audio_s, stt_language=tr.language,
+                            stt_language_p=tr.language_probability)
+        await self.emit("stt", **tr.to_dict())
+        return tr.text, tr.language
+
+    async def _handle_intent(self, text: str, lang: str, turn: Turn) -> bool:
+        intent = parse_intent(text)
+        if intent is None:
+            return False
+        if intent.kind == "stop":
+            await self.set_state("idle")
+            return True
+        if intent.kind in ("confirm", "deny"):
+            if self.pending_action is None:
+                if intent.kind == "deny":
+                    await self.set_state("idle")
+                    return True
+                return False  # a bare "ok"/"yes" with nothing pending is conversation
+            await self._resolve_confirmation(self.pending_action, intent.kind == "confirm", lang)
+            return True
+        if intent.kind == "remember":
+            if not self.s.memory_enabled:
+                await self._reply_fixed(say("memory_off", lang), lang, turn, text)
+                return True
+            mem = self.s.store.add_memory(intent.args["fact"], source="voice", language=lang)
+            await self.emit("memory_saved", memory=mem)
+            await self._reply_fixed(say("remembered", lang), lang, turn, text)
+            return True
+        # tool
+        res = self.s.tools.request(intent.tool, intent.args, origin="voice")
+        await self.emit("tool", request={"tool": intent.tool, "args": intent.args}, result=res)
+        if res["status"] == "needs_confirmation":
+            self.pending_action = res["action_id"]
+            summary = f"open {intent.args.get('app', '')}".strip() if intent.tool == "open_app" else res["summary"]
+            await self.emit("confirm_required", action_id=res["action_id"], summary=res["summary"], risk=res["risk"])
+            await self._reply_fixed(say("confirm", lang, summary=summary), lang, turn, text)
+            return True
+        await self._reply_fixed(self._tool_phrase(intent.tool, res, lang), lang, turn, text)
+        return True
+
+    def _tool_phrase(self, tool: str, res: dict, lang: str) -> str:
+        if res["status"] != "ok":
+            return say("tool_error", lang, error=res.get("error", ""))
+        r = res["result"]
+        if tool == "get_time":
+            return say("time", lang, **r)
+        if tool == "calculate":
+            return say("calc", lang, **r)
+        if tool == "create_note":
+            return say("note", lang)
+        if tool == "set_reminder":
+            return say("reminder", lang, **r)
+        if tool == "open_app":
+            return say("opened", lang, app=r.get("opened", ""))
+        return say("done", lang)
+
+    async def _resolve_confirmation(self, action_id: str | None, approve: bool, lang: str) -> None:
+        if not action_id:
+            await self._speak_short(say("nothing_pending", lang), lang)
+            return
+        self.pending_action = None
+        try:
+            res = self.s.tools.confirm(action_id, approve)
+        except Exception as e:  # noqa: BLE001
+            await self.emit("error", where="confirm", message=str(e))
+            return
+        await self.emit("tool", request={"action_id": action_id, "approve": approve}, result=res)
+        phrase = say("declined", lang) if res["status"] == "declined" else self._tool_phrase(res.get("tool", ""), res, lang)
+        await self._speak_short(phrase, lang)
+
+    # -- replies -----------------------------------------------------------------
+    async def _reply_fixed(self, text: str, lang: str, turn: Turn, user_text: str) -> None:
+        await self.emit("assistant_delta", text=text)
+        await self._speak_short(text, lang, turn)
+        await self.emit("assistant_done", text=text, metrics=turn.metrics)
+        self._remember_turn(user_text, text, lang, turn.metrics)
+        await self._finish_if_silent()
+
+    async def _speak_short(self, text: str, lang: str, turn: Turn | None = None) -> None:
+        voice = self.s.tts.voice_for(lang)
+        if voice is None:
+            await self._notify_missing(f"tts_{lang}", f"No {lang} voice installed; replying with text only.")
+            return
+        try:
+            sp = await self.s.tts.synthesize(text, lang=lang, voice_id=voice, speed=self.cfg.speed)
+        except TTSUnavailable as e:
+            await self.emit("error", where="tts", message=str(e))
+            return
+        await self.set_state("speaking")
+        await self.emit("audio_meta", seq=self.audio_seq + 1, text=text, voice=sp.voice, audio_s=sp.audio_s)
+        await self.send_audio(sp.pcm16, sp.sample_rate)
+        if turn is not None:
+            turn.metrics.setdefault("first_audio_s", round(time.perf_counter() - turn.t_speech_end, 3))
+            turn.metrics["tts_rtf"] = round(sp.processing_s / sp.audio_s, 3) if sp.audio_s else None
+
+    async def _llm_reply(self, text: str, lang: str, style: str, turn: Turn) -> None:
+        memories = self.s.store.relevant_memories(text) if self.s.memory_enabled else []
+        system = build_system_prompt(lang, style, voice=True, memories=memories)
+        msgs = [ChatMessage("system", system), *self.history[-MAX_HISTORY_TURNS * 2:], ChatMessage("user", text)]
+        opts = GenerationOptions(max_tokens=self.cfg.max_tokens, num_ctx=self.s.settings.num_ctx,
+                                 num_threads=self.s.settings.num_threads, temperature=0.5)
+        self.request_id = uuid.uuid4().hex
+        seg = SentenceSegmenter()
+        q: asyncio.Queue[str | None] = asyncio.Queue()
+        speaker = asyncio.create_task(self._tts_worker(q, lang, turn))
+        full: list[str] = []
+        try:
+            async for decision, chunk in self.s.router.stream(msgs, opts, provider=self.cfg.provider,
+                                                               model=self.cfg.model, request_id=self.request_id):
+                if chunk.text:
+                    full.append(chunk.text)
+                    await self.emit("assistant_delta", text=chunk.text)
+                    for sentence in seg.feed(chunk.text):
+                        q.put_nowait(sentence)
+                if chunk.done:
+                    m = chunk.metrics or {}
+                    turn.metrics.update(provider=decision.provider, model=decision.model,
+                                        llm_ttft_s=m.get("ttft_s"), tokens_per_s=m.get("tokens_per_s"),
+                                        completion_tokens=m.get("completion_tokens"), llm_wall_s=m.get("wall_s"))
+        except InferenceError as e:
+            self.s.monitor.record_error("llm", str(e))
+            await self.emit("error", where="llm", message=str(e))
+            if not full:
+                q.put_nowait(say("llm_error", lang))
+        finally:
+            tail = seg.flush()
+            if tail:
+                q.put_nowait(tail)
+            q.put_nowait(None)
+            self.request_id = None
+        await speaker
+        reply = "".join(full).strip()
+        turn.metrics["turn_s"] = round(time.perf_counter() - turn.t_speech_end, 3)
+        self.s.monitor.record_turn(turn.metrics)
+        await self.emit("assistant_done", text=reply, metrics=turn.metrics)
+        if reply:
+            self.history += [ChatMessage("user", text), ChatMessage("assistant", reply)]
+            self._remember_turn(text, reply, lang, turn.metrics)
+        await self._finish_if_silent()
+
+    async def _tts_worker(self, q: asyncio.Queue, lang: str, turn: Turn) -> None:
+        tts_time = audio_time = 0.0
+        while True:
+            sentence = await q.get()
+            if sentence is None:
+                break
+            s_lang = script_language(sentence, fallback=lang)
+            voice = self.s.tts.voice_for(s_lang)
+            if voice is None:
+                await self._notify_missing(f"tts_{s_lang}", f"No {s_lang} voice installed; replying with text only.")
+                continue
+            try:
+                sp = await self.s.tts.synthesize(sentence, lang=s_lang, voice_id=voice, speed=self.cfg.speed)
+            except TTSUnavailable as e:
+                await self.emit("error", where="tts", message=str(e))
+                continue
+            tts_time += sp.processing_s
+            audio_time += sp.audio_s
+            if "first_audio_s" not in turn.metrics:
+                turn.metrics["first_audio_s"] = round(time.perf_counter() - turn.t_speech_end, 3)
+            await self.set_state("speaking")
+            await self.emit("audio_meta", seq=self.audio_seq + 1, text=sentence, voice=sp.voice, audio_s=sp.audio_s)
+            await self.send_audio(sp.pcm16, sp.sample_rate)
+        if audio_time:
+            turn.metrics["tts_rtf"] = round(tts_time / audio_time, 3)
+
+    async def _finish_if_silent(self) -> None:
+        # If nothing was spoken (text-only fallback), or the client already finished
+        # playing everything we sent, there is no playback_done left to wait for.
+        if self.state != "speaking" or self.played_seq >= self.audio_seq:
+            await self._after_reply()
+
+    async def _after_reply(self) -> None:
+        if self.ptt and not self.cfg.wake_enabled:
+            await self.set_state("idle")
+            return
+        self.ep.cancel()
+        self.vad.reset()
+        await self.set_state("listening")  # follow-up window: no wake phrase needed
+
+    def _remember_turn(self, user: str, reply: str, lang: str, metrics: dict) -> None:
+        if not self.cfg.save_history:
+            return
+        if self.conversation_id is None:
+            self.conversation_id = self.s.store.create_conversation(title=user[:60] or "Voice conversation")
+        self.s.store.add_message(self.conversation_id, "user", user, lang)
+        self.s.store.add_message(self.conversation_id, "assistant", reply, lang, metrics)
+
+    async def _notify_missing(self, key: str, message: str) -> None:
+        if key not in self.notified_missing:
+            self.notified_missing.add(key)
+            await self.emit("notice", key=key, message=message)
+
+    # -- control -----------------------------------------------------------------
+    async def interrupt(self, reason: str) -> None:
+        busy = self.state in ("thinking", "speaking")
+        if self.request_id:
+            self.s.router.cancel(self.request_id)
+        if self.turn_task and not self.turn_task.done():
+            self.turn_task.cancel()
+            try:
+                await self.turn_task
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                pass
+        self.turn_task = None
+        if busy:
+            await self.emit("interrupted", reason=reason)
+
+    async def speak_notification(self, text: str, lang: str) -> None:
+        """Used by the reminder scheduler."""
+        await self.emit("notice", key="reminder", message=text)
+        if self.state in ("idle", "listening"):
+            await self._speak_short(text, lang)
+
+    async def close(self) -> None:
+        self.closed = True
+        await self.interrupt(reason="closed")

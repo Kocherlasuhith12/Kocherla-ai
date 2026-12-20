@@ -1,0 +1,98 @@
+"""Central configuration for the KOCHERLA AI core service.
+
+All values can be overridden with environment variables prefixed ``KOCHERLA_``
+(see ``.env.example``). Defaults are chosen for a 16 GB RAM, CPU-only laptop.
+"""
+from __future__ import annotations
+
+import os
+import secrets
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _default_data_dir() -> Path:
+    # Personal data (memories, audit log, voice models) is kept OUTSIDE any
+    # cloud-synced folder such as OneDrive by default.
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / ".local" / "share")
+    return Path(base) / "KocherlaAI" / "data"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="KOCHERLA_", env_file=".env", extra="ignore")
+
+    # --- network -----------------------------------------------------------
+    host: str = "127.0.0.1"  # never bind to 0.0.0.0 by default
+    port: int = 8765
+    # Extra browser origins allowed to call the API (e.g. the Vite dev server).
+    allowed_origins: list[str] = [
+        "http://127.0.0.1:8765",
+        "http://localhost:8765",
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+    ]
+
+    # --- storage -----------------------------------------------------------
+    data_dir: Path = _default_data_dir()
+    models_path: Path | None = None  # defaults to <data_dir>/models
+
+    # --- inference ---------------------------------------------------------
+    default_provider: str = "ollama"
+    default_model: str = "gemma3:4b"
+    fallback_providers: list[str] = []  # local providers only; empty = no fallback
+    ollama_url: str = "http://127.0.0.1:11434"
+    llamacpp_url: str = "http://127.0.0.1:8080/v1"
+    lmstudio_url: str = "http://127.0.0.1:1234/v1"
+    jan_url: str = "http://127.0.0.1:1337/v1"
+    gpt4all_url: str = "http://127.0.0.1:4891/v1"
+    localai_url: str = "http://127.0.0.1:8081/v1"
+    num_threads: int = 8  # 12C/16T i5-1340P: leave headroom for STT/TTS + UI
+    num_ctx: int = 4096
+    keep_alive: str = "10m"  # unload LLM after 10 idle minutes
+    request_timeout_s: float = 180.0
+    min_free_ram_gb: float = 0.5  # refuse to load a model below file size + this headroom
+
+    # --- speech ------------------------------------------------------------
+    stt_model: str = "small"  # faster-whisper size, run as INT8 on CPU
+    stt_threads: int = 4
+    stt_languages: list[str] = ["en", "te", "hi"]  # restrict language ID
+    wake_phrase: str = "hey kocherla"
+    wake_stt_model: str = "base"  # light model used only for wake-word checks
+    tts_voice_en: str = "en_US-lessac-medium"
+    tts_voice_te: str = "te_IN-padmavathi-medium"
+    tts_voice_hi: str = "hi_IN-priyamvada-medium"
+
+    # --- privacy -----------------------------------------------------------
+    memory_enabled: bool = True
+
+    @property
+    def models_dir(self) -> Path:
+        return self.models_path or self.data_dir / "models"
+
+    @property
+    def db_path(self) -> Path:
+        return self.data_dir / "kocherla.db"
+
+    def ensure_dirs(self) -> None:
+        for p in (self.data_dir, self.models_dir / "whisper", self.models_dir / "piper"):
+            p.mkdir(parents=True, exist_ok=True)
+
+    def api_token(self) -> str:
+        """Per-install secret for non-browser clients (e.g. Open WebUI).
+
+        Stored in the data dir with a random value on first use.
+        """
+        self.ensure_dirs()
+        f = self.data_dir / "api_token"
+        if not f.exists():
+            f.write_text(secrets.token_urlsafe(32), encoding="utf-8")
+        return f.read_text(encoding="utf-8").strip()
+
+
+@lru_cache
+def get_settings() -> Settings:
+    s = Settings()
+    s.ensure_dirs()
+    return s

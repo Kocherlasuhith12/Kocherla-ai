@@ -1,0 +1,51 @@
+# Implementation roadmap and status
+
+On 2026-12-20 the plan was reprioritised:
+- **The voice-first MVP comes first.** Open WebUI covers text chat, RAG and model experiments
+  during prototyping.
+- **Android is deferred.** The project owner decided it is not needed for now. The design is
+  kept in `android-plan.md`.
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1 Foundation | env inspection, monorepo, FastAPI core, Ollama, streaming, desktop UI | ✅ done |
+| 2 Engines | provider interface, router, Ollama + 5 OpenAI-compatible adapters, OpenVINO adapter | ✅ code · 🟡 only Ollama verified (others not installed) · OpenVINO benchmark pending |
+| 3 Multilingual | script + romanised detection, code-switching, explicit requests, continuity, policy | ✅ · translation fallback not needed yet (documented) |
+| 4 Voice (MVP) | VAD, wake phrase, STT with Telugu/Hindi fine-tunes, Piper TTS, streaming sentences, barge-in, follow-up window, PTT, intents, spoken confirmations | ✅ backend + UI · offline end-to-end voice turn tested · speech quality measured on synthetic audio only · **real-voice evaluation needs user recordings** |
+| 5 Memory & RAG | SQLite memory (FTS5), voice history, review/edit/delete/disable, export/erase · RAG via Open WebUI | ✅ memory · ✅ RAG via workbench · Indic embedding evaluation pending |
+| 6 Advanced desktop | tools + permissions + audit, system dashboard, evaluation scripts, Windows packaging | ✅ tools, dashboard, eval scripts · 🟡 Tauri: Rust + MSVC build tools being installed |
+| 7 Android | native app, on-device inference | ⏸ deferred by decision · design in `android-plan.md` |
+| 8 Release | E2E, offline verification, licence/security review, installers | ✅ offline test passing · ✅ CI workflow, privacy policy, third-party notices · installer pending (Tauri) |
+
+## Measured so far (dev laptop: i5-1340P, 16 GB RAM, CPU only)
+
+These numbers come from synthetic speech: Piper speaks the test sentences and Whisper
+transcribes them. Expect them to get worse with real voices.
+
+| | Character error rate | Seconds per sentence |
+|---|---|---|
+| English | 0.026 | 3.1 |
+| Telugu | 0.053 | 1.9 |
+| Hindi | 0.086 | 1.7 |
+
+- Language ID was 100% in all three languages.
+- Wake phrase (synthetic): 8 of 9 detected, 0 of 5 false accepts.
+- Offline voice turn, cold start: first reply audio after 15 s. A warm turn has not been
+  measured yet.
+
+## Next steps (in order)
+
+1. **Tauri desktop shell.** Once Rust and the MSVC build tools are installed, wrap the existing UI,
+   run the backend as a sidecar and build an NSIS installer.
+2. **Warm voice-turn latency.** Measure a voice turn with the model already loaded. Target: first
+   reply audio under 3 s. If it is slower, try a smaller `max_tokens` for the first sentence
+   or a 1–3B model for short answers.
+3. **Real-voice evaluation.** Record the 24 sentences in `benchmarks/datasets/speech_sentences.json`
+   (see `docs/recording-guide.md`), then run `scripts/eval_speech.py --mode recordings`.
+4. **Wake word on real audio.** Measure false-accept and false-reject rates with 50 positives and
+   30 minutes of room audio. Then decide whether to train a dedicated keyword-spotting model.
+5. **Barge-in echo test.** Compare laptop speakers with headphones and tune
+   `barge_in_threshold`.
+6. **Indic RAG.** Evaluate `bge-m3` embeddings for Telugu/Hindi RAG in Open WebUI.
+7. **OpenVINO.** Benchmark OpenVINO GenAI on Iris Xe against Ollama on the CPU.
+8. *(Deferred)* Android: see `android-plan.md`.

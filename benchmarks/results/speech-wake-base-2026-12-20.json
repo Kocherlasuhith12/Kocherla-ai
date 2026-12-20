@@ -1,0 +1,147 @@
+{
+  "mode": "wake",
+  "stt_model": "base",
+  "rows": [
+    {
+      "label": "positive",
+      "voice_lang": "en",
+      "spoken": "Hey Kocherla.",
+      "heard": "Hey Kocherla.",
+      "matched": true,
+      "score": 1.0,
+      "stt_s": 0.546
+    },
+    {
+      "label": "positive",
+      "voice_lang": "te",
+      "spoken": "హే కొచ్చెర్ల.",
+      "heard": "Hey Kocherla.",
+      "matched": true,
+      "score": 1.0,
+      "stt_s": 0.843
+    },
+    {
+      "label": "positive",
+      "voice_lang": "hi",
+      "spoken": "हे कोचेर्ला.",
+      "heard": "Hey Kocherla.",
+      "matched": true,
+      "score": 1.0,
+      "stt_s": 0.907
+    },
+    {
+      "label": "positive",
+      "voice_lang": "en",
+      "spoken": "Hey Kocherla, what time is it?",
+      "heard": "Hey Kocherla, what time is it?",
+      "matched": true,
+      "score": 1.0,
+      "stt_s": 0.85
+    },
+    {
+      "label": "positive",
+      "voice_lang": "te",
+      "spoken": "హే కొచ్చెర్ల, what time is it?",
+      "heard": "K Kocherla.",
+      "matched": true,
+      "score": 1.0,
+      "stt_s": 0.892
+    },
+    {
+      "label": "positive",
+      "voice_lang": "hi",
+      "spoken": "हे कोचेर्ला, what time is it?",
+      "heard": "Muttam is it.",
+      "matched": false,
+      "score": 0.222,
+      "stt_s": 1.008
+    },
+    {
+      "label": "positive",
+      "voice_lang": "en",
+      "spoken": "Hi Kocherla.",
+      "heard": "Hi Kocherla.",
+      "matched": true,
+      "score": 1.0,
+      "stt_s": 0.686
+    },
+    {
+      "label": "positive",
+      "voice_lang": "te",
+      "spoken": "హాయ్ కొచ్చెర్ల.",
+      "heard": "Hi Kocherla.",
+      "matched": true,
+      "score": 1.0,
+      "stt_s": 0.925
+    },
+    {
+      "label": "positive",
+      "voice_lang": "hi",
+      "spoken": "हाय कोचेर्ला.",
+      "heard": "Hi Kocherla.",
+      "matched": true,
+      "score": 1.0,
+      "stt_s": 0.7
+    },
+    {
+      "label": "negative",
+      "voice_lang": "en",
+      "spoken": "Hey Google.",
+      "heard": "Hey Google.",
+      "matched": false,
+      "score": 0.462,
+      "stt_s": 0.834
+    },
+    {
+      "label": "negative",
+      "voice_lang": "en",
+      "spoken": "Hello there.",
+      "heard": "Hello there.",
+      "matched": false,
+      "score": 0.651,
+      "stt_s": 0.842
+    },
+    {
+      "label": "negative",
+      "voice_lang": "en",
+      "spoken": "I went to Kerala last week.",
+      "heard": "I went to Carol last week.",
+      "matched": false,
+      "score": 0.615,
+      "stt_s": 0.85
+    },
+    {
+      "label": "negative",
+      "voice_lang": "en",
+      "spoken": "Hey Charlie, come here.",
+      "heard": "Hey Charlie, come here.",
+      "matched": false,
+      "score": 0.747,
+      "stt_s": 0.976
+    },
+    {
+      "label": "negative",
+      "voice_lang": "en",
+      "spoken": "Okay, let's start the meeting.",
+      "heard": "Okay. Let's start the meeting!",
+      "matched": false,
+      "score": 0.5,
+      "stt_s": 0.921
+    }
+  ],
+  "summary": {
+    "positives": 9,
+    "detected": 8,
+    "negatives": 5,
+    "false_accepts": 0,
+    "median_check_s": 0.85
+  },
+  "env": {
+    "date": "2026-12-20T05:27:22",
+    "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "logical_cpus": 16,
+    "ram_gb": 15.6,
+    "python": "3.11.9"
+  },
+  "total_s": 16.1
+}

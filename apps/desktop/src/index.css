@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Nirmala UI", "Noto Sans Telugu", "Noto Sans Devanagari",
+    system-ui, sans-serif;
+  --font-mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+  --color-ink-950: #07080c;
+  --color-ink-900: #0c0e14;
+  --color-ink-850: #11141c;
+  --color-ink-800: #171b25;
+  --color-ink-700: #232837;
+  --color-ink-600: #343b4f;
+  --color-saffron: #ff8a3d;
+  --color-kumkum: #ff4d6d;
+  --color-teal: #2dd4bf;
+  --color-indigo-glow: #7c83ff;
+}
+
+:root {
+  color-scheme: dark;
+}
+html:not(.dark) {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-ink-950 text-slate-100 antialiased;
+  font-feature-settings: "ss01";
+}
+html:not(.dark) body {
+  @apply bg-slate-50 text-slate-900;
+}
+
+/* Indic scripts need more line height for vowel signs above/below the line. */
+:lang(te),
+:lang(hi),
+.indic {
+  line-height: 1.75;
+}
+
+@utility panel {
+  @apply rounded-2xl border border-white/[0.06] bg-ink-900/80 backdrop-blur;
+}
+html:not(.dark) .panel {
+  @apply border-slate-200 bg-white;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition
+    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal/70 disabled:cursor-not-allowed disabled:opacity-40;
+}
+@utility btn-primary {
+  @apply btn bg-gradient-to-r from-saffron to-kumkum text-white shadow-lg shadow-kumkum/20 hover:brightness-110;
+}
+@utility btn-ghost {
+  @apply btn border border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08];
+}
+html:not(.dark) .btn-ghost {
+  @apply border-slate-300 bg-white text-slate-700 hover:bg-slate-100;
+}
+@utility btn-danger {
+  @apply btn border border-kumkum/40 bg-kumkum/10 text-kumkum hover:bg-kumkum/20;
+}
+@utility input {
+  @apply w-full rounded-xl border border-white/10 bg-ink-850 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500
+    focus:border-teal/60 focus:outline-none;
+}
+html:not(.dark) .input {
+  @apply border-slate-300 bg-white text-slate-900;
+}
+@utility label {
+  @apply text-xs font-semibold uppercase tracking-wider text-slate-400;
+}
+@utility chip {
+  @apply inline-flex items-center gap-1 rounded-full border border-white/10 px-2 py-0.5 text-[11px] text-slate-300;
+}
+
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.04); opacity: 1; }
+}
+@keyframes orb-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes ring-out {
+  0% { transform: scale(0.9); opacity: 0.6; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
