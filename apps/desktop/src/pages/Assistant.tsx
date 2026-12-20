@@ -41,6 +41,8 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
   const [speed, setSpeed] = useState(1)
   const [typed, setTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [connLost, setConnLost] = useState(false)
+  const [connTick, setConnTick] = useState(0)
   const [lastMetrics, setLastMetrics] = useState<Record<string, unknown> | null>(null)
   const client = useRef<VoiceClient | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -108,7 +110,13 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         break
       case 'disconnected':
         setState('off')
-        setError('Lost connection to the local KOCHERLA service.')
+        setConnLost(true)
+        setPending(null)
+        break
+      case 'connected':
+        setConnLost(false)
+        setState('idle')
+        setConnTick((n) => n + 1) // re-send settings to the new server session
         break
     }
   }, [])
@@ -116,13 +124,15 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
   useEffect(() => {
     const c = new VoiceClient({ onEvent, onLevel: setLevel, onMicChange: setMicOn })
     client.current = c
-    c.connect().catch((e) => setError(String(e.message ?? e)))
+    c.connect().catch(() => setConnLost(true)) // it keeps retrying by itself
     api.get<ModelInfo[]>('/api/models').then((ms) => setModels(ms.filter((m) => !m.id.includes('embed')))).catch(() => {})
     return () => c.close()
   }, [onEvent])
 
   useEffect(() => {
-    if (status && !model) setModel(`${status.default_provider}/${status.default_model}`)
+    if (!status) return
+    const excluded = status.voice_excluded_models?.includes(model.split('/').slice(1).join('/'))
+    if (!model || excluded) setModel(`${status.default_provider}/${status.default_model}`)
   }, [status, model])
 
   useEffect(() => {
@@ -166,7 +176,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
   useEffect(() => {
     if (client.current?.connected) pushConfig()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wake, language, speed, model])
+  }, [wake, language, speed, model, connTick])
 
   const toggleMic = async () => {
     setError(null)
@@ -275,6 +285,12 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
             The speech recognition model is not installed. Open <b>AI Models → Speech</b> to download it, or type below.
           </p>
         )}
+        {connLost && (
+          <p role="status" className="inline-flex items-center gap-2 text-sm text-saffron">
+            <span className="size-2 animate-pulse rounded-full bg-saffron" />
+            Reconnecting to the local KOCHERLA service…
+          </p>
+        )}
         {error && (
           <p role="alert" className="max-w-md text-center text-sm text-kumkum">
             {error}
@@ -291,12 +307,15 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
       <section className="flex min-h-0 w-full flex-col border-t border-white/5 lg:w-[440px] lg:border-l lg:border-t-0">
         <div className="flex items-center gap-2 border-b border-white/5 p-3">
           <select className="input !w-auto flex-1" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
-            {models.map((m) => (
-              <option key={`${m.provider}/${m.id}`} value={`${m.provider}/${m.id}`}>
-                {m.id} · {m.provider}
-                {m.parameters ? ` · ${m.parameters}` : ''}
-              </option>
-            ))}
+            {models
+              // Models that read their reasoning aloud are not offered for voice.
+              .filter((m) => !status?.voice_excluded_models?.includes(m.id))
+              .map((m) => (
+                <option key={`${m.provider}/${m.id}`} value={`${m.provider}/${m.id}`}>
+                  {m.id} · {m.provider}
+                  {m.parameters ? ` · ${m.parameters}` : ''}
+                </option>
+              ))}
           </select>
           <label className="flex items-center gap-1 text-xs text-slate-400" title="Speech speed">
             {speed.toFixed(1)}×

@@ -1,0 +1,27 @@
+{
+  "description": "Everyday conversational prompts for comparing LLM reply style. No reference answers: naturalness must be judged by a native speaker. 'te' items are spoken-style Telugu (native script, romanised and Telugu-English mix). 'hi' and 'en' items are regression checks.",
+  "te": [
+    "em chestunnav?",
+    "Naaku Python code lo error vastundi.",
+    "ఈ రోజు నాకు చాలా బోర్ గా ఉంది",
+    "హైదరాబాద్ లో మంచి బిర్యానీ ఎక్కడ దొరుకుతుంది?",
+    "నాకు నిద్ర రావట్లేదు, ఏం చేయాలి?",
+    "రేపు ఇంటర్వ్యూ ఉంది, టెన్షన్ గా ఉంది",
+    "బయట వర్షం పడుతుంది, ఏం చేద్దాం?",
+    "ఒక చిన్న జోక్ చెప్పు",
+    "Machine learning ante enti simple ga cheppu",
+    "అమ్మకి పుట్టినరోజు శుభాకాంక్షలు ఎలా చెప్పాలి?",
+    "నాకు ఇంగ్లీష్ నేర్చుకోవాలి, ఎలా మొదలు పెట్టాలి?",
+    "bus miss ayyanu, office ki late avtundi"
+  ],
+  "hi": [
+    "क्या कर रहे हो?",
+    "मेरे Python code में error आ रहा है",
+    "आज मौसम बहुत अच्छा है, कहीं घूमने चलें?"
+  ],
+  "en": [
+    "What are you doing?",
+    "My Python code is throwing an error.",
+    "Suggest a quick breakfast idea."
+  ]
+}

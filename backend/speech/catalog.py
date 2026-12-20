@@ -36,7 +36,8 @@ class SpeechModel:
     notes: str = ""
     repo: str = ""
     files: tuple[tuple[str, int, str], ...] = ()  # (repo path, size, md5) for pinned files
-    install: str = "download"  # download | convert (needs scripts/convert_hf_whisper.py)
+    install: str = "download"  # download | convert (built locally by a script, see notes)
+    engine: str = ""  # tts only: "piper" (default) or "vits" (Coqui VITS exported to ONNX)
 
 
 PIPER = [
@@ -83,15 +84,33 @@ WHISPER = [
                 "vasista22/whisper-hindi-small", install="convert"),
 ]
 
-CATALOG: dict[str, SpeechModel] = {m.id: m for m in PIPER + WHISPER}
+VITS = [
+    # Chosen by the project owner in a blind listening test on 2026-12-20 as the most native-sounding
+    # of four Telugu voices (benchmarks/results/tts-telugu-comparison-2026-12-20.md).
+    SpeechModel("syspin-te-female", "tts", ("te",), 115, "MIT (SYSPIN/vits_Telugu_Female)", True,
+                "Native-sounding Telugu female voice (VITS, 22 kHz). The 1 GB training checkpoint is exported "
+                "once to a 114 MB ONNX model: scripts/tts_eval/fetch_file.py + scripts/tts_eval/export_vits_onnx.py "
+                "(see docs/telugu-voice.md). Speaks Telugu script only.",
+                "SYSPIN/vits_Telugu_Female", install="convert", engine="vits"),
+]
+
+CATALOG: dict[str, SpeechModel] = {m.id: m for m in PIPER + VITS + WHISPER}
+
+
+def tts_engine(m: SpeechModel) -> str:
+    return m.engine or "piper"
 
 
 def model_dir(models_root: Path, m: SpeechModel) -> Path:
-    return models_root / ("piper" if m.kind == "tts" else "whisper") / m.id
+    if m.kind == "tts":
+        return models_root / ("vits" if tts_engine(m) == "vits" else "piper") / m.id
+    return models_root / "whisper" / m.id
 
 
 def is_installed(models_root: Path, m: SpeechModel) -> bool:
     d = model_dir(models_root, m)
+    if m.kind == "tts" and tts_engine(m) == "vits":
+        return all((d / f).exists() for f in ("model.onnx", "tokenizer.json", ".verified"))
     if m.kind == "tts":
         return (d / f"{m.id}.onnx").exists() and (d / f"{m.id}.onnx.json").exists()
     return (d / "model.bin").exists() and (d / ".verified").exists()

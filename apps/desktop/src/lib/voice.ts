@@ -52,6 +52,10 @@ export class VoiceClient {
   state: VoiceState = 'off'
   wakeEnabled = true
   private opts: VoiceOptions
+  private closed = false
+  private connecting: Promise<void> | null = null
+  private retryMs = 1000
+  private retryTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(opts: VoiceOptions) {
     this.opts = opts
@@ -61,21 +65,56 @@ export class VoiceClient {
     return this.ws?.readyState === WebSocket.OPEN
   }
 
-  async connect(): Promise<void> {
-    if (this.connected) return
+  /**
+   * Opens the voice WebSocket. If it drops (backend restart, auto-reload), it
+   * reconnects by itself with backoff until close() is called.
+   */
+  connect(): Promise<void> {
+    if (this.closed) return Promise.reject(new Error('Voice client was closed'))
+    if (this.connected) return Promise.resolve()
+    if (this.connecting) return this.connecting
     const proto = location.protocol === 'https:' ? 'wss' : 'ws'
     const ws = new WebSocket(`${proto}://${location.host}/ws/voice`)
     ws.binaryType = 'arraybuffer'
     this.ws = ws
-    await new Promise<void>((resolve, reject) => {
-      ws.onopen = () => resolve()
-      ws.onerror = () => reject(new Error('Cannot connect to the local KOCHERLA service'))
+    this.connecting = new Promise<void>((resolve, reject) => {
+      ws.onopen = () => {
+        this.connecting = null
+        this.retryMs = 1000
+        ws.onmessage = (m) => this.onMessage(m)
+        ws.onclose = () => this.onDrop(ws)
+        this.state = 'idle' // a new server session starts idle
+        this.opts.onEvent({ type: 'connected' })
+        resolve()
+      }
+      ws.onerror = () => {
+        this.connecting = null
+        if (this.ws === ws) this.ws = null
+        this.scheduleReconnect()
+        reject(new Error('Cannot connect to the local KOCHERLA service'))
+      }
     })
-    ws.onmessage = (m) => this.onMessage(m)
-    ws.onclose = () => {
-      this.opts.onEvent({ type: 'disconnected' })
-      this.state = 'off'
-    }
+    return this.connecting
+  }
+
+  private onDrop(ws: WebSocket) {
+    if (this.closed || this.ws !== ws) return // closed on purpose, or replaced
+    this.ws = null
+    this.state = 'off'
+    this.pttHeld = false
+    this.stopPlayback()
+    this.opts.onEvent({ type: 'disconnected' })
+    this.scheduleReconnect()
+  }
+
+  private scheduleReconnect() {
+    if (this.closed || this.retryTimer) return
+    const wait = this.retryMs
+    this.retryMs = Math.min(this.retryMs * 2, 5000)
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null
+      this.connect().catch(() => {}) // a failure schedules the next attempt
+    }, wait)
   }
 
   /** Opens the microphone. Must be called from a user gesture. */
@@ -226,10 +265,20 @@ export class VoiceClient {
   }
 
   close() {
+    this.closed = true
+    if (this.retryTimer) clearTimeout(this.retryTimer)
+    this.retryTimer = null
     this.stopMic()
     this.stopPlayback()
-    this.ws?.close()
+    const ws = this.ws
     this.ws = null
+    if (ws) {
+      ws.onclose = null
+      ws.onerror = null
+      // Closing while still CONNECTING makes the browser log an error; close once it opens.
+      if (ws.readyState === WebSocket.CONNECTING) ws.onopen = () => ws.close()
+      else ws.close()
+    }
     void this.playCtx?.close()
     this.playCtx = null
     this.state = 'off'

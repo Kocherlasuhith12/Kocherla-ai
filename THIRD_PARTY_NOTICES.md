@@ -15,7 +15,8 @@ Licence details were checked on 2026-12-20.
 | Qwen3 4B / 8B | optional LLM | Alibaba, via Ollama | Apache-2.0 | yes, with notice |
 | Whisper base / small (CTranslate2 INT8) | speech recognition, wake phrase | OpenAI weights, converted by Systran (`Systran/faster-whisper-*`) | MIT | yes, with notice |
 | whisper-telugu-small, whisper-hindi-small | Telugu/Hindi recognition | `vasista22/*` on Hugging Face (IIT Madras SPRING Lab); converted locally to CTranslate2 INT8 | Apache-2.0 | yes, with notice |
-| Piper voice te_IN-padmavathi-medium, te_IN-venkatesh-medium | Telugu speech | `rhasspy/piper-voices`, trained on IndicVoices-R (AI4Bharat) | CC-BY-4.0 | yes, **with attribution** |
+| SYSPIN vits_Telugu_Female (`syspin-te-female`) | Telugu speech (default) | `SYSPIN/vits_Telugu_Female` on Hugging Face (revision `dbbe1cb`), exported locally to ONNX | MIT | yes, with notice |
+| Piper voice te_IN-padmavathi-medium, te_IN-venkatesh-medium | Telugu speech (fallback) | `rhasspy/piper-voices`, trained on IndicVoices-R (AI4Bharat) | CC-BY-4.0 | yes, **with attribution** |
 | Piper voice hi_IN-priyamvada-medium | Hindi speech | `rhasspy/piper-voices` | CC-BY-NC-SA-4.0 | **no**: non-commercial and share-alike; personal use only |
 | Piper voice hi_IN-rohan-medium | Hindi speech (catalog) | `rhasspy/piper-voices`, IIT Madras IndicTTS data | IndicTTS licence | **not until reviewed** |
 | Piper voice en_US-lessac-medium | English speech | `rhasspy/piper-voices`, Blizzard 2013 Lessac data | Blizzard Challenge licence (non-commercial) | **no** |
@@ -24,6 +25,15 @@ Licence details were checked on 2026-12-20.
 
 **Attribution for the Telugu voices:** Piper voices "padmavathi" and "venkatesh", from the
 rhasspy/piper-voices project, trained on IndicVoices-R by AI4Bharat. Licensed under CC BY 4.0.
+
+**SYSPIN voice:** "vits_Telugu_Female" from the SYSPIN project (SPIRE Lab, Indian Institute of
+Science), MIT licence. KOCHERLA converts the published checkpoint to ONNX on the user's machine
+(`scripts/tts_eval/export_vits_onnx.py`) and does not modify the weights.
+
+**Evaluated, not used:** Meta `facebook/mms-tts-tel` (CC-BY-NC-4.0, non-commercial) and SYSPIN
+vits_Telugu_Male (MIT) were compared on 2026-12-20 and are not part of KOCHERLA. The
+evaluation-only Python environment (`coqui-tts` MPL-2.0, `torch` BSD-3-Clause, `transformers`
+Apache-2.0) is not a runtime dependency.
 
 ## Runtime software (installed separately, not bundled)
 

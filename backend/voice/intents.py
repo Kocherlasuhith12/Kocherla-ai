@@ -17,9 +17,13 @@ NO = re.compile(r"^\s*(no|nope|cancel|stop|don'?t|vaddu|ledu|kaadu|nahi|nahin|ma
 
 STOP = re.compile(r"^\s*(stop|be quiet|quiet|shut up|aagu|aapu|aapey|chup|ruko|bas|ఆగు|ఆపు|रुको|बस|चुप)[\s.!]*$", re.I)
 
-TIME = re.compile(r"\b(what(?:'s| is) the time|current time|time (?:enta|entha|ento)|samay kya|kitne baje|"
-                  r"what time is it|time kya hai|today'?s date|what(?:'s| is) the date|date enti|aaj ki tareekh)\b|"
-                  r"టైం ఎంత|సమయం ఎంత|ఎన్ని గంటలు|समय क्या|कितने बजे|आज की तारीख", re.I)
+TIME = re.compile(r"\b(what(?:'s| is) the time|current time|time (?:enta|entha|ento|enthaindi|entayindi)|"
+                  r"samay kya|kitne baje|what time is it|time kya (?:hai|hua|ho gaya)|today'?s date|"
+                  r"what(?:'s| is) the date|date enti|aaj ki tareekh)\b|"
+                  # Telugu: టైం / టైమ్ / టైము / సమయం + ఎంత (అయింది/ఐంది) ; ఎన్ని గంటలు
+                  r"(?:టైం|టైమ్|టైము|టైమ|సమయం)\s*(?:ఇప్పుడు\s*)?ఎంత|ఎన్ని\s*గంటలు|ఈ\s*రోజు\s*తేదీ|"
+                  # Hindi: समय / टाइम + क्या / कितना ; कितने बजे
+                  r"(?:समय|टाइम|टाईम)\s*(?:क्या|कितना)|कितने\s*बजे|आज\s*की\s*तारीख", re.I)
 
 APP_NAMES = {
     "notepad": ["notepad", "నోట్‌ప్యాడ్", "నోట్ప్యాడ్", "नोटपैड"],

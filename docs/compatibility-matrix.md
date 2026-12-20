@@ -65,11 +65,12 @@ This was a **cold** run: the model was loaded during the test while other servic
 A warm first token measured about 0.9 s earlier (`llm-probe-2026-12-20.md`). No warm
 end-to-end voice turn has been measured yet.
 
-## Text-to-speech (Piper)
+## Text-to-speech (Piper and VITS-ONNX)
 
 | Voice | Lang | Licence | Redistributable | RTF here | Status |
 |---|---|---|---|---|---|
-| te_IN-padmavathi-medium | te | CC-BY-4.0 | ✅ with attribution | ~0.04 | ✅ installed, default |
+| syspin-te-female (VITS → ONNX) | te | MIT | ✅ with notice | 0.16 | ✅ installed, **default** (chosen in a listening test; see `docs/telugu-voice.md`) |
+| te_IN-padmavathi-medium | te | CC-BY-4.0 | ✅ with attribution | ~0.04 | ✅ installed, fallback |
 | te_IN-venkatesh-medium | te | CC-BY-4.0 | ✅ with attribution | — | catalog |
 | hi_IN-priyamvada-medium | hi | CC-BY-NC-SA-4.0 | ❌ personal use only | ~0.04 | ✅ installed, default |
 | hi_IN-rohan-medium | hi | IITM IndicTTS (review) | ❌ until reviewed | — | catalog |

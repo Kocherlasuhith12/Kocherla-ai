@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..catalog import CATALOG, is_installed, model_dir
+from ..catalog import CATALOG, is_installed, model_dir, tts_engine
 
 _MD = re.compile(r"[*_`#>|~]+")
 _LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
@@ -48,8 +48,11 @@ def script_language(text: str, fallback: str = "en") -> str:
 
 
 class PiperTTS:
-    def __init__(self, models_root: Path, voices: dict[str, str]) -> None:
+    """Offline TTS with per-language voices. Engines: Piper and VITS-ONNX (see catalog.engine)."""
+
+    def __init__(self, models_root: Path, voices: dict[str, str], threads: int = 4) -> None:
         self.models_root = models_root
+        self.threads = threads
         self.voices = dict(voices)  # language -> voice id
         self._loaded: dict[str, object] = {}
         self._lock = threading.Lock()
@@ -77,10 +80,14 @@ class PiperTTS:
             m = CATALOG.get(voice_id)
             if m is None or not is_installed(self.models_root, m):
                 raise TTSUnavailable(f"voice '{voice_id}' is not installed")
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", DeprecationWarning)
-                from piper import PiperVoice
-            self._loaded[voice_id] = PiperVoice.load(model_dir(self.models_root, m) / f"{voice_id}.onnx")
+            if tts_engine(m) == "vits":
+                from .vits_onnx import VitsOnnxVoice
+                self._loaded[voice_id] = VitsOnnxVoice(model_dir(self.models_root, m), threads=self.threads)
+            else:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", DeprecationWarning)
+                    from piper import PiperVoice
+                self._loaded[voice_id] = PiperVoice.load(model_dir(self.models_root, m) / f"{voice_id}.onnx")
         return self._loaded[voice_id]
 
     def synthesize_sync(self, text: str, lang: str | None = None, voice_id: str | None = None,
@@ -92,18 +99,20 @@ class PiperTTS:
         voice_id = voice_id or self.voice_for(lang)
         if voice_id is None:
             raise TTSUnavailable(f"no installed voice for language '{lang}'")
-        from piper import SynthesisConfig
-
         with self._lock:
             v = self._voice(voice_id)
             t0 = time.perf_counter()
-            cfg = SynthesisConfig(length_scale=1.0 / max(0.5, min(speed, 2.0)))
-            chunks = list(v.synthesize(text, syn_config=cfg))
+            if hasattr(v, "tokenizer"):  # VITS (ONNX)
+                pcm, sr = v.synthesize(text, speed=speed), v.sample_rate
+            else:  # Piper
+                from piper import SynthesisConfig
+                cfg = SynthesisConfig(length_scale=1.0 / max(0.5, min(speed, 2.0)))
+                chunks = list(v.synthesize(text, syn_config=cfg))
+                pcm = b"".join(c.audio_int16_bytes for c in chunks)
+                sr = chunks[0].sample_rate if chunks else 22050
             dt = time.perf_counter() - t0
-        if not chunks:
+        if not pcm:
             raise TTSUnavailable("voice produced no audio")
-        sr = chunks[0].sample_rate
-        pcm = b"".join(c.audio_int16_bytes for c in chunks)
         return Speech(pcm, sr, round(len(pcm) / 2 / sr, 3), round(dt, 3), voice_id)
 
     async def synthesize(self, text: str, **kw) -> Speech:

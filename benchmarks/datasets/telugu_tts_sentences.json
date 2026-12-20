@@ -1,0 +1,19 @@
+{
+  "description": "Telugu sentences for comparing TTS voices: the 8 STT test sentences plus casual spoken replies with English loanwords, names, places and numbers written as words (digit normalisation is tested separately). Intelligibility is measured by transcribing each sample with the KOCHERLA Telugu STT; naturalness only by listening.",
+  "sentences": [
+    "ఈరోజు వాతావరణం ఎలా ఉంది?",
+    "కృత్రిమ మేధస్సు అంటే ఏమిటి?",
+    "నాకు ఒక చిన్న కథ చెప్పండి.",
+    "రేపు ఉదయం ఏడు గంటలకు నన్ను నిద్ర లేపండి.",
+    "హైదరాబాద్ నుండి విజయవాడకు ఎంత దూరం?",
+    "మా అమ్మ పేరు లక్ష్మి.",
+    "ఈ పాట చాలా బాగుంది.",
+    "ఇప్పుడు సమయం ఎంత?",
+    "ఏం లేదు! చెప్పు, నీకు ఏం సహాయం కావాలి?",
+    "సరే, నీ కోడ్ పంపించు. ఎక్కడ ఎర్రర్ వస్తుందో చూసి ఫిక్స్ చేద్దాం.",
+    "బయట వర్షం పడుతుంది, గొడుగు తీసుకెళ్ళడం మర్చిపోకు.",
+    "నీ ఫోన్ బ్యాటరీ ఇరవై శాతం మాత్రమే ఉంది, ఛార్జ్ చేయి.",
+    "రేపు ఉదయం తొమ్మిది గంటలకి ఆఫీస్ లో మీటింగ్ ఉంది.",
+    "అలాగే, ఇప్పుడే నోట్ రాసి పెడతాను."
+  ]
+}

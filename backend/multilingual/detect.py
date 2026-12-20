@@ -28,9 +28,17 @@ TE_WORDS = {
         undi unnadi unnaru unnanu unnav ledu levu kaadu kadu avunu ayindi aindi
         baagunnava bagunnava baagunnara bagundi baagundi chala chaala inka ippudu
         kavali kaavali telusa telusu teliyadu ardham artham ivvu ivvandi raa randi
-        gaaru andi ammo abbo oka okka emaina emanna""".split(), 2),
-    **dict.fromkeys("naa mee lo ki ni tho kuda kooda ani ga gaa".split(), 1),
+        gaaru andi ammo abbo oka okka emaina emanna ante ayyanu ayyindi avtundi avutundi
+        vastundi vastunnanu velthunna veltunnanu velta poyindi chudu chuddam cheddam
+        cheyyali cheyali em emi""".split(), 2),
+    **dict.fromkeys("naa mee lo ki ni tho kuda kooda ani ga gaa ra".split(), 1),
 }
+# Romanised Telugu and Hindi are written freely ("avtundi", "avthundi", "avutundi"), so
+# whole-word lists miss most verbs. Their endings are very regular, though. Each suffix
+# is >= 4 letters and only counted on words of >= 6 letters, to avoid English words.
+TE_SUFFIXES = ("tundi", "thundi", "tunnadi", "tunnanu", "thunnanu", "tunnaru", "tunnav", "yyanu",
+               "yyindi", "ayindi", "inchu", "inchandi", "taanu", "ddaam", "ddam", "kunna", "aledu")
+HI_SUFFIXES = ("raha", "rahi", "rahe", "enge", "ungi", "unga", "jayega", "jaunga", "iyega")
 HI_WORDS = {
     **dict.fromkeys("""mujhe mujhko mera mere meri tum tumhe tumhara tumhari aap aapka aapki
         hum humein hamara kya kaise kaisa kyun kyon kab kahan kaun kitna kitne
@@ -94,8 +102,13 @@ def detect_language(text: str, previous: str | None = None) -> LanguageResult:
     native_total = counts["telugu"] + counts["devanagari"]
     total = native_total + counts["latin"]
     words = [w.lower() for w in _WORD.findall(text)]
-    te_score = sum(TE_WORDS.get(w, 0) for w in words)
-    hi_score = sum(HI_WORDS.get(w, 0) for w in words)
+    def suffix_score(w: str, table: dict, suffixes: tuple[str, ...]) -> int:
+        if w in table:
+            return table[w]
+        return 2 if len(w) >= 6 and w.endswith(suffixes) else 0
+
+    te_score = sum(suffix_score(w, TE_WORDS, TE_SUFFIXES) for w in words)
+    hi_score = sum(suffix_score(w, HI_WORDS, HI_SUFFIXES) for w in words)
     en_score = sum(1 for w in words if w in EN_WORDS)
     scores = {**counts, "te_lex": te_score, "hi_lex": hi_score, "en_lex": en_score}
 
@@ -118,7 +131,8 @@ def detect_language(text: str, previous: str | None = None) -> LanguageResult:
     if indic >= 2 and indic / n >= 0.25:
         lang = "te" if te_score > hi_score else "hi" if hi_score > te_score else (previous if previous in ("te", "hi") else "hi")
         # English content words beyond the shared function words => code-switching
-        en_content = [w for w in words if w not in TE_WORDS and w not in HI_WORDS and len(w) > 3]
+        en_content = [w for w in words if w not in TE_WORDS and w not in HI_WORDS and len(w) > 3
+                      and not w.endswith(TE_SUFFIXES + HI_SUFFIXES)]
         code_switched = len(en_content) >= 1
         margin = abs(te_score - hi_score) / max(indic, 1)
         conf = round(min(0.95, 0.5 + 0.25 * margin + 0.05 * indic), 2)

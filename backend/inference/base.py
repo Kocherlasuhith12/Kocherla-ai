@@ -9,8 +9,22 @@ from __future__ import annotations
 
 import abc
 import asyncio
+import functools
+import ssl
 from dataclasses import asdict, dataclass, field
 from typing import AsyncIterator, Literal
+
+import httpx
+
+
+@functools.lru_cache(maxsize=1)
+def shared_ssl_context() -> ssl.SSLContext:
+    """One SSL context for all provider HTTP clients (same verification as httpx's default).
+
+    Building one takes ~0.2 s and blocks the event loop, so creating a fresh one for each
+    health check made the whole API stall for about a second every few seconds.
+    """
+    return httpx.create_ssl_context()
 
 Role = Literal["system", "user", "assistant"]
 

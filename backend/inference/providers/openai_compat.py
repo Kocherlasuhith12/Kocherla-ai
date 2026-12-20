@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 import httpx
 
 from ..base import (
+    shared_ssl_context,
     Capabilities,
     ChatMessage,
     GenerationOptions,
@@ -45,7 +46,7 @@ class OpenAICompatProvider(InferenceProvider):
         )
 
     def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout)
+        return httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout, verify=shared_ssl_context())
 
     async def health_check(self) -> HealthStatus:
         try:

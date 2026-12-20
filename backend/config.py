@@ -41,6 +41,10 @@ class Settings(BaseSettings):
     # --- inference ---------------------------------------------------------
     default_provider: str = "ollama"
     default_model: str = "gemma3:4b"
+    # Models that must not answer voice turns. qwen3:4b (this Ollama build) ignores think=false
+    # and writes its reasoning into the reply, which the voice then reads aloud (measured
+    # 2026-12-20: a 61 s spoken monologue). It stays usable for text chat in Open WebUI.
+    voice_excluded_models: list[str] = ["qwen3:4b"]
     fallback_providers: list[str] = []  # local providers only; empty = no fallback
     ollama_url: str = "http://127.0.0.1:11434"
     llamacpp_url: str = "http://127.0.0.1:8080/v1"
@@ -61,7 +65,7 @@ class Settings(BaseSettings):
     wake_phrase: str = "hey kocherla"
     wake_stt_model: str = "base"  # light model used only for wake-word checks
     tts_voice_en: str = "en_US-lessac-medium"
-    tts_voice_te: str = "te_IN-padmavathi-medium"
+    tts_voice_te: str = "syspin-te-female"  # falls back to te_IN-padmavathi-medium if not installed
     tts_voice_hi: str = "hi_IN-priyamvada-medium"
 
     # --- privacy -----------------------------------------------------------

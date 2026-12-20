@@ -31,6 +31,7 @@ async def status(request: Request):
         "app": "KOCHERLA AI", "offline_core": True,
         "providers": [h.__dict__ for h in health],
         "default_provider": s.router.default_provider, "default_model": s.router.default_model,
+        "voice_excluded_models": s.settings.voice_excluded_models,
         "speech": {"stt_model": s.settings.stt_model, "stt_installed": s.stt.available(s.settings.stt_model),
                    "wake_model_installed": s.stt.available(s.settings.wake_stt_model),
                    "stt_loaded": s.stt.loaded(), "voices": s.tts.installed_voices()},

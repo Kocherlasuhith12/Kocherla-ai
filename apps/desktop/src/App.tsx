@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Status } from './lib/api'
 import { t, type UiLang } from './lib/i18n'
 import { Assistant } from './pages/Assistant'
@@ -25,20 +25,38 @@ export default function App() {
   const [uiLang, setUiLang] = useState<UiLang>(() => (localStorage.getItem('uiLang') as UiLang) || 'en')
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('theme') as 'dark' | 'light') || 'dark')
 
-  const refresh = useCallback(() => {
-    api
-      .get<Status>('/api/status')
-      .then((s) => {
-        setStatus(s)
-        setOffline(false)
-      })
-      .catch(() => setOffline(true))
-  }, [])
+  const failures = useRef(0)
+  const refresh = useCallback(
+    () =>
+      api
+        .get<Status>('/api/status')
+        .then((s) => {
+          failures.current = 0
+          setStatus(s)
+          setOffline(false)
+        })
+        .catch(() => {
+          // One failed poll (e.g. the backend auto-reloading) is not an outage.
+          failures.current += 1
+          if (failures.current >= 2) setOffline(true)
+        }),
+    [],
+  )
 
+  // Poll every 15 s; every 3 s while the service is not answering, so the
+  // banner clears quickly once it is back.
   useEffect(() => {
-    refresh()
-    const id = setInterval(refresh, 15000)
-    return () => clearInterval(id)
+    let timer: ReturnType<typeof setTimeout>
+    let stopped = false
+    const loop = async () => {
+      await refresh()
+      if (!stopped) timer = setTimeout(loop, failures.current > 0 ? 3000 : 15000)
+    }
+    void loop()
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+    }
   }, [refresh])
   useEffect(() => {
     location.hash = page

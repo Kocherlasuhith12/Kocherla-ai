@@ -8,6 +8,7 @@ from typing import AsyncIterator
 import httpx
 
 from ..base import (
+    shared_ssl_context,
     Capabilities,
     ChatMessage,
     GenerationOptions,
@@ -41,7 +42,7 @@ class OllamaProvider(InferenceProvider):
         self.always_think: set[str] = set()
 
     def _client(self) -> httpx.AsyncClient:
-        return httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout)
+        return httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout, verify=shared_ssl_context())
 
     async def health_check(self) -> HealthStatus:
         try:

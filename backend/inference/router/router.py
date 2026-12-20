@@ -60,6 +60,7 @@ class InferenceRouter:
         self.min_free_ram_gb = min_free_ram_gb
         self.first_token_timeout_s = first_token_timeout_s
         self._health: dict[str, tuple[float, HealthStatus]] = {}
+        self._health_tasks: dict[str, asyncio.Task] = {}
         self._models: dict[str, tuple[float, list[ModelInfo]]] = {}
         self._active: dict[str, str] = {}  # request_id -> provider
         self.last_metrics: dict | None = None
@@ -67,12 +68,37 @@ class InferenceRouter:
 
     # -- discovery ----------------------------------------------------------
     async def health(self, name: str, force: bool = False) -> HealthStatus:
+        """Cached provider health.
+
+        On Windows, a refused connection to a closed localhost port takes ~2 s (SYN retries),
+        so engines that are not running would make every status call slow. Once a result is
+        cached, a stale result is returned immediately and refreshed in the background.
+        """
         cached = self._health.get(name)
-        if cached and not force and time.monotonic() - cached[0] < HEALTH_TTL_S:
+        if cached and not force:
+            if time.monotonic() - cached[0] >= HEALTH_TTL_S:
+                self._refresh_health(name)
             return cached[1]
-        st = await self.providers[name].health_check()
-        self._health[name] = (time.monotonic(), st)
-        return st
+        return await self._check_health(name)
+
+    async def _check_health(self, name: str) -> HealthStatus:
+        task = self._health_tasks.get(name)
+        if task is None:  # share one in-flight check per provider
+            task = asyncio.create_task(self.providers[name].health_check())
+            self._health_tasks[name] = task
+            task.add_done_callback(lambda t, n=name: self._health_done(n, t))
+        return await asyncio.shield(task)
+
+    def _health_done(self, name: str, task: asyncio.Task) -> None:
+        self._health_tasks.pop(name, None)
+        if not task.cancelled() and task.exception() is None:
+            self._health[name] = (time.monotonic(), task.result())
+
+    def _refresh_health(self, name: str) -> None:
+        if name not in self._health_tasks:
+            task = asyncio.create_task(self.providers[name].health_check())
+            self._health_tasks[name] = task
+            task.add_done_callback(lambda t, n=name: self._health_done(n, t))
 
     async def health_all(self, force: bool = False) -> list[HealthStatus]:
         return list(await asyncio.gather(*(self.health(n, force) for n in self.providers)))
@@ -130,6 +156,8 @@ class InferenceRouter:
             if name not in self.providers:
                 continue
             st = await self.health(name)
+            if not st.available:  # cached "down" may be stale: the user may have just started it
+                st = await self.health(name, force=True)
             if not st.available:
                 tried.append({"provider": name, "skipped": st.detail})
                 continue

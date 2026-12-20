@@ -25,6 +25,7 @@ import asyncio
 import json
 import struct
 import time
+import unicodedata
 import uuid
 from dataclasses import dataclass, field
 
@@ -43,6 +44,21 @@ from .intents import parse_intent
 from .templates import say
 
 MAX_HISTORY_TURNS = 6
+# Measured 2026-12-20: noise bursts of 0.29 s and 0.38 s were transcribed as "ఓ" and "స్ ఎ".
+MIN_UTTERANCE_S = 0.45
+
+
+def is_fragment(text: str) -> bool:
+    """True for transcripts made only of single-letter pieces ("ఓ", "స్ ఎ", "a").
+
+    Counts base letters/digits per word (vowel signs and viramas are combining marks and do
+    not count). Short real commands such as "హా" (yes) or "ఆపు" (stop) are recognised
+    intents and therefore never treated as fragments.
+    """
+    words = text.split()
+    if not words or parse_intent(text) is not None:
+        return False
+    return all(sum(unicodedata.category(c)[0] in "LN" for c in w) <= 1 for w in words)
 
 
 @dataclass
@@ -240,12 +256,23 @@ class VoiceSession:
             if typed is not None:
                 text, stt_lang = typed, None
             else:
+                if audio is not None and len(audio) / SR < MIN_UTTERANCE_S:
+                    await self.emit("notice", message="Ignored a very short sound.", ignored="too_short")
+                    await self.set_state("listening")
+                    return
                 text, stt_lang = await self._transcribe(audio, turn)
                 if text is None:
                     return
                 if strip_wake:
                     m = match_wake(text)
                     text = m.remainder if m.matched and m.remainder else text
+                if is_fragment(text):
+                    # e.g. a cough or click transcribed as "ఓ" or "స్ ఎ": answering it only
+                    # produces "I did not understand, please repeat".
+                    await self.emit("notice", message=f"Ignored unclear speech (“{text.strip()}”).",
+                                    ignored="fragment")
+                    await self.set_state("listening")
+                    return
             if not text.strip():
                 await self.set_state("listening")
                 return
@@ -376,13 +403,18 @@ class VoiceSession:
         opts = GenerationOptions(max_tokens=self.cfg.max_tokens, num_ctx=self.s.settings.num_ctx,
                                  num_threads=self.s.settings.num_threads, temperature=0.5)
         self.request_id = uuid.uuid4().hex
+        model = self.cfg.model
+        if model and model in self.s.settings.voice_excluded_models:
+            await self.emit("notice", message=f"{model} is not suitable for voice (it speaks its reasoning "
+                                              f"aloud); using {self.s.router.default_model} instead.")
+            model = None  # router default
         seg = SentenceSegmenter()
         q: asyncio.Queue[str | None] = asyncio.Queue()
         speaker = asyncio.create_task(self._tts_worker(q, lang, turn))
         full: list[str] = []
         try:
             async for decision, chunk in self.s.router.stream(msgs, opts, provider=self.cfg.provider,
-                                                               model=self.cfg.model, request_id=self.request_id):
+                                                               model=model, request_id=self.request_id):
                 if chunk.text:
                     full.append(chunk.text)
                     await self.emit("assistant_delta", text=chunk.text)

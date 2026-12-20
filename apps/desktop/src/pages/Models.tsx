@@ -99,7 +99,7 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
 
       <Section
         title="Speech models"
-        subtitle="Offline speech recognition (Whisper) and voices (Piper). Downloading needs internet once; files are verified with pinned checksums."
+        subtitle="Offline speech recognition (Whisper) and voices (Piper, VITS). Downloading needs internet once; files are verified with pinned checksums."
       >
         {!speech ? (
           <Empty>Loading…</Empty>
@@ -135,7 +135,10 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
                   )}
                   {job?.status === 'error' && <p className="mt-1 text-xs text-kumkum">{job.error}</p>}
                   <div className="mt-3 flex gap-2">
-                    {!m.installed && !running && (
+                    {!m.installed && !running && m.install === 'convert' && (
+                      <span className="text-xs text-slate-500">Installed by a conversion script: see the notes above.</span>
+                    )}
+                    {!m.installed && !running && m.install !== 'convert' && (
                       <button className="btn-ghost !py-1 text-xs" onClick={() => act(m.id, () => api.post(`/api/speech/models/${m.id}/download`))}>
                         Download ({m.size_mb} MB)
                       </button>

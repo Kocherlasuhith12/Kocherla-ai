@@ -59,6 +59,8 @@ export interface SpeechModel {
   redistributable: boolean
   notes: string
   installed: boolean
+  /** 'download' = one-click verified download; 'convert' = installed with a script (see notes) */
+  install: 'download' | 'convert'
   job: { status: string; progress: number; error: string | null } | null
 }
 
@@ -66,6 +68,7 @@ export interface Status {
   providers: ProviderHealth[]
   default_provider: string
   default_model: string
+  voice_excluded_models: string[]
   speech: {
     stt_model: string
     stt_installed: boolean
