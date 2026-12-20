@@ -228,6 +228,10 @@ class Store:
         self._x("UPDATE tasks SET done=?, done_at=? WHERE id=?", (int(done), _now() if done else None, tid))
         return self.get_task(tid)
 
+    def rename_task(self, tid: str, text: str) -> dict | None:
+        self._x("UPDATE tasks SET text=? WHERE id=?", (text.strip(), tid))
+        return self.get_task(tid)
+
     def delete_task(self, tid: str) -> bool:
         return self._x("DELETE FROM tasks WHERE id=?", (tid,)) > 0
 

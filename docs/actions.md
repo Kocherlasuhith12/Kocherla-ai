@@ -41,7 +41,7 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `youtube_open` | Opens YouTube search results in your browser | no | your default browser is seen running. The page itself cannot be checked |
 | `youtube_play` | "Play X on YouTube": opens the top video's page, which starts playing. Needs your own free YouTube Data API key; without one it opens the search results and says so | no | the video was found through the API and the browser is seen running. Whether the browser autoplays cannot be checked |
 | `brightness_set`, `brightness_change` | Screen brightness (built-in laptop screens; external monitors usually do not support it) | no | the new level is read back from Windows (WMI) |
-| `task_add`, `task_list`, `task_done` | Local to-do list | no | saved in / read from the local database |
+| `task_add`, `task_list`, `task_done` | Local to-do list, also shown on the **Tasks** page (add, tick off, edit, delete; numbers match "task 2 done") | no | saved in / read from the local database |
 | `task_remove` | Deletes a task | **yes** | removed from the local database |
 | `web_search` | Looks something up on Wikipedia (your language first, then English) and DuckDuckGo Instant Answers. Internet, off by default | no | (data) |
 | `spotify_open` | Opens Spotify search in the Spotify app (or on the web) | no | Spotify (or the browser) is seen running |
@@ -201,7 +201,6 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 
 * News headlines, and Spotify playback control through the Spotify Web API (needs the user's own
   Spotify login; media keys work now).
-* A Tasks page in the UI (tasks work by voice and through `/api/tasks`).
 * A UI editor for routines and music folders, and a switch for the LLM router (API only for now).
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.

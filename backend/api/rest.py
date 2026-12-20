@@ -382,7 +382,15 @@ class TaskIn(BaseModel):
 
 
 class TaskPatch(BaseModel):
-    done: bool
+    done: bool | None = None
+    text: str | None = None
+
+
+def _task_text(text: str) -> str:
+    text = text.strip()
+    if not text or len(text) > 300:
+        raise HTTPException(400, "a task needs 1 to 300 characters")
+    return text
 
 
 @router.get("/tasks")
@@ -392,18 +400,19 @@ async def list_tasks(request: Request, include_done: bool = False):
 
 @router.post("/tasks")
 async def add_task(request: Request, body: TaskIn):
-    text = body.text.strip()
-    if not text or len(text) > 300:
-        raise HTTPException(400, "a task needs 1 to 300 characters")
-    return svc(request).store.add_task(text)
+    return svc(request).store.add_task(_task_text(body.text))
 
 
 @router.patch("/tasks/{tid}")
 async def update_task(request: Request, tid: str, body: TaskPatch):
-    t = svc(request).store.set_task_done(tid, body.done)
-    if t is None:
+    store = svc(request).store
+    if store.get_task(tid) is None:
         raise HTTPException(404, "no such task")
-    return t
+    if body.text is not None:
+        store.rename_task(tid, _task_text(body.text))
+    if body.done is not None:
+        store.set_task_done(tid, body.done)
+    return store.get_task(tid)
 
 
 @router.delete("/tasks/{tid}")

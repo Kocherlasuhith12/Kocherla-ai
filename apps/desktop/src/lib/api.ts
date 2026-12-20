@@ -24,6 +24,7 @@ export const api = {
   get: <T>(p: string) => request<T>('GET', p),
   post: <T>(p: string, b?: unknown) => request<T>('POST', p, b ?? {}),
   put: <T>(p: string, b: unknown) => request<T>('PUT', p, b),
+  patch: <T>(p: string, b: unknown) => request<T>('PATCH', p, b),
   del: <T>(p: string) => request<T>('DELETE', p),
 }
 
@@ -88,6 +89,14 @@ export interface Memory {
   language: string | null
   created_at: number
   updated_at: number
+}
+
+export interface Task {
+  id: string
+  text: string
+  done: number // 0 or 1 (SQLite)
+  created_at: number
+  done_at: number | null
 }
 
 export const fmtBytes = (n: number | null | undefined) =>

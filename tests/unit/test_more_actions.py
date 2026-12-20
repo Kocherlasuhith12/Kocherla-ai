@@ -307,6 +307,11 @@ def test_api_never_returns_the_youtube_key_and_manages_tasks(app_client):
 
     t = app_client.post("/api/tasks", json={"text": "buy milk"}).json()
     assert [x["text"] for x in app_client.get("/api/tasks").json()] == ["buy milk"]
+    # renaming (Tasks page), without touching done
+    assert app_client.patch(f"/api/tasks/{t['id']}", json={"text": " buy oat milk "}).json()["text"] == "buy oat milk"
+    assert app_client.patch(f"/api/tasks/{t['id']}", json={"text": "  "}).status_code == 400
+    assert app_client.patch("/api/tasks/nope", json={"done": True}).status_code == 404
+    assert app_client.get("/api/tasks").json()[0]["done"] == 0
     assert app_client.patch(f"/api/tasks/{t['id']}", json={"done": True}).json()["done"] == 1
     assert app_client.get("/api/tasks").json() == []
     assert len(app_client.get("/api/tasks?include_done=true").json()) == 1
