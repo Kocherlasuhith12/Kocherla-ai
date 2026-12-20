@@ -1,6 +1,7 @@
-"""Real device actions on this Windows computer (no mocks). Opt-in:
+"""Real device actions on this Windows computer (no mocks). Opt-in only (pytest.ini leaves
+the `device` marker out of the default run, so CI and a plain `pytest` never touch the device):
 
-    pytest -m integration tests/integration/test_device_actions.py -v
+    pytest -m device tests/integration/test_device_actions.py -v
 
 What they do, and what they restore:
 * volume: changes the system volume by a few points and puts back the exact previous level
@@ -22,7 +23,7 @@ import wave
 import numpy as np
 import pytest
 
-pytestmark = [pytest.mark.integration,
+pytestmark = [pytest.mark.integration, pytest.mark.device,
               pytest.mark.skipif(platform.system() != "Windows", reason="Windows device actions")]
 
 BLOCKED: list[str] = []
@@ -60,7 +61,10 @@ def _has_output() -> bool:
 def test_volume_round_trip():
     from backend.actions import system
 
-    before = system.get_volume()
+    try:
+        before = system.get_volume()
+    except Exception as e:  # e.g. a server or CI runner with no speakers ("Element not found")
+        pytest.skip(f"no default audio endpoint: {e}")
     target = before["level"] - 5 if before["level"] >= 5 else before["level"] + 5
     try:
         r = system.set_volume(target)

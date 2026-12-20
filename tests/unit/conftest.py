@@ -2,7 +2,7 @@
 
 Every device-level function is replaced by one that fails the test. A test that needs one
 replaces it again with its own fake (its monkeypatch runs after this fixture). Real effects
-are tested only in tests/integration (pytest -m integration), which restore what they change.
+are tested only in tests/integration (pytest -m device), which restore what they change.
 """
 import pytest
 

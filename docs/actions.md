@@ -151,7 +151,7 @@ honest estimate for new phrasings. Both sets were written by the developer and a
 * `tests/unit/test_action_engine.py`: schemas, verification rules, permissions, routing,
   routines, phrases. A guard (`tests/unit/conftest.py`) fails any unit test that would touch
   the real volume, apps, browser or speakers.
-* `tests/integration/test_device_actions.py` (`pytest -m integration`): **real** volume
+* `tests/integration/test_device_actions.py` (`pytest -m device`; never part of the default run or CI): **real** volume
   round trip (restored afterwards), real audio playback with verified pause/resume/next/stop,
   opening and closing Notepad (skipped if you have Notepad open), all with the network blocked.
 
