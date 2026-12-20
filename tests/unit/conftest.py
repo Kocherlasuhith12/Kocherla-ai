@@ -10,6 +10,7 @@ import pytest
 @pytest.fixture(autouse=True)
 def no_device_side_effects(monkeypatch):
     from backend.actions import media, system
+    from backend.tools import online
 
     def forbidden(name):
         def f(*a, **k):
@@ -17,6 +18,8 @@ def no_device_side_effects(monkeypatch):
         return f
 
     for name in ("set_volume", "change_volume", "set_mute", "get_volume", "open_app", "close_app", "open_url",
-                 "spotify_open", "media_key"):
+                 "spotify_open", "media_key", "get_brightness", "set_brightness", "change_brightness"):
         monkeypatch.setattr(system, name, forbidden(f"system.{name}"))
+    # nor the internet: online lookups get a fake HTTP transport from the test itself
+    monkeypatch.setattr(online, "_client", forbidden("the internet (online._client)"))
     monkeypatch.setattr(media.LocalPlayer, "_run", lambda self, gen: forbidden("audio output")())

@@ -112,6 +112,71 @@ def set_mute(muted: bool) -> dict:
             "verification": "Windows reports " + ("muted" if now else "unmuted")}
 
 
+# -- screen brightness (WMI, built-in laptop displays) -------------------------------------
+# External monitors usually do not expose brightness to Windows this way; they are reported as
+# unsupported rather than pretending.
+def _wmi():
+    import comtypes.client as cc
+
+    return cc.CoGetObject("winmgmts:{impersonationLevel=impersonate}!\\\\.\\root\\WMI", dynamic=True)
+
+
+def _read_brightness(wmi) -> int | None:
+    for r in wmi.ExecQuery("SELECT CurrentBrightness, Active FROM WmiMonitorBrightness"):
+        p = r.Properties_
+        if p.Item("Active").Value:
+            return int(p.Item("CurrentBrightness").Value)
+    return None
+
+
+def get_brightness() -> dict:
+    if not IS_WINDOWS:
+        raise ActionError("brightness control is implemented for Windows only", "unsupported")
+    with _com():
+        try:
+            level = _read_brightness(_wmi())
+        except OSError:
+            level = None
+    if level is None:
+        raise ActionError("this screen does not let Windows change its brightness", "brightness_unsupported")
+    return {"level": level}
+
+
+def set_brightness(level: int) -> dict:
+    level = max(0, min(100, int(level)))
+    if not IS_WINDOWS:
+        raise ActionError("brightness control is implemented for Windows only", "unsupported")
+    with _com():
+        try:
+            wmi = _wmi()
+            before = _read_brightness(wmi)
+            methods = list(wmi.ExecQuery("SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE"))
+        except OSError:
+            before, methods = None, []
+        if before is None or not methods:
+            raise ActionError("this screen does not let Windows change its brightness", "brightness_unsupported")
+        for m in methods:
+            inp = m.Methods_.Item("WmiSetBrightness").InParameters.SpawnInstance_()
+            inp.Properties_.Item("Brightness").Value = level
+            inp.Properties_.Item("Timeout").Value = 0
+            m.ExecMethod_("WmiSetBrightness", inp)
+        # the panel driver applies the change asynchronously; read it back until it settles
+        after = before
+        end = time.monotonic() + 1.5
+        while time.monotonic() < end:
+            after = _read_brightness(wmi)
+            if after is not None and abs(after - level) <= 1:
+                break
+            time.sleep(0.1)
+    ok = after is not None and abs(after - level) <= 1
+    return {"before": before, "level": after, "verified": ok, "verification": f"Windows reports {after}%"}
+
+
+def change_brightness(delta: int) -> dict:
+    cur = get_brightness()["level"]
+    return set_brightness(max(0, min(100, cur + int(delta))))
+
+
 # -- windows (ctypes) ---------------------------------------------------------------------
 def _top_windows() -> list[tuple[int, int, str, str]]:
     """Visible top-level windows with a title: (hwnd, pid, title, class)."""
@@ -309,6 +374,12 @@ def open_url(url: str) -> dict:
 def youtube_url(query: str) -> str:
     q = query.strip()
     return f"https://www.youtube.com/results?search_query={quote_plus(q)}" if q else "https://www.youtube.com/"
+
+
+def youtube_watch_url(video_id: str) -> str:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id or ""):
+        raise ActionError("not a YouTube video id", "bad_url")
+    return f"https://www.youtube.com/watch?v={video_id}"
 
 
 def spotify_open(query: str) -> dict:

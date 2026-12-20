@@ -106,7 +106,10 @@ interface ToolsInfo {
   enabled_apps: string[]
   available_apps: string[]
   weather_enabled: boolean
+  web_search_enabled: boolean
+  youtube_api_key_set: boolean
 }
+type ToolsPatch = Partial<Omit<ToolsInfo, 'youtube_api_key_set'>> & { youtube_api_key?: string }
 interface Audit {
   id: number
   ts: number
@@ -122,13 +125,14 @@ export function ToolsPage() {
   const [info, setInfo] = useState<ToolsInfo | null>(null)
   const [audit, setAudit] = useState<Audit[]>([])
   const [folder, setFolder] = useState('')
+  const [ytKey, setYtKey] = useState('')
   const [err, setErr] = useState<string | null>(null)
   const load = () => {
     api.get<ToolsInfo>('/api/tools').then(setInfo).catch((e) => setErr(e.message))
     api.get<Audit[]>('/api/tools/audit?limit=100').then(setAudit).catch(() => {})
   }
   useEffect(load, [])
-  const save = async (patch: Partial<ToolsInfo>) => {
+  const save = async (patch: ToolsPatch) => {
     setErr(null)
     try {
       setInfo(await api.put<ToolsInfo>('/api/tools/settings', patch))
@@ -199,6 +203,62 @@ export function ToolsPage() {
               </a>{' '}
               (CC BY 4.0).
             </p>
+          </div>
+        )}
+        {info && (
+          <div className="mt-3 rounded-xl border border-line bg-contrast/[0.02] p-3">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="accent-teal"
+                checked={info.web_search_enabled}
+                onChange={(e) => save({ web_search_enabled: e.target.checked })}
+              />
+              Web search <span className="chip border-saffron/40 text-saffron">uses the internet</span>
+            </label>
+            <p className="mt-1 text-xs text-muted">
+              Only when you ask: “search the web for Chandrayaan 3”, “చార్మినార్ గురించి వెతుకు”, “ताजमहल के बारे में खोजो”. Only
+              the search words are sent, to Wikipedia and DuckDuckGo Instant Answers (free, no account). The local model then
+              answers from the results. Good for facts; it does not cover today’s news. Wikipedia text is CC BY-SA 4.0.
+            </p>
+          </div>
+        )}
+        {info && (
+          <div className="mt-3 rounded-xl border border-line bg-contrast/[0.02] p-3">
+            <p className="flex items-center gap-2 text-sm">
+              YouTube playback <span className="chip">optional key</span>
+              {info.youtube_api_key_set && <span className="chip border-teal/40 text-teal">key saved</span>}
+            </p>
+            <p className="mt-1 text-xs text-muted">
+              “Play Shape of You on YouTube” opens the first video in your browser when you add your own free YouTube Data API key
+              (Google Cloud console → enable “YouTube Data API v3” → Credentials → API key; about 100 plays a day for free). Without
+              a key, KOCHERLA opens the search results instead. The key stays on this computer and is never shown again.
+            </p>
+            <form
+              className="mt-2 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (ytKey.trim()) void save({ youtube_api_key: ytKey.trim() }).then(() => setYtKey(''))
+              }}
+            >
+              <input
+                className="input"
+                type="password"
+                autoComplete="off"
+                placeholder={info.youtube_api_key_set ? 'Replace the saved key' : 'Paste your YouTube API key'}
+                value={ytKey}
+                onChange={(e) => setYtKey(e.target.value)}
+                aria-label="YouTube API key"
+              />
+              <button className="btn-ghost" disabled={!ytKey.trim()}>
+                Save
+              </button>
+              {info.youtube_api_key_set && (
+                <button type="button" className="btn-ghost" onClick={() => save({ youtube_api_key: '' })}>
+                  Remove
+                </button>
+              )}
+            </form>
           </div>
         )}
         {info && (

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import re
 import time
 
@@ -118,6 +119,103 @@ class DeviceActions:
             raise ToolError("Opening media sites is turned off.", "youtube_off")
         return system.spotify_open(query)
 
+    # -- screen brightness -------------------------------------------------------------
+    def brightness_set(self, level: int) -> dict:
+        return system.set_brightness(level)
+
+    def brightness_change(self, delta: int) -> dict:
+        return system.change_brightness(delta)
+
+    # -- YouTube: play the first video for a search ---------------------------------------
+    def youtube_play(self, query: str) -> dict:
+        from ..tools import online
+
+        if not self.reg.youtube_enabled:
+            raise ToolError("Opening YouTube is turned off.", "youtube_off")
+        query = query.strip()
+        if not query:
+            raise ToolError("what should I play on YouTube?", "bad_args")
+        key = self.reg.youtube_api_key
+        fallback = ""
+        if key:
+            lang = "te" if re.search(r"[\u0C00-\u0C7F]", query) else "hi" if re.search(r"[\u0900-\u097F]", query) \
+                else "en"
+            try:
+                v = online.youtube_find(query, key, lang)
+                return {"query": query, "mode": "video", "title": v["title"], "channel": v["channel"],
+                        **system.open_url(system.youtube_watch_url(v["video_id"]))}
+            except online.OnlineError as e:
+                if e.code == "youtube_not_found":
+                    raise ToolError(str(e), e.code) from None
+                fallback = e.code  # key rejected, quota used up, or offline: show the results page instead
+        res = system.open_url(system.youtube_url(query))
+        return {"query": query, "mode": "results", "reason": fallback or "no_key", **res}
+
+    # -- web search (optional, online) ------------------------------------------------------
+    def web_search(self, query: str) -> dict:
+        from ..tools import online
+
+        if not self.reg.web_search_enabled:
+            raise ToolError("Web search uses the internet and is turned off. Turn it on in Tools & Permissions.",
+                            "websearch_off")
+        q = query.strip()
+        if not q:
+            raise ToolError("what should I search for?", "bad_args")
+        lang = "te" if re.search(r"[\u0C00-\u0C7F]", q) else "hi" if re.search(r"[\u0900-\u097F]", q) else "en"
+        try:
+            return online.web_search(q, lang)
+        except online.OnlineError as e:
+            raise ToolError(str(e), e.code) from None
+
+    # -- tasks (local to-do list) -------------------------------------------------------------
+    def task_add(self, text: str) -> dict:
+        text = text.strip()
+        if not text:
+            raise ToolError("what is the task?", "bad_args")
+        t = self.reg.store.add_task(text)
+        ok = bool(t) and not t["done"]
+        return {"task": t, "open_tasks": len(self.reg.store.list_tasks()), "verified": ok,
+                "verification": "saved in the local task list" if ok else "the task was not saved"}
+
+    def task_list(self) -> dict:
+        tasks = self.reg.store.list_tasks()
+        return {"tasks": [{"n": i + 1, "id": t["id"], "text": t["text"]} for i, t in enumerate(tasks)]}
+
+    def _find_task(self, task: str) -> dict:
+        tasks = self.reg.store.list_tasks()
+        if not tasks:
+            raise ToolError("there are no open tasks", "task_empty")
+        q = task.strip().lower()
+        m = re.fullmatch(r"#?\s*(\d{1,3})", q)
+        if m and 1 <= int(m.group(1)) <= len(tasks):  # "task 2 done"
+            return tasks[int(m.group(1)) - 1]
+        if q in ("last", "the last one", "chivaridi", "aakhri", "చివరిది", "आख़िरी", "आखिरी"):
+            return tasks[-1]
+        words = set(re.findall(r"[\w\u0C00-\u0C7F\u0900-\u097F]+", q))
+        best, score = None, 0.0
+        for t in tasks:
+            tw = set(re.findall(r"[\w\u0C00-\u0C7F\u0900-\u097F]+", t["text"].lower()))
+            overlap = len(words & tw) / max(1, len(words))
+            s = max(overlap, difflib.SequenceMatcher(None, q, t["text"].lower()).ratio())
+            if s > score:
+                best, score = t, s
+        if best is None or score < 0.6:
+            raise ToolError(f"no open task matches '{task}'", "task_not_found")
+        return best
+
+    def task_done(self, task: str) -> dict:
+        t = self._find_task(task)
+        after = self.reg.store.set_task_done(t["id"], True)
+        ok = bool(after and after["done"])
+        return {"task": after or t, "open_tasks": len(self.reg.store.list_tasks()), "verified": ok,
+                "verification": "marked done in the local task list" if ok else "the task was not updated"}
+
+    def task_remove(self, task: str) -> dict:
+        t = self._find_task(task)
+        self.reg.store.delete_task(t["id"])
+        ok = self.reg.store.get_task(t["id"]) is None
+        return {"task": t, "verified": ok, "verification": "deleted" if ok else "the task is still there"}
+
     # -- timers / alarms (stored as reminders, announced by the reminder loop) ----------
     def set_timer(self, minutes: float, label: str = "") -> dict:
         r = self.reg.store.add_reminder(label or "Timer", time.time() + float(minutes) * 60)
@@ -168,6 +266,26 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
              {"query": query}, d.youtube_open, verifies=True, online=True, category="online"),
         Tool("spotify_open", "Open Spotify search results in the Spotify app or on the web",
              {"query": query}, d.spotify_open, verifies=True, online=True, category="online"),
+        Tool("brightness_set", "Set the screen brightness to a percentage (built-in laptop screens)",
+             {"level": {"type": "integer", "minimum": 0, "maximum": 100}}, d.brightness_set,
+             verifies=True, category="system"),
+        Tool("brightness_change", "Raise or lower the screen brightness by percentage points (negative = lower)",
+             {"delta": {"type": "integer", "minimum": -100, "maximum": 100}}, d.brightness_change,
+             verifies=True, category="system"),
+        Tool("youtube_play", "Play the first YouTube video for a search in the user's browser (needs the "
+             "user's own YouTube API key; otherwise opens the search results)", {"query": query}, d.youtube_play,
+             verifies=True, online=True, category="online"),
+        Tool("web_search", "Search the web (Wikipedia and DuckDuckGo instant answers) and answer from the results "
+             "(uses the internet: sends only the search words; off unless enabled)", {"query": query},
+             d.web_search, online=True, category="online"),
+        Tool("task_add", "Add a task to the local to-do list", {"text": {"type": "string", "maxLength": 300}},
+             d.task_add, verifies=True, category="productivity"),
+        Tool("task_list", "Read the open tasks on the to-do list", {}, d.task_list, category="productivity"),
+        Tool("task_done", "Mark a task as done (by its words or its number in the list)",
+             {"task": {"type": "string", "maxLength": 300}}, d.task_done, verifies=True, category="productivity"),
+        Tool("task_remove", "Delete a task from the to-do list", {"task": {"type": "string", "maxLength": 300}},
+             d.task_remove, verifies=True, confirm=True, risk="destructive", category="productivity",
+             summarize=lambda a: f"delete the task {a.get('task', '')}"),
         Tool("set_timer", "Start a countdown timer", {"minutes": {"type": "number", "minimum": 0.1, "maximum": 1440},
                                                       "label": {"type": "string", "maxLength": 60}},
              d.set_timer, verifies=True, category="productivity"),

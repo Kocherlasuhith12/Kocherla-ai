@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
@@ -274,7 +275,10 @@ async def tools(request: Request):
     return {"tools": t.describe(), "approved_folders": [str(p) for p in t.approved_folders],
             "enabled_apps": t.enabled_apps, "available_apps": await asyncio.to_thread(device_sys.installed_apps),
             "weather_enabled": t.weather_enabled, "youtube_enabled": t.youtube_enabled,
-            "music_folders": [str(p) for p in music_folders(s.store)], "llm_router_enabled": s.llm_router_enabled}
+            "music_folders": [str(p) for p in music_folders(s.store)], "llm_router_enabled": s.llm_router_enabled,
+            "web_search_enabled": t.web_search_enabled,
+            # the key itself is never sent back to the page, only whether one is saved
+            "youtube_api_key_set": bool(t.youtube_api_key)}
 
 
 @router.get("/actions")
@@ -316,6 +320,8 @@ class ToolSettings(BaseModel):
     youtube_enabled: bool | None = None
     music_folders: list[str] | None = None
     llm_router_enabled: bool | None = None
+    web_search_enabled: bool | None = None
+    youtube_api_key: str | None = None  # "" removes the saved key
 
 
 @router.put("/tools/settings")
@@ -346,6 +352,15 @@ async def tool_settings(request: Request, body: ToolSettings):
         s.store.audit("youtube_open", {}, "setting", f"youtube_enabled={body.youtube_enabled}", True, "ui")
     if body.llm_router_enabled is not None:
         s.store.set_setting("llm_router_enabled", body.llm_router_enabled)
+    if body.web_search_enabled is not None:
+        s.store.set_setting("web_search_enabled", body.web_search_enabled)
+        s.store.audit("web_search", {}, "setting", f"web_search_enabled={body.web_search_enabled}", True, "ui")
+    if body.youtube_api_key is not None:
+        key = body.youtube_api_key.strip()
+        if key and not re.fullmatch(r"[A-Za-z0-9_-]{20,60}", key):
+            raise HTTPException(400, "that does not look like a YouTube Data API key")
+        s.store.set_setting("youtube_api_key", key)
+        s.store.audit("youtube_play", {}, "setting", "youtube_api_key " + ("saved" if key else "removed"), True, "ui")
     if body.music_folders is not None:
         folders = []
         for f in body.music_folders:
@@ -359,6 +374,41 @@ async def tool_settings(request: Request, body: ToolSettings):
         if s.media:
             await asyncio.to_thread(s.media.library.scan)
     return await tools(request)
+
+
+# -- tasks (local to-do list) ------------------------------------------------------------------------
+class TaskIn(BaseModel):
+    text: str
+
+
+class TaskPatch(BaseModel):
+    done: bool
+
+
+@router.get("/tasks")
+async def list_tasks(request: Request, include_done: bool = False):
+    return svc(request).store.list_tasks(include_done=include_done)
+
+
+@router.post("/tasks")
+async def add_task(request: Request, body: TaskIn):
+    text = body.text.strip()
+    if not text or len(text) > 300:
+        raise HTTPException(400, "a task needs 1 to 300 characters")
+    return svc(request).store.add_task(text)
+
+
+@router.patch("/tasks/{tid}")
+async def update_task(request: Request, tid: str, body: TaskPatch):
+    t = svc(request).store.set_task_done(tid, body.done)
+    if t is None:
+        raise HTTPException(404, "no such task")
+    return t
+
+
+@router.delete("/tasks/{tid}")
+async def delete_task(request: Request, tid: str):
+    return {"deleted": svc(request).store.delete_task(tid)}
 
 
 # -- routines and media ------------------------------------------------------------------------------

@@ -6,6 +6,7 @@ the `device` marker out of the default run, so CI and a plain `pytest` never tou
 What they do, and what they restore:
 * volume: changes the system volume by a few points and puts back the exact previous level
   and mute state;
+* brightness: dims the screen by ten points for about a second, then restores the exact level;
 * player: plays a generated, quiet (-30 dB) tone through the default speakers for a few
   seconds, checking pause / resume / next / stop by the playback position;
 * apps: opens Notepad and asks it to close. Skipped if Notepad is already open, so the
@@ -80,6 +81,24 @@ def test_volume_round_trip():
         system.set_mute(before["muted"])
     after = system.get_volume()
     assert abs(after["level"] - before["level"]) <= 1 and after["muted"] == before["muted"]
+
+
+def test_brightness_round_trip():
+    from backend.actions import system
+
+    try:
+        before = system.get_brightness()["level"]
+    except system.ActionError as e:
+        pytest.skip(f"this screen does not expose brightness to Windows: {e}")
+    target = before - 10 if before >= 20 else before + 10
+    try:
+        r = system.set_brightness(target)
+        assert r["verified"] and abs(r["level"] - target) <= 1, r
+        r = system.change_brightness(+5)
+        assert r["verified"] and abs(r["level"] - (target + 5)) <= 1, r
+    finally:
+        system.set_brightness(before)
+    assert abs(system.get_brightness()["level"] - before) <= 1
 
 
 def _tone(path, freq: float, seconds: float = 4.0, sr: int = 22050) -> None:

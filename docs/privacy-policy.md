@@ -41,6 +41,20 @@ in your own browser or the Spotify app. Your search words then go to YouTube or 
 their privacy policies, as if you had typed them yourself. KOCHERLA itself sends nothing to them.
 This can be turned off (`youtube_enabled`, see docs/actions.md).
 
+**Playing a YouTube video (optional, needs your own key).** If you save a YouTube Data API key
+in Tools & Permissions, "play … on YouTube" first sends the search words, your key, and the
+region/language hint (India; Telugu, Hindi or English) to Google's YouTube Data API to find the
+top video, then opens that video in your browser. Google's terms and privacy policy apply to
+that request. The key is stored only in the local database and is never shown again or written
+to the audit log. Without a key, nothing is sent by KOCHERLA; the search page opens as above.
+
+**Web search (optional, off by default).** If you turn on "Web search" in Tools & Permissions,
+asking KOCHERLA to search ("search the web for …", "… గురించి వెతుకు", "… खोजो") sends only the
+search words to Wikipedia (your language first, then English) and to DuckDuckGo's Instant Answer
+API. The request names the app (KOCHERLA-AI) but carries no account, key, voice or conversation.
+It reaches their servers from your internet address. Ordinary questions are never searched.
+The results are used once to answer and recorded in the local audit log.
+
 **Local actions** (music, volume, apps, timers, routines) use no network at all. This is
 checked by tests that block every non-local connection.
 

@@ -7,6 +7,7 @@ letters where possible, because the Telugu voice (SYSPIN VITS) cannot read them.
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 from ..tools.weather import te_number
 from ..voice.templates import say
@@ -100,12 +101,39 @@ P: dict[str, dict[str, str]] = {
                        "hi": "ये काम नहीं हो पाए: {steps}।"},
     "routines": {"en": "Your routines: {names}.", "te": "నీ రొటీన్లు: {names}.", "hi": "आपके रूटीन: {names}।"},
     "time_te": {"te": "ఇప్పుడు సమయం {clock}. ఈ రోజు {date}."},
+    "brightness": {"en": "Brightness is {level} percent.", "te": "బ్రైట్‌నెస్ {level} శాతం.",
+                   "hi": "ब्राइटनेस {level} प्रतिशत है।"},
+    "youtube_video": {"en": "Opened “{title}” on YouTube. It should start playing.",
+                      "te": "యూట్యూబ్‌లో వీడియో తెరిచాను, ఇప్పుడు ప్లే అవుతుంది.",
+                      "hi": "यूट्यूब पर वीडियो खोल दिया, अब चलना चाहिए।"},
+    "youtube_nokey": {"en": "Opened YouTube results for {query}. To play the first video automatically, add your "
+                            "free YouTube API key in Tools and Permissions.",
+                      "te": "యూట్యూబ్‌లో వెతికి ఫలితాలు తెరిచాను. నేరుగా ప్లే అవ్వాలంటే టూల్స్ పేజీలో యూట్యూబ్ కీ పెట్టు.",
+                      "hi": "यूट्यूब पर नतीजे खोल दिए। सीधे चलाने के लिए टूल्स पेज में यूट्यूब API की डालिए।"},
+    "youtube_keyfail": {"en": "Your YouTube API key didn't work ({why}), so I opened the search results for {query}.",
+                        "te": "యూట్యూబ్ కీ పని చేయలేదు, అందుకే ఫలితాలు మాత్రమే తెరిచాను.",
+                        "hi": "यूट्यूब API की काम नहीं आई, इसलिए सिर्फ़ नतीजे खोल दिए।"},
+    "task_added": {"en": "Added to your tasks: {text}.", "te": "టాస్క్ చేర్చాను: {text}.",
+                   "hi": "टास्क जोड़ दिया: {text}।"},
+    "tasks": {"en": "You have {n} open tasks: {items}.", "te": "నీకు {n} టాస్క్‌లు ఉన్నాయి: {items}.",
+              "hi": "आपके {n} टास्क बाकी हैं: {items}।"},
+    "task_one": {"en": "You have one open task: {items}.", "te": "నీకు ఒక టాస్క్ ఉంది: {items}.",
+                 "hi": "आपका एक टास्क बाकी है: {items}।"},
+    "task_done": {"en": "Marked done: {text}.", "te": "{text}, పూర్తయినట్టు గుర్తు పెట్టాను.",
+                  "hi": "{text}, पूरा कर दिया।"},
+    "task_removed": {"en": "Deleted the task: {text}.", "te": "{text}, టాస్క్ తీసేశాను.", "hi": "{text}, टास्क हटा दिया।"},
+    "search_from": {"en": "From {source}: {text}", "te": "వికీపీడియా ప్రకారం: {text}", "hi": "विकिपीडिया के अनुसार: {text}"},
+    "search_see_chat": {"en": "I found results; they are in the chat.", "te": "ఫలితాలు దొరికాయి, చాట్‌లో చూడు.",
+                        "hi": "नतीजे मिल गए, चैट में देखिए।"},
 }
 KEY_WORDS = {"play_pause": ("play/pause", "ప్లే లేదా పాజ్", "प्ले/पॉज़"), "next": ("next", "నెక్స్ట్", "अगला"),
              "previous": ("previous", "ముందటి", "पिछला"), "stop": ("stop", "స్టాప్", "स्टॉप")}
 
 ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "app_missing", "app_disabled", "app_not_running",
-               "youtube_off", "bad_args", "routine_unknown", "unsupported"}
+               "youtube_off", "bad_args", "routine_unknown", "unsupported", "brightness_unsupported", "websearch_off",
+               "websearch_offline", "websearch_empty", "youtube_not_found", "task_empty", "task_not_found"}
+_YT_WHY = {"youtube_key_invalid": "it was not accepted", "youtube_quota": "today's free quota is used up",
+           "youtube_offline": "YouTube could not be reached"}
 
 
 def p(_key: str, lang: str, **kw) -> str:
@@ -168,6 +196,29 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return p("closed", lang, app=app_name(r.get("closed", ""), lang))
     if tool == "youtube_open":
         return p("youtube", lang, query=r["query"]) if r.get("query") else p("youtube_home", lang)
+    if tool in ("brightness_set", "brightness_change"):
+        return p("brightness", lang, level=n(r.get("level", 0)))
+    if tool == "youtube_play":
+        if r.get("mode") == "video":
+            return p("youtube_video", lang, title=r.get("title", ""))
+        if r.get("reason") == "no_key":
+            return p("youtube_nokey", lang, query=r.get("query", ""))
+        return p("youtube_keyfail", lang, why=_YT_WHY.get(r.get("reason", ""), r.get("reason", "")),
+                 query=r.get("query", ""))
+    if tool == "task_add":
+        return p("task_added", lang, text=r["task"]["text"])
+    if tool == "task_list":
+        tasks = r.get("tasks", [])
+        if not tasks:
+            return say("task_empty", lang)
+        items = ". ".join((f"{te_number(t['n'])}, " if lang == "te" else f"{t['n']}, ") + t["text"] for t in tasks[:10])
+        return p("task_one" if len(tasks) == 1 else "tasks", lang, n=n(len(tasks)), items=items)
+    if tool == "task_done":
+        return p("task_done", lang, text=r["task"]["text"])
+    if tool == "task_remove":
+        return p("task_removed", lang, text=r["task"]["text"])
+    if tool == "web_search":
+        return search_phrase(r, lang)
     if tool == "spotify_open":
         return p("spotify", lang, query=r["query"]) if r.get("query") else p("spotify_home", lang)
     if tool == "set_timer":
@@ -197,6 +248,9 @@ def confirm_summary(tool: str, args: dict, lang: str, routine_name: str = "") ->
     if tool == "close_app":
         return {"en": f"close {app_name(app, 'en')}", "te": f"{app_name(app, 'te')} క్లోజ్",
                 "hi": f"{app_name(app, 'hi')} को बंद"}.get(lang, f"close {app}")
+    if tool == "task_remove":
+        x = args.get("task", "")
+        return {"en": f"delete the task {x}", "te": f"{x} టాస్క్ డిలీట్", "hi": f"{x} टास्क को डिलीट"}.get(lang, x)
     if tool == "run_routine":
         return {"en": f"run the {routine_name or args.get('routine', '')} routine", "te": "ఈ రొటీన్ రన్",
                 "hi": "यह रूटीन शुरू"}.get(lang, "run the routine")
@@ -224,3 +278,25 @@ def routine_phrase(r: dict, lang: str) -> str:
         parts.append(p("routine_failed", lang, steps=", ".join(failed)) if lang != "te"
                      else "కొన్ని పనులు కుదరలేదు.")
     return " ".join(x for x in parts if x)
+
+
+def native_search_result(r: dict, lang: str) -> dict | None:
+    """The first result written in Telugu / Hindi script, if any (None for English)."""
+    script = {"te": r"[\u0C00-\u0C7F]", "hi": r"[\u0900-\u097F]"}.get(lang)
+    if script is None:
+        return None
+    return next((res for res in r.get("results", []) if re.search(script, res["text"])), None)
+
+
+def search_phrase(r: dict, lang: str) -> str:
+    """Spoken answer read straight from the results: the first two sentences of the first result
+    written in the reply's language. Used for Telugu / Hindi (the local model does not stick to
+    Telugu / Hindi results reliably) and for routines and multi-step commands."""
+    res = native_search_result(r, lang) if lang in ("te", "hi") else next(iter(r.get("results", [])), None)
+    if res and res["source"].startswith("Wikipedia"):
+        first = re.split(r"(?<=[.!?।])\s", res["text"], maxsplit=2)
+        return p("search_from", lang, source=res["source"], text=" ".join(first[:2]))
+    if res:  # DuckDuckGo: name the source in English form for every language
+        first = re.split(r"(?<=[.!?।])\s", res["text"], maxsplit=2)
+        return f"{res['source']}: {' '.join(first[:2])}"
+    return p("search_see_chat", lang)

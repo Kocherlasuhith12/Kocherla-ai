@@ -40,6 +40,9 @@ Apache-2.0) is not a runtime dependency.
 | Service | Used for | Terms |
 |---|---|---|
 | Open-Meteo (open-meteo.com) | the "Live weather" tool, only when turned on in Tools & Permissions | free API for **non-commercial** use, no key; data licensed CC BY 4.0, with attribution shown in the Tools page. A commercial release would need an Open-Meteo subscription or another provider. |
+| Wikipedia / MediaWiki API (wikipedia.org) | the "Web search" tool, only when turned on | free, no key; article text is licensed CC BY-SA 4.0. Answers name Wikipedia as the source; results are not stored or redistributed. Requests send a descriptive User-Agent, as Wikimedia's API policy asks. |
+| DuckDuckGo Instant Answer API (api.duckduckgo.com) | the "Web search" tool, only when turned on | free, no key; answers name the source DuckDuckGo gives |
+| YouTube Data API v3 (Google) | "play … on YouTube", only with the user's own API key | free quota (10,000 units a day) under the YouTube API Services Terms of Service; the video is opened on youtube.com, never downloaded or embedded |
 
 ## Runtime software (installed separately, not bundled)
 

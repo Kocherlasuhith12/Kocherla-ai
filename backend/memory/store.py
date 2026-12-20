@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS notes (id TEXT PRIMARY KEY, title TEXT, body TEXT, cr
 CREATE TABLE IF NOT EXISTS reminders (
     id TEXT PRIMARY KEY, text TEXT, due_at REAL, created_at REAL, fired INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS tasks (
+    id TEXT PRIMARY KEY, text TEXT NOT NULL, done INTEGER DEFAULT 0, created_at REAL, done_at REAL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, tool TEXT, args TEXT, status TEXT,
     result TEXT, confirmed INTEGER, origin TEXT
@@ -207,6 +210,27 @@ class Store:
     def delete_reminder(self, rid: str) -> bool:
         return self._x("DELETE FROM reminders WHERE id=?", (rid,)) > 0
 
+    # -- tasks (to-do list) ---------------------------------------------------------
+    def add_task(self, text: str) -> dict:
+        tid = _id()
+        self._x("INSERT INTO tasks(id,text,done,created_at) VALUES(?,?,0,?)", (tid, text.strip(), _now()))
+        return self.get_task(tid)
+
+    def get_task(self, tid: str) -> dict | None:
+        rows = self._q("SELECT * FROM tasks WHERE id=?", (tid,))
+        return rows[0] if rows else None
+
+    def list_tasks(self, include_done: bool = False) -> list[dict]:
+        sql = "SELECT * FROM tasks" + ("" if include_done else " WHERE done=0") + " ORDER BY done, created_at"
+        return self._q(sql)
+
+    def set_task_done(self, tid: str, done: bool = True) -> dict | None:
+        self._x("UPDATE tasks SET done=?, done_at=? WHERE id=?", (int(done), _now() if done else None, tid))
+        return self.get_task(tid)
+
+    def delete_task(self, tid: str) -> bool:
+        return self._x("DELETE FROM tasks WHERE id=?", (tid,)) > 0
+
     # -- audit ------------------------------------------------------------------
     def audit(self, tool: str, args: dict, status: str, result: str, confirmed: bool, origin: str) -> None:
         self._x("INSERT INTO audit_log(ts,tool,args,status,result,confirmed,origin) VALUES(?,?,?,?,?,?,?)",
@@ -223,12 +247,13 @@ class Store:
             "conversations": [{**c, "messages": self.get_messages(c["id"])} for c in self.list_conversations()],
             "notes": self.list_notes(),
             "reminders": self.list_reminders(include_fired=True),
+            "tasks": self.list_tasks(include_done=True),
             "audit_log": self.audit_entries(10_000),
         }
 
     def erase_all(self) -> None:
         with self._lock:
-            for t in ("messages", "conversations", "memories", "notes", "reminders", "audit_log"):
+            for t in ("messages", "conversations", "memories", "notes", "reminders", "tasks", "audit_log"):
                 self.db.execute(f"DELETE FROM {t}")  # noqa: S608 - fixed table names
             self.db.commit()
             self.db.execute("VACUUM")

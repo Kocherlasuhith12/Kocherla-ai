@@ -30,6 +30,7 @@ SPLIT = re.compile(r"\s*(?:,?\s*\band then\b|,?\s*\bthen\b|,?\s*\band also\b|,?\
 ACTION_HINT = re.compile(
     r"\b(open|launch|play|close|quit|set|turn|start|stop|pause|resume|skip|increase|decrease|raise|lower|mute|"
     r"unmute|search|show|put|switch|volume|sound|music|song|songs|timer|alarm|youtube|spotify|routine|mode|"
+    r"brightness|screen|dim|task|tasks|todo|google|"
     r"pettu|cheyyi|chey|karo|kar do|chalao|lagao|bajao|band|kholo|penchu|tagginchu|aapu|vinipinchu)\b|"
     r"పెట్టు|చేయి|చెయ్యి|తెరువు|పెంచు|తగ్గించు|ఆపు|మూసేయి|వినిపించు|ఓపెన్|ప్లే|"
     r"करो|चलाओ|लगाओ|बजाओ|खोलो|बढ़ाओ|घटाओ|बंद|प्ले", re.I)
@@ -48,7 +49,7 @@ class RouteContext:
 
 
 # Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
-QUERY_TOOLS = {"media_play", "youtube_open", "spotify_open"}
+QUERY_TOOLS = {"media_play", "youtube_open", "youtube_play", "spotify_open", "web_search", "task_add"}
 
 
 def _multi(text: str, ctx: RouteContext) -> Intent | None:
@@ -61,7 +62,18 @@ def _multi(text: str, ctx: RouteContext) -> Intent | None:
         if s is None or s.kind != "tool":
             return None
         steps.append({"tool": s.tool, "args": s.args})
-    return Intent("multi", args={"steps": steps})
+    # "open youtube, then play X": the song is for YouTube, not the local music folder
+    merged: list[dict] = []
+    for st in steps:
+        prev = merged[-1] if merged else None
+        if (prev and prev["tool"] == "youtube_open" and not prev["args"].get("query")
+                and st["tool"] == "media_play"):
+            from .commands import _default_song_query
+
+            merged[-1] = {"tool": "youtube_play", "args": {"query": st["args"].get("query") or _default_song_query(text)}}
+            continue
+        merged.append(st)
+    return Intent("multi", args={"steps": merged})
 
 
 def route_rules(text: str, ctx: RouteContext) -> Intent | None:

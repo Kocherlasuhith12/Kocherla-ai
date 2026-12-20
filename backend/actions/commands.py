@@ -146,6 +146,93 @@ UNMUTE = re.compile(r"^(?:unmute|unmute (?:the )?(?:sound|volume|audio)|unmute (
 EN_PLAY = (r"^(?:hey kocherla\s*,?\s*)?(?:(?:can|could|would|will) you\s+|please\s+|"
            r"i (?:want|would like|'d like|wanna) (?:to )?|let me\s+|let'?s\s+)?(?:please\s+)?"
            r"(?:play|listen to|put on|start playing)\b")
+BRIGHT_N = (r"(?:screen brightness|brightness|brightnes|roshni|chamak|బ్రైట్‌నెస్|బ్రైట్నెస్|బ్రైట్ నెస్|"
+            r"స్క్రీన్ కాంతి|ब्राइटनेस|ब्राइटनैस|स्क्रीन की रोशनी|चमक)")
+SCREEN_N = r"(?:screen|display|స్క్రీన్|डिस्प्ले|स्क्रीन)"
+DIM_W = r"(?:\bdim\b|\bdimmer\b|\bdarker\b|డిమ్|डिम)"
+BRIGHTER_W = r"(?:\bbrighter\b|\bbright\b)"
+_TO_WORD = r"\bto\b|\bki\b|\bku\b|\btak\b|కి|కు|तक|पर"
+CONJ = (r"\band then\b|\band\b|\bthen\b|\baur phir\b|\baur\b|\btarvata\b|(?<!\w)ఆ\s*తర్వాత(?!\w)|(?<!\w)తర్వాత(?!\w)|"
+        r"(?<!\w)और(?!\w)|(?<!\w)फिर(?!\w)")
+YT_PLAY = rf"\b(?:play|watch|listen to|put on|vinali|sunna hai)\b|{PLAY_V}|ప్లే|प्ले"
+
+# -- tasks (to-do list) --
+TASK_N = (r"(?:to-?do(?: list)?|todo(?: list)?|task list|tasks?|pani list|panula list|టాస్క్\s*లిస్ట్|టాస్క్‌లు|"
+          r"టాస్క్లు|టాస్కులు|టాస్క్|పనుల జాబితా|నా పనులు|टास्क लिस्ट|टास्क|काम की सूची|टू-?डू)")
+TASK_ADD = [
+    re.compile(r"^(?:please\s+)?(?:add|put)\s+(?P<x>.+?)\s+(?:to|on|in)\s+(?:my\s+|the\s+)?(?:tasks?|to-?do(?: list)?|"
+               r"todo(?: list)?|task list)[\s.!]*$", re.I),
+    re.compile(r"^(?:please\s+)?(?:add (?:a )?(?:new )?task|new task|create (?:a )?(?:new )?task|add to (?:my )?"
+               r"(?:tasks|to-?do(?: list)?))\s*[:,-]?\s*(?:to\s+)?(?P<x>.+?)[\s.!]*$", re.I),
+    re.compile(r"^(?P<x>.+?)\s+(?:ni\s+|ko\s+)?(?:task|tasks|to-?do|todo|task list)\s*(?:list\s*)?(?:lo|mein|me|ga)?\s*"
+               r"(?:add cheyyi|add chey|add karo|add kar do|add|pettu|raasuko|rasuko|cheyyi|daalo|daal do|jodo|jod do|"
+               r"likho|likh lo)[\s.!]*$", re.I),
+    re.compile(r"^(?P<x>.+?)\s*(?:ని|ను)?\s*(?:టాస్క్\s*లిస్ట్‌?లో|టాస్క్‌?లో|టాస్క్‌గా|టాస్క్ గా|పనుల జాబితాలో)\s*"
+               r"(?:యాడ్ చేయి|యాడ్ చెయ్యి|చేర్చు|పెట్టు|రాయి|రాసుకో)[\s.!।]*$"),
+    re.compile(r"^(?:కొత్త టాస్క్|టాస్క్ యాడ్ చేయి|టాస్క్ చేర్చు)\s*[:,-]?\s*(?P<x>.+?)[\s.!।]*$"),
+    re.compile(r"^(?P<x>.+?)\s*(?:को)?\s*(?:टास्क लिस्ट|टास्क|काम की सूची|टू-?डू(?: लिस्ट)?)\s*(?:में|मे)\s*"
+               r"(?:जोड़ो|जोड़ दो|डालो|डाल दो|ऐड करो|ऐड कर दो|लिखो|लिख लो)[\s.!।]*$"),
+    re.compile(r"^(?:नया टास्क|टास्क जोड़ो|टास्क ऐड करो)\s*[:,-]?\s*(?P<x>.+?)[\s.!।]*$"),
+    # list first: "pani list lo milk add cheyyi", "task list mein doodh add karo"
+    re.compile(r"^(?:na\s+|naa\s+|mere\s+|meri\s+)?(?:task|tasks|to-?do|todo|pani|panula)\s*(?:list\s*)?(?:lo|mein|me)\s+"
+               r"(?P<x>.+?)\s+(?:add cheyyi|add chey|add karo|add kar do|add|pettu|raasuko|rasuko|daalo|daal do|jodo|"
+               r"jod do|likho|likh lo)[\s.!]*$", re.I),
+]
+TASK_ADD_V = (r"\b(?:add|pettu|raasuko|rasuko|daalo|jodo|likho)\b|యాడ్|చేర్చు|రాసుకో|जोड़ो|जोड़ दो|डालो|ऐड|लिखो")
+TASK_LIST_V = (r"\b(?:what are|what's on|what is on|show|read|tell me|list|enti|ento|emiti|chupinchu|cheppu|"
+               r"batao|dikhao|sunao|kya hai|kya hain|kya kya)\b|ఏంటి|ఏమిటి|ఏమున్నాయి|చూపించు|చెప్పు|చదువు|"
+               r"क्या हैं|क्या है|दिखाओ|बताओ|सुनाओ|पढ़ो")
+TASK_DONE = [
+    re.compile(r"^(?:please\s+)?(?:mark|tick off|check off)\s+(?:the\s+)?(?:task\s+)?(?P<x>.+?)\s+(?:as\s+)?"
+               r"(?:done|complete|completed|finished)[\s.!]*$", re.I),
+    re.compile(r"^(?:please\s+)?(?:complete|finish|tick off|check off)\s+(?:the\s+)?task\s+(?P<x>.+?)[\s.!]*$", re.I),
+    re.compile(r"^(?:the\s+)?task\s+(?P<x>.+?)\s+(?:is\s+)?(?:done|complete|completed|finished)[\s.!]*$", re.I),
+    re.compile(r"^(?P<x>.+?)\s+(?:wala\s+|ane\s+)?task\s+(?:is\s+)?(?:done|completed|finished|ayipoyindi|aipoyindi|"
+               r"complete ayindi|purthi ayindi|poorthi ayindi|ho gaya|ho gayi|pura ho gaya|poora ho gaya)[\s.!]*$", re.I),
+    re.compile(r"^(?P<x>.+?)\s*(?:అనే\s*)?టాస్క్\s*(?:అయిపోయింది|పూర్తయింది|పూర్తి అయింది|డన్)[\s.!।]*$"),
+    re.compile(r"^(?P<x>.+?)\s*(?:वाला\s*)?(?:टास्क|काम)\s*(?:हो गया|पूरा हो गया|पूरा हुआ|डन)[\s.!।]*$"),
+]
+TASK_REMOVE = [
+    re.compile(r"^(?:please\s+)?(?:delete|remove)\s+(?:the\s+)?task\s+(?P<x>.+?)[\s.!]*$", re.I),
+    re.compile(r"^(?:please\s+)?(?:delete|remove)\s+(?P<x>.+?)\s+from\s+(?:my\s+|the\s+)?(?:tasks|to-?do(?: list)?|"
+               r"task list)[\s.!]*$", re.I),
+]
+# "what is a to-do list app", "how do I manage tasks": talk about tasks, not a request for the list
+TASK_TALK = re.compile(r"\b(?:what is a|what's a|what are (?:a|the best)|apps?|application|how|why|explain|meaning|"
+                       r"build|code|python|software|manager|manage|best|ela|enduku|kaise|kyon)\b|ఎలా|ఎందుకు|कैसे|क्यों",
+                       re.I)
+_ORDINAL = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "modati": 1, "rendo": 2, "moodo": 3,
+            "pehla": 1, "pehli": 1, "doosra": 2, "dusra": 2, "teesra": 3, "మొదటి": 1, "రెండో": 2, "రెండవ": 2,
+            "మూడో": 3, "पहला": 1, "पहली": 1, "दूसरा": 2, "दूसरी": 2, "तीसरा": 3}
+
+# -- web search (explicit requests only: ordinary questions stay offline with the local model) --
+SEARCH = [
+    re.compile(r"^(?:hey kocherla\s*,?\s*)?(?:please\s+)?(?:search|look up|google|check)\s+(?:the\s+)?"
+               r"(?:web|internet|online|google)\s+(?:for|about|on)\s+(?P<q>.+?)[\s.!?]*$", re.I),
+    re.compile(r"^(?:hey kocherla\s*,?\s*)?(?:please\s+)?(?:web search|search online|search the web|"
+               r"google(?:\s+(?:lo|pe|par|mein))?|look up)\s+(?:for\s+|about\s+)?(?P<q>.+?)(?:\s+(?:on|in)\s+(?:the\s+)?(?:web|internet|google))?"
+               r"[\s.!?]*$", re.I),
+    re.compile(r"^(?:hey kocherla\s*,?\s*)?(?:please\s+)?search\s+(?:for\s+|about\s+)?(?P<q>.+?)\s+(?:on|in)\s+"
+               r"(?:the\s+)?(?:web|internet|google|online)[\s.!?]*$", re.I),
+    re.compile(r"^(?:hey kocherla\s*,?\s*)?(?:please\s+)?search\s+(?:for|about)\s+(?P<q>.+?)[\s.!?]*$", re.I),
+    re.compile(r"^(?P<q>.+?)\s+(?:gurinchi\s+)?(?:internet\s*lo|online\s*lo|google\s*lo|web\s*lo)\s+"
+               r"(?:vetuku|vetiki cheppu|search cheyyi|search chey|chudu|chusi cheppu)[\s.!?]*$", re.I),
+    re.compile(r"^(?P<q>.+?)\s+gurinchi\s+(?:vetuku|vetiki cheppu|search cheyyi|search chey)[\s.!?]*$", re.I),
+    re.compile(r"^(?P<q>.+?)\s*(?:గురించి\s*(?:ఇంటర్నెట్‌?లో|ఆన్‌లైన్‌?లో|గూగుల్‌?లో)?|ఇంటర్నెట్‌?లో|ఆన్‌లైన్‌?లో|గూగుల్‌?లో)\s*"
+               r"(?:వెతుకు|వెతికి చెప్పు|సెర్చ్ చేయి|సెర్చ్ చెయ్యి|చూసి చెప్పు)[\s.!?।]*$"),
+    re.compile(r"^(?P<q>.+?)\s+(?:ke baare mein|ke bare me|ke bare mein|ke baare me)\s+(?:internet pe\s+|online\s+)?"
+               r"(?:search karo|search kar do|khojo|dhundho|dhoondho)[\s.!?]*$", re.I),
+    re.compile(r"^(?:internet pe|internet par|online|google pe|google par)\s+(?P<q>.+?)\s+"
+               r"(?:search karo|search kar do|khojo|dhundho|dhoondho)[\s.!?]*$", re.I),
+    re.compile(r"^(?P<q>.+?)\s*(?:के बारे में\s*(?:इंटरनेट पर|ऑनलाइन|गूगल पर)?|इंटरनेट पर|ऑनलाइन|गूगल पर)\s*"
+               r"(?:खोजो|सर्च करो|सर्च कर दो|ढूंढो|ढूँढो)[\s.!?।]*$"),
+]
+_WHERE = (r"(?:(?:web|internet|online|google)\s*(?:lo|pe|par|mein|me)|(?:వెబ్|ఇంటర్నెట్‌?|ఆన్‌లైన్‌?|గూగుల్‌?)\s*లో"
+          r"|(?:वेब|इंटरनेट|ऑनलाइन|गूगल)\s*(?:पर|में))")
+SEARCH_WHERE_HEAD = r"^" + _WHERE + r"\s+"
+SEARCH_WHERE_TAIL = (r"(?:\s+(?:gurinchi|గురించి|ke baare mein|ke bare me|ke bare mein|ke baare me|के बारे में))?"
+                     r"(?:\s+" + _WHERE + r")?$")
+
 TIMER_N = r"(?:timer|టైమర్|टाइमर)"
 UNIT = (r"(?P<u>sec(?:ond)?s?|min(?:ute)?s?|hours?|hrs?|nimishalu|nimishala|nimisham|minute|ganta|gantalu|gantala|"
         r"ghante|ghanta|సెకన్లు|సెకన్ల|సెకండ్లు|నిమిషాలు|నిమిషాల|నిమిషం|గంటలు|గంటల|గంట|सेकंड|मिनट|घंटे|घंटा)")
@@ -194,6 +281,45 @@ def _app_in(text: str) -> str | None:
     return None
 
 
+def _default_song_query(text: str) -> str:
+    """'play a song on youtube' names no song: pick by the language the request was made in."""
+    if re.search(r"[\u0C00-\u0C7F]", text) or re.search(
+            r"\b(?:lo|pettu|vinipinchu|paata|pata|paatalu|patalu|cheyyi|chey|edaina|emaina)\b", text, re.I):
+        return "latest telugu songs"
+    if re.search(r"[\u0900-\u097F]", text) or re.search(
+            r"\b(?:bajao|chalao|lagao|sunao|gaana|gaane|gana|gane|mein|karo|pe|par|koi)\b", text, re.I):
+        return "latest hindi songs"
+    return "trending songs"
+
+
+def _task_ref(x: str) -> str:
+    """'the second one' / 'task 2' / 'రెండో' -> '2'; anything else is the task's own words."""
+    x = x.strip().strip("\"'“”‘’ ")
+    low = re.sub(r"^(?:the|my|number|no\.?|task|#)\s*", "", x.lower()).strip()
+    low = re.sub(r"\s+(?:one|task|item)$", "", low)
+    if low in _ORDINAL:
+        return str(_ORDINAL[low])
+    if re.fullmatch(r"\d{1,3}", low):
+        return low
+    if low in _NUM and 0 < _NUM[low] <= 100 and low not in ("a", "an"):
+        return str(_NUM[low])
+    return x
+
+
+def _level_intent(t: str, set_tool: str, change_tool: str, step: int) -> Intent | None:
+    """'volume 50' / 'brightness 30 ki taggincu' -> set; 'volume up' / 'increase by 20' -> change."""
+    up = re.search(rf"(?<!\w){UP_V}(?!\w)", t, re.I)
+    down = re.search(rf"(?<!\w){DOWN_V}(?!\w)", t, re.I)
+    n = find_number(t)
+    by = re.search(r"\bby\b", t, re.I)
+    if n is not None and 0 <= n <= 100 and not by and (not (up or down) or re.search(_TO_WORD, t, re.I)):
+        return Intent("tool", set_tool, {"level": int(n)})
+    if up or down:
+        d = int(n) if by and n is not None and 0 < n <= 100 else step
+        return Intent("tool", change_tool, {"delta": d if up and not down else -d})
+    return None
+
+
 def parse_command(text: str, player_active: bool = False, player_paused: bool = False) -> Intent | None:
     t = text.strip()
     if not t or len(t) > 200:
@@ -225,17 +351,45 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
         if re.search(VOL_N, t, re.I) or re.fullmatch(
                 r"(?:(?:make it|a bit|a little|little|bit) )?(?:louder|quieter|softer|lower)|turn (?:it )?(?:up|down)"
                 r"(?: a bit| a little)?[\s.!]*", low):
-            up = re.search(rf"(?<!\w){UP_V}(?!\w)", t, re.I)
-            down = re.search(rf"(?<!\w){DOWN_V}(?!\w)", t, re.I)
-            n = find_number(t)
-            by = re.search(r"\bby\b", t, re.I)
-            # "volume 50", "volume 50 pettu", "increase volume to 70", "volume 30 ki taggincu" -> absolute
-            if n is not None and 0 <= n <= 100 and not by and (
-                    not (up or down) or re.search(r"\bto\b|\bki\b|\bku\b|\btak\b|కి|కు|तक|पर", t, re.I)):
-                return Intent("tool", "volume_set", {"level": int(n)})
-            if up or down:  # "volume up", "increase volume by 20", "సౌండ్ తగ్గించు"
-                step = int(n) if by and n is not None and 0 < n <= 100 else 10
-                return Intent("tool", "volume_change", {"delta": step if up and not down else -step})
+            # "volume 50", "increase volume to 70", "volume up", "increase volume by 20", "సౌండ్ తగ్గించు"
+            it = _level_intent(t, "volume_set", "volume_change", 10)
+            if it is not None:
+                return it
+
+    # screen brightness
+    if not QUESTION.search(t):
+        if re.search(BRIGHT_N, t, re.I):
+            if re.search(r"\b(?:max(?:imum)?|full|poora|purti)\b|ఫుల్|पूरी|फुल", t, re.I):
+                return Intent("tool", "brightness_set", {"level": 100})
+            if re.search(r"\b(?:min(?:imum)?|lowest)\b", t, re.I):
+                return Intent("tool", "brightness_set", {"level": 10})
+            it = _level_intent(t, "brightness_set", "brightness_change", 20)
+            if it is not None:
+                return it
+            if re.search(DIM_W, t, re.I) or re.search(BRIGHTER_W, t, re.I):
+                return Intent("tool", "brightness_change", {"delta": -20 if re.search(DIM_W, t, re.I) else 20})
+        elif re.search(SCREEN_N, t, re.I) and len(t.split()) <= 8 and (
+                re.search(DIM_W, t, re.I) or re.search(BRIGHTER_W, t, re.I)):
+            # "dim the screen", "screen dim cheyyi", "make the screen brighter"
+            return Intent("tool", "brightness_change", {"delta": -20 if re.search(DIM_W, t, re.I) else 20})
+
+    # tasks (to-do list)
+    for rx in TASK_REMOVE:
+        if m := rx.match(t):
+            return Intent("tool", "task_remove", {"task": _task_ref(m.group("x"))})
+    for rx in TASK_DONE:
+        if m := rx.match(t):
+            return Intent("tool", "task_done", {"task": _task_ref(m.group("x"))})
+    for rx in TASK_ADD:
+        if m := rx.match(t):
+            x = m.group("x").strip(" :,-\"'“”")
+            if x:
+                return Intent("tool", "task_add", {"text": x})
+    if re.search(TASK_N, t, re.I) and len(t.split()) <= 8 and not TASK_TALK.search(t) and not re.search(
+            TASK_ADD_V, t, re.I) and (  # an add request we could not parse is not a request for the list
+            re.search(TASK_LIST_V, t, re.I) or re.fullmatch(
+                rf"(?:my|naa|na|mere|నా|मेरे)?\s*{TASK_N}[\s.!?।]*", t, re.I)):
+        return Intent("tool", "task_list")
 
     # YouTube / Spotify (before local music: "play X on youtube")
     for noun, tool in ((YT_N, "youtube_open"), (SP_N, "spotify_open")):
@@ -244,8 +398,24 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
             if tool == "spotify_open" and re.fullmatch(rf"(?:open|launch|start)\s+{noun}[\s.!]*|{noun}\s*(?:open|kholo|"
                                                        rf"ఓపెన్ చేయి|తెరువు|खोलो)[\s.!]*", t, re.I):
                 return Intent("tool", "open_app", {"app": "spotify"})
-            q = _strip(t, noun, PLAY_V, r"\b(?:video|videos)\b|వీడియో|वीडियो")
+            q = _strip(t, noun, PLAY_V, CONJ, r"\b(?:video|videos)\b|వీడియో|वीडियो",
+                       r"\blisten(?:ing)?\s+to\b|\bput on\b|\bvinali\b|\bsunna hai\b")
+            if tool == "youtube_open" and re.search(YT_PLAY, t, re.I):
+                # "open youtube and play a song", "youtube lo arijit songs pettu": play, not just search
+                if not q or re.fullmatch(rf"(?:{MUSIC_N}\s*)+", q, re.I):
+                    q = _default_song_query(t)
+                return Intent("tool", "youtube_play", {"query": q})
             return Intent("tool", tool, {"query": q})
+
+    # web search (explicit requests only)
+    for rx in SEARCH:
+        if m := rx.match(t):
+            q = re.sub(r"^(?:about|for|on)\s+", "", m.group("q").strip(" ,:-"), flags=re.I)
+            # "web lo charminar gurinchi" -> "charminar": where-to-search words are not search words
+            q = re.sub(SEARCH_WHERE_HEAD, "", q, flags=re.I)
+            q = re.sub(SEARCH_WHERE_TAIL, "", q, flags=re.I).strip(" ,:-")
+            if q and len(q) <= 200:
+                return Intent("tool", "web_search", {"query": q})
 
     # close an application
     if re.search(CLOSE_V, t, re.I):

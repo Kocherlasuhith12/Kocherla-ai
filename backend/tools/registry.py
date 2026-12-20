@@ -135,6 +135,16 @@ class ToolRegistry:
         return bool(self.store.get_setting("youtube_enabled", True))
 
     @property
+    def web_search_enabled(self) -> bool:
+        """Internet tool: off unless the user turns it on in Tools & Permissions."""
+        return bool(self.store.get_setting("web_search_enabled", False))
+
+    @property
+    def youtube_api_key(self) -> str:
+        """The user's own YouTube Data API key (optional). Stored locally, never returned by the API."""
+        return str(self.store.get_setting("youtube_api_key", "") or "")
+
+    @property
     def confirmed(self) -> bool:
         """True while a tool runs after the user confirmed it (used by routines)."""
         return bool(getattr(self._ctx, "confirmed", False))

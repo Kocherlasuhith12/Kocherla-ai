@@ -39,6 +39,11 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `open_app` | Opens an app you allowed | **yes** | its process is seen running (or a new window, for File Explorer) |
 | `close_app` | Asks an app you allowed to close, like clicking ✕ | **yes** | its windows are gone. Apps can still ask to save; nothing is force-closed |
 | `youtube_open` | Opens YouTube search results in your browser | no | your default browser is seen running. The page itself cannot be checked |
+| `youtube_play` | "Play X on YouTube": opens the top video's page, which starts playing. Needs your own free YouTube Data API key; without one it opens the search results and says so | no | the video was found through the API and the browser is seen running. Whether the browser autoplays cannot be checked |
+| `brightness_set`, `brightness_change` | Screen brightness (built-in laptop screens; external monitors usually do not support it) | no | the new level is read back from Windows (WMI) |
+| `task_add`, `task_list`, `task_done` | Local to-do list | no | saved in / read from the local database |
+| `task_remove` | Deletes a task | **yes** | removed from the local database |
+| `web_search` | Looks something up on Wikipedia (your language first, then English) and DuckDuckGo Instant Answers. Internet, off by default | no | (data) |
 | `spotify_open` | Opens Spotify search in the Spotify app (or on the web) | no | Spotify (or the browser) is seen running |
 | `set_timer`, `set_alarm` | Timers and alarms, announced by voice when due | no | saved in the local reminder list |
 | `run_routine` | Runs a routine | **yes** if any step needs it, asked once | each step is verified on its own |
@@ -67,6 +72,26 @@ not report whether that player reacted, so these are always `unverified`, and th
 | Apps | "open notepad", "close the calculator" | "నోట్‌ప్యాడ్ ఓపెన్ చేయి", "vs code close cheyyi" | "नोटपैड खोलो", "chrome band karo" |
 | Timers | "set a timer for 5 minutes", "set an alarm for 6:30 am" | "ఐదు నిమిషాలు టైమర్ పెట్టు", "ఉదయం ఆరు గంటలకి అలారం పెట్టు" | "दस मिनट का टाइमर लगाओ", "सुबह 6 बजे का अलार्म लगाओ" |
 | Routines | "good morning", "start coding mode" | "శుభోదయం", "కోడింగ్ మోడ్ ఆన్ చేయి" | "सुप्रभात", "coding mode chalu karo" |
+| Brightness | "set brightness to 70", "dim the screen" | "బ్రైట్‌నెస్ పెంచు", "brightness takkuva cheyyi" | "ब्राइटनेस कम करो", "brightness 50 karo" |
+| Tasks | "add buy milk to my tasks", "what are my tasks", "mark buy milk as done", "remove task 2" | "పాలు కొనాలి టాస్క్‌లో యాడ్ చేయి", "నా టాస్క్‌లు ఏంటి", "pani list lo milk add cheyyi", "buy milk task ayipoyindi" | "दूध लाना टास्क में जोड़ो", "मेरे टास्क क्या हैं", "task list mein doodh add karo" |
+| Web search | "search the web for chandrayaan 3", "google charminar" | "వెబ్ లో చార్మినార్ గురించి వెతుకు", "charminar gurinchi internet lo vetuku" | "ताजमहल के बारे में इंटरनेट पर खोजो", "internet pe taj mahal search karo" |
+
+"Open YouTube and play a song" (one or two steps) becomes a single `youtube_play`. With no song
+named it plays latest Telugu / Hindi songs or trending songs, by the reply language.
+
+### Web search answers
+
+Only explicit requests search ("search the web for …", "… గురించి వెతుకు", "… खोजो"). Ordinary
+questions stay offline with the local model. Results are treated as untrusted data.
+
+* **English:** the local model summarises the results, told to use only them and to copy names,
+  dates and numbers as given (temperature 0.2).
+* **Telugu / Hindi:** when a result is written in the user's script, its first two sentences are
+  read out as written ("వికీపీడియా ప్రకారం: …"). The local model is not used for these, because in a
+  live test on 2026-12-20 it gave Charminar the wrong builder and said nothing was found for the
+  Taj Mahal, although the results had both. If there is no result in the user's script, the model
+  translates from the English results, with the same accuracy risk.
+* Wikipedia and DuckDuckGo answer facts, not today's news, scores or prices.
 
 Numbers can be digits or words in all three languages ("యాభై", "पचास", "fifty").
 
@@ -109,6 +134,8 @@ not have a routine editor yet.
 | Apps KOCHERLA may open/close | Notepad, Calculator | Tools & Permissions (the existing app list) |
 | YouTube / Spotify links in your browser | on | `PUT /api/tools/settings {"youtube_enabled": false}` |
 | Live weather (internet) | off | Tools & Permissions |
+| Web search (internet) | off | Tools & Permissions |
+| YouTube Data API key (for playing the top video) | none | Tools & Permissions. Stored only in the local database; the API never returns it |
 | LLM command router | off | `PUT /api/tools/settings {"llm_router_enabled": true}` |
 | Music folders | Windows Music folder | `PUT /api/tools/settings {"music_folders": [...]}` |
 
@@ -154,13 +181,28 @@ honest estimate for new phrasings. Both sets were written by the developer and a
 * `tests/integration/test_device_actions.py` (`pytest -m device`; never part of the default run or CI): **real** volume
   round trip (restored afterwards), real audio playback with verified pause/resume/next/stop,
   opening and closing Notepad (skipped if you have Notepad open), all with the network blocked.
+  Also a real brightness round trip (dims by 10, then restores).
+* `tests/unit/test_more_actions.py`: brightness, tasks, web search and YouTube playback with fake
+  device functions and a fake HTTP transport (no screen, browser or internet).
+* `tests/integration/test_online.py` (`pytest -m online`; never in the default run or CI): **real**
+  Wikipedia / DuckDuckGo searches in English, Telugu and Hindi.
+
+### Getting a YouTube Data API key (free)
+
+1. Open the Google Cloud Console, create a project, and enable "YouTube Data API v3".
+2. Create an API key under Credentials (restrict it to the YouTube Data API v3).
+3. Paste it in Tools & Permissions → YouTube playback.
+
+The free quota is 10,000 units a day; each "play" uses one search (100 units), so about 100
+plays a day. When the key is wrong or the quota is used up, KOCHERLA opens the search results
+instead and says why. Video pages are opened, never scraped or downloaded.
 
 ## Not yet built
 
-* Brightness control, web search and news (online mode), Spotify playback control through the
-  Spotify Web API (needs the user's own Spotify login; media keys work now).
-* Task lists beyond notes and reminders.
-* A UI editor for routines, music folders and the YouTube/LLM-router switches (API only for now).
+* News headlines, and Spotify playback control through the Spotify Web API (needs the user's own
+  Spotify login; media keys work now).
+* A Tasks page in the UI (tasks work by voice and through `/api/tasks`).
+* A UI editor for routines and music folders, and a switch for the LLM router (API only for now).
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.
 * Home Assistant / smart home, and Android automation.

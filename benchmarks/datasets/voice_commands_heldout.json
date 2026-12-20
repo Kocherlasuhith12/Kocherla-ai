@@ -31,7 +31,7 @@
     {"text": "edaina song pettu", "lang": "te", "style": "roman", "expect": {"tool": "media_play", "args": {"query": ""}}},
     {"text": "paata aapu", "lang": "te", "style": "roman", "expect": {"tool": "media_control", "args": {"action": "pause"}}},
     {"text": "volume thagginchu", "lang": "te", "style": "roman", "expect": {"tool": "volume_change", "args": {"delta": -10}}},
-    {"text": "youtube lo telugu news pettu", "lang": "te", "style": "roman", "expect": {"tool": "youtube_open", "args": {"query": "telugu news"}}},
+    {"text": "youtube lo telugu news pettu", "lang": "te", "style": "roman", "expect": {"tool": "youtube_play", "args": {"query": "telugu news"}}},
     {"text": "calculator open chey", "lang": "te", "style": "roman", "expect": {"tool": "open_app", "args": {"app": "calculator"}}},
     {"text": "chrome close chey", "lang": "te", "style": "roman", "expect": {"tool": "close_app", "args": {"app": "chrome"}}},
     {"text": "entertainment mode on cheyyi", "lang": "te", "style": "mixed", "expect": {"tool": "run_routine", "args": {"routine": "entertainment_mode"}}},
