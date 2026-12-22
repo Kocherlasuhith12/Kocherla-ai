@@ -87,6 +87,7 @@ APPS: dict[str, list[str]] = {
     "edge": ["microsoft edge", "edge browser", "ఎడ్జ్", "एज ब्राउज़र"],
     "spotify": ["spotify", "స్పాటిఫై", "स्पॉटिफ़ाई", "स्पॉटिफाई"],
     "camera": ["camera", "కెమెరా", "कैमरा"],
+    "whatsapp": ["whatsapp", "whats app", "వాట్సాప్", "వాట్సప్", "व्हाट्सएप", "व्हाट्सऐप"],
 }
 
 # (?<![\w-]) / (?![\w-]): a hyphen joins words, so "lo-fi" keeps its "lo"
@@ -371,6 +372,121 @@ def gmail_intent(text: str) -> Intent | None:
     app = _app_in(t)
     browser = "chrome" if app == "chrome" else "edge" if app == "edge" or re.search(_EDGE, t, re.I) else "default"
     return Intent("tool", "gmail_open", {"browser": browser})
+
+
+# -- WhatsApp messages and contacts --
+WA_N = (r"(?:whats\s?app|watsapp|whatsap|వాట్సాప్|వాట్సప్|వాట్స్ యాప్|व्हाट्सएप|व्हाट्सऐप|वॉट्सऐप|व्हाट्सअप|"
+        r"वाट्सएप|वॉट्सएप)(?![a-z])")  # the lookahead: "whatsap" must not match inside "whatsapp"
+_C = r"(?P<c>[^\s:,]+(?:\s+[^\s:,]+){0,2}?)"  # a contact name: one to three words
+_C1 = r"(?P<c>[^\s:,]+)"  # one word: where nothing marks where the name ends and the message starts
+_M = r"(?P<m>.+?)"
+_END = r"[\s.।]*$"  # "!" and "?" stay in the message; the full stop STT adds does not
+_ON = rf"(?:on|in|via|through|over|using)\s+{WA_N}"
+_SEP = r"\s*(?::|,|-|\bsaying\b|\bthat\b)\s*"
+_TE_SEND = r"(?:pampu|pampinchu|pampandi|send cheyyi|send chey|message cheyyi|message pettu|petti pampu)"
+_HI_SEND = r"(?:bhejo|bhej do|karo|kar do|message karo|message bhejo|likho|likh do|send karo|send kar do)"
+_TE_SEND_S = r"(?:పంపు|పంపించు|పంపండి|మెసేజ్ చేయి|మెసేజ్ చెయ్యి|మెసేజ్ పెట్టు|సెండ్ చేయి|సెండ్ చెయ్యి)"
+WA_SEND = [
+    # English
+    re.compile(rf"^(?:please\s+)?(?:send|write)\s+(?:a\s+)?{WA_N}(?:\s+message)?\s+to\s+{_C}{_SEP}{_M}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?(?:send|write)\s+(?:a\s+)?(?:message|msg|text)\s+to\s+{_C}\s+{_ON}\s*(?::|,|-|"
+               rf"\bsaying\b|\bthat\b)?\s*{_M}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?(?:{WA_N}|message|text|ping)\s+{_C}(?:\s+{_ON})?{_SEP}{_M}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?(?:message|text|ping)\s+{_C1}\s+{_ON}\s+{_M}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?tell\s+{_C}\s+{_ON}\s+(?:that\s+)?{_M}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?send\s+{_M}\s+to\s+{_C}\s+{_ON}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?{_ON}\s*,?\s+(?:send|write)\s+{_M}\s+to\s+{_C}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?{_ON}\s*,?\s+(?:send\s+(?:a\s+)?)?(?:message|msg|text)\s+(?:to\s+)?{_C}{_SEP}{_M}"
+               rf"{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?(?:send|write)\s+(?:a\s+)?{WA_N}(?:\s+message)?\s+to\s+{_C1}\s+{_M}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?{_ON}\s*,?\s+(?:message|text|ping)\s+{_C1}\s+{_M}{_END}", re.I),
+    # romanised Telugu: "amma ki whatsapp lo I'll be late ani pampu", "whatsapp lo ravi ki hello ani pampu"
+    re.compile(rf"^{_C}\s*(?:ki|ku|garki|gariki)\s+{WA_N}\s*(?:lo)?\s+{_M}\s+ani\s+{_TE_SEND}{_END}", re.I),
+    re.compile(rf"^{WA_N}\s*(?:lo)?\s+{_C}\s*(?:ki|ku|gariki)\s+{_M}\s+ani\s+{_TE_SEND}{_END}", re.I),
+    re.compile(rf"^{_C}\s*(?:ki|ku|garki|gariki)\s+{WA_N}\s*(?:lo)?\s+(?:message|msg)\s+{_TE_SEND}\s+{_M}{_END}",
+               re.I),
+    # Telugu script: "అమ్మకి వాట్సాప్‌లో నేను లేట్ అవుతాను అని పంపు", "నాన్నకి వాట్సాప్ మెసేజ్ పంపు హాయ్"
+    re.compile(rf"^(?P<c>\S+(?:\s+\S+)?)\s*(?:కి|కు|గారికి)\s*{WA_N}\u200c?\s*(?:లో)?\s+{_M}\s+అని\s+{_TE_SEND_S}{_END}"),
+    re.compile(rf"^{WA_N}\u200c?\s*(?:లో)?\s+(?P<c>\S+?)\s*(?:కి|కు|గారికి)\s+{_M}\s+అని\s+{_TE_SEND_S}{_END}"),
+    re.compile(rf"^(?P<c>\S+?)\s*(?:కి|కు|గారికి)\s*{WA_N}\u200c?\s*(?:లో)?\s*(?:మెసేజ్|మెసెజ్)\s+(?:పంపు|పంపించు|పంపండి|"
+               rf"పెట్టు|చేయి|చెయ్యి)\s+{_M}{_END}"),
+    # romanised Hindi: "papa ko whatsapp karo ki ghar aa raha hoon", "ravi ko whatsapp pe hello bhejo"
+    re.compile(rf"^{_C}\s+ko\s+{WA_N}\s+(?:pe\s+|par\s+)?{_HI_SEND}\s+(?:ki\s+)?{_M}{_END}", re.I),
+    re.compile(rf"^{_C}\s+ko\s+{WA_N}\s+(?:pe|par)\s+{_M}\s+{_HI_SEND}{_END}", re.I),
+    # Hindi script: "मम्मी को व्हाट्सएप पर भेजो कि मैं लेट हो जाऊँगा", "राजू को व्हाट्सएप पर नमस्ते भेजो"
+    re.compile(rf"^(?P<c>\S+(?:\s+\S+)?)\s+को\s+{WA_N}\s+(?:पर\s+|पे\s+)?(?:भेजो|भेज दो|करो|कर दो|मैसेज करो|"
+               rf"मैसेज भेजो|लिखो|लिख दो)\s+(?:कि\s+)?{_M}{_END}"),
+    re.compile(rf"^(?P<c>\S+(?:\s+\S+)?)\s+को\s+{WA_N}\s+(?:पर|पे)\s+{_M}\s+(?:भेजो|भेज दो|लिखो|लिख दो){_END}"),
+]
+# A WhatsApp to someone with no message said: KOCHERLA asks for the whole command again.
+WA_NO_MSG = [
+    re.compile(rf"^(?:please\s+)?(?:send|write)\s+(?:a\s+)?{WA_N}(?:\s+message)?\s+to\s+{_C}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?(?:send|write)\s+(?:a\s+)?(?:message|msg|text)\s+to\s+{_C}\s+{_ON}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?(?:message|text|ping)\s+{_C}\s+{_ON}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?{_ON}\s*,?\s+(?:send\s+(?:a\s+)?)?(?:message|msg|text)\s+(?:to\s+)?{_C}{_END}", re.I),
+    re.compile(rf"^{_C}\s*(?:ki|ku)\s+{WA_N}\s*(?:lo)?\s+(?:message|msg)\s+{_TE_SEND}{_END}", re.I),
+    re.compile(rf"^(?P<c>\S+?)\s*(?:కి|కు|గారికి)\s*{WA_N}\u200c?\s*(?:లో)?\s*(?:మెసేజ్|మెసెజ్)\s+(?:పంపు|పంపించు|పంపండి|"
+               rf"పెట్టు|చేయి|చెయ్యి){_END}"),
+    re.compile(rf"^{_C}\s+ko\s+{WA_N}\s+(?:message\s+)?(?:karo|bhejo|kar do){_END}", re.I),
+    re.compile(rf"^(?P<c>\S+(?:\s+\S+)?)\s+को\s+{WA_N}\s+(?:पर\s+)?(?:मैसेज\s+)?(?:करो|भेजो|कर दो){_END}"),
+]
+# "open whatsapp and send hi to amma": the opening is part of sending
+_WA_OPEN_FIRST = re.compile(rf"^(?:please\s+)?(?:open|launch|start|go to)\s+{WA_N}\s*(?:,|and|and then|then)\s+"
+                            rf"|^{WA_N}\s*(?:open\s+)?(?:chesi|chesi,|ఓపెన్ చేసి|తెరిచి)\s+"
+                            rf"|^{WA_N}\s*(?:kholo|kholkar|खोलो|खोलकर)\s+(?:aur\s+|और\s+)?", re.I)
+_PHONE = r"(?P<n>\+?\d[\d\s-]{6,18}\d)"
+_SAVE_V = (r"(?:save cheyyi|save chey|save cheyyandi|save karo|save kar do|save kar lo|సేవ్ చేయి|సేవ్ చెయ్యి|"
+           r"సేవ్ చేసుకో|సేవ్ చేయండి|सेव करो|सेव कर दो|सेव कर लो|सेव करें)")
+CONTACT_SAVE = [
+    re.compile(rf"^(?:please\s+)?(?:save|add|store)\s+(?P<c>.+?)(?:'s|’s|s)?\s+(?:phone\s+|mobile\s+|whatsapp\s+)?"
+               rf"number\s*(?:as|is|:|-)?\s*{_PHONE}{_END}", re.I),
+    re.compile(rf"^(?:please\s+)?(?:save|add)\s+(?:a\s+)?(?:new\s+)?contact\s*[:,-]?\s+(?P<c>.+?)\s*[:,-]?\s*{_PHONE}{_END}",
+               re.I),
+    re.compile(rf"^(?:please\s+)?(?:save|add)\s+{_PHONE}\s+as\s+(?P<c>.+?){_END}", re.I),
+    re.compile(rf"^(?P<c>.+?)(?:'s|’s)?\s+(?:number|nambar|నంబర్|నెంబర్|నంబరు)\s*{_PHONE}\s*{_SAVE_V}{_END}", re.I),
+    re.compile(rf"^(?P<c>.+?)\s+(?:ka|ki|का|की)\s+(?:number|नंबर|नम्बर)\s*{_PHONE}\s*{_SAVE_V}{_END}", re.I),
+]
+
+
+def whatsapp_intent(text: str) -> Intent | None:
+    """'send a whatsapp to Amma: I'll be late', 'అమ్మకి వాట్సాప్‌లో … అని పంపు', 'मम्मी को व्हाट्सएप पर भेजो कि …'."""
+    t = text.strip()
+    if len(t) > 1100:
+        return None
+    for rx in CONTACT_SAVE:
+        if m := rx.match(t):
+            c = re.sub(r"^(?:my|naa|na|mera|meri|mere|నా|मेरा|मेरी|मेरे)\s+", "", m.group("c").strip(), flags=re.I)
+            c = re.sub(r"\s+(?:ka|ki|का|की)$", "", c, flags=re.I).strip(" '\"")
+            if c and len(c) <= 60:
+                return Intent("tool", "contact_save", {"name": c, "phone": re.sub(r"[\s-]", "", m.group("n"))})
+    if not re.search(WA_N, t, re.I):
+        return None
+    rest = _WA_OPEN_FIRST.sub("", t, count=1)
+    if rest != t and not re.search(WA_N, rest, re.I):  # put back the "on WhatsApp" that the opening said
+        rest = ("వాట్సాప్ లో " if re.search(r"[\u0C00-\u0C7F]", rest) else
+                "whatsapp lo " if re.search(r"\bani\s+\w+$", rest, re.I) else "on whatsapp ") + rest
+    for rx, needs_msg in [(r, True) for r in WA_SEND] + [(r, False) for r in WA_NO_MSG]:
+        if m := rx.match(rest):
+            c = m.group("c").strip(" '\"“”")
+            msg = m.group("m").strip(" '\"“”") if needs_msg else ""
+            if re.fullmatch(rf"(?:a\s+)?(?:{WA_N}\s+)?(?:message|msg|text|{WA_N})", msg, re.I):
+                msg = ""  # "send a message to amma on whatsapp": no message said yet
+            c = re.sub(r"^(?:my|naa|na|mera|meri|mere|నా|मेरा|मेरी|मेरे)\s+", "", c, flags=re.I)
+            c = re.sub(r"\s*గారి$|\s+(?:gari|garu|ji)$|\s*जी$", "", c, flags=re.I)  # respect words: "రవి గారికి"
+            if c and (msg or not needs_msg) and not re.fullmatch(WA_N, c, re.I) and \
+                    c.casefold() not in {"a", "message", "msg", "him", "her", "them"}:
+                return Intent("tool", "whatsapp_send", {"contact": c, "message": msg})
+    # Asked to send a WhatsApp, but no contact could be made out ("send hi to my whatsapp", often a
+    # misheard name): answer "who should get it?" here, never let the chat model pretend it was sent.
+    if _WA_ASK.search(t) and not QUESTION.search(t) and not _WA_PAST.search(t):
+        return Intent("tool", "whatsapp_send", {"contact": "", "message": ""})
+    return None
+
+
+_WA_ASK = re.compile(r"^(?:please\s+|hey\s+kocherla,?\s+)?(?:open\s+\S+\s+and\s+)?(?:send|message|text|ping|write)\b"
+                     r"|\b(?:pampu|pampinchu|pampandi|bhejo|bhej do|message karo|message pettu)\b"
+                     r"|పంపు|పంపించు|పంపండి|मैसेज करो|भेजो|भेज दो", re.I)
+_WA_PAST = re.compile(r"\b(?:sent|got|received|yesterday|today)\b", re.I)
 
 
 def _default_song_query(text: str) -> str:

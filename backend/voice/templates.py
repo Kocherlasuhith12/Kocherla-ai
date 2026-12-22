@@ -50,6 +50,32 @@ T: dict[str, dict[str, str]] = {
                      "te": "{app} అనుమతి ఉన్న యాప్స్‌లో లేదు. టూల్స్ పేజీలో అనుమతి ఇవ్వొచ్చు.",
                      "hi": "{app} अनुमति वाले ऐप्स में नहीं है। टूल्स पेज में अनुमति दे सकते हैं।"},
     "app_not_running": {"en": "{app} isn't open.", "te": "{app} తెరిచి లేదు.", "hi": "{app} खुला नहीं है।"},
+    "contact_not_found": {"en": "I don't have a number for that person. Add it on the Contacts page, or say: save "
+                                "their name and number.",
+                          "te": "ఆ వ్యక్తి నంబర్ నా దగ్గర లేదు. కాంటాక్ట్స్ పేజీలో చేర్చు, లేదా పేరు, నంబర్ చెప్పి సేవ్ చేయమను.",
+                          "hi": "उनका नंबर मेरे पास नहीं है। कॉन्टैक्ट्स पेज में जोड़िए, या नाम और नंबर बोलकर सेव करवाइए।"},
+    "contact_ambiguous": {"en": "More than one contact matches that name: {error}. Please say the full name.",
+                          "te": "ఆ పేరుతో ఒకరికంటే ఎక్కువ మంది ఉన్నారు. పూర్తి పేరు చెప్పు.",
+                          "hi": "इस नाम से एक से ज़्यादा लोग हैं। पूरा नाम बताइए।"},
+    "bad_phone": {"en": "That doesn't look like a phone number. Say ten digits, or plus and the country code.",
+                  "te": "అది ఫోన్ నంబర్‌లా లేదు. పది అంకెలు చెప్పు.",
+                  "hi": "यह फ़ोन नंबर जैसा नहीं लगता। दस अंक बताइए।"},
+    "whatsapp_missing": {"en": "WhatsApp isn't installed on this computer.",
+                         "te": "ఈ కంప్యూటర్‌లో వాట్సాప్ లేదు.", "hi": "इस कंप्यूटर में व्हाट्सएप नहीं है।"},
+    "wa_no_message": {"en": "What should the message say? Say it all together, like: send a WhatsApp to Amma: "
+                            "I'll be late.",
+                      "te": "మెసేజ్‌లో ఏం రాయాలి? మొత్తం ఒకేసారి చెప్పు, ఉదాహరణకు: అమ్మకి వాట్సాప్‌లో నేను లేట్ అవుతాను అని పంపు.",
+                      "hi": "मैसेज में क्या लिखना है? पूरा एक साथ बोलिए, जैसे: मम्मी को व्हाट्सएप पर भेजो कि मैं लेट हो जाऊँगा।"},
+    "wa_no_contact": {"en": "I didn't catch who to send it to, so nothing was sent. Say the name as saved in "
+                            "Contacts, like: send hi to Amma on WhatsApp.",
+                      "te": "ఎవరికి పంపాలో నాకు అర్థం కాలేదు, అందుకే ఏమీ పంపలేదు. కాంటాక్ట్స్‌లో ఉన్న పేరు చెప్పు, "
+                            "ఉదాహరణకు: అమ్మకి వాట్సాప్‌లో హాయ్ అని పంపు.",
+                      "hi": "किसे भेजना है, यह समझ नहीं आया, इसलिए कुछ नहीं भेजा। कॉन्टैक्ट्स में सेव नाम बोलिए, "
+                            "जैसे: मम्मी को व्हाट्सएप पर हाय भेजो।"},
+    "whatsapp_not_ready": {"en": "WhatsApp didn't open that chat with the message, so nothing was sent. The number "
+                                 "may not be on WhatsApp, or WhatsApp may need you to sign in.",
+                           "te": "వాట్సాప్‌లో ఆ చాట్ తెరుచుకోలేదు, అందుకే ఏమీ పంపలేదు. ఆ నంబర్ వాట్సాప్‌లో ఉందో లేదో చూడు.",
+                           "hi": "व्हाट्सएप में वह चैट नहीं खुली, इसलिए कुछ नहीं भेजा। देखिए कि वह नंबर व्हाट्सएप पर है या नहीं।"},
     "sites_off": {"en": "Opening websites in your browser is turned off in Tools and Permissions.",
                   "te": "బ్రౌజర్‌లో వెబ్‌సైట్లు తెరవడం టూల్స్ పేజీలో ఆఫ్‌లో ఉంది.",
                   "hi": "ब्राउज़र में वेबसाइट खोलना टूल्स पेज में बंद है।"},

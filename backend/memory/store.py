@@ -46,6 +46,10 @@ CREATE TABLE IF NOT EXISTS reminders (
 CREATE TABLE IF NOT EXISTS tasks (
     id TEXT PRIMARY KEY, text TEXT NOT NULL, done INTEGER DEFAULT 0, created_at REAL, done_at REAL
 );
+CREATE TABLE IF NOT EXISTS contacts (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, aliases TEXT DEFAULT '', phone TEXT NOT NULL,
+    created_at REAL, updated_at REAL
+);
 CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, tool TEXT, args TEXT, status TEXT,
     result TEXT, confirmed INTEGER, origin TEXT
@@ -235,6 +239,31 @@ class Store:
     def delete_task(self, tid: str) -> bool:
         return self._x("DELETE FROM tasks WHERE id=?", (tid,)) > 0
 
+    # -- contacts (names and phone numbers for WhatsApp; this device only) -------------
+    def add_contact(self, name: str, phone: str, aliases: str = "") -> dict:
+        cid, now = _id(), _now()
+        self._x("INSERT INTO contacts(id,name,aliases,phone,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+                (cid, name.strip(), aliases.strip(), phone, now, now))
+        return self.get_contact(cid)
+
+    def get_contact(self, cid: str) -> dict | None:
+        rows = self._q("SELECT * FROM contacts WHERE id=?", (cid,))
+        return rows[0] if rows else None
+
+    def list_contacts(self) -> list[dict]:
+        return self._q("SELECT * FROM contacts ORDER BY name COLLATE NOCASE")
+
+    def update_contact(self, cid: str, name: str | None = None, phone: str | None = None,
+                       aliases: str | None = None) -> dict | None:
+        for col, val in (("name", name), ("phone", phone), ("aliases", aliases)):
+            if val is not None:
+                self._x(f"UPDATE contacts SET {col}=?, updated_at=? WHERE id=?",  # noqa: S608 - fixed column names
+                        (val.strip(), _now(), cid))
+        return self.get_contact(cid)
+
+    def delete_contact(self, cid: str) -> bool:
+        return self._x("DELETE FROM contacts WHERE id=?", (cid,)) > 0
+
     # -- audit ------------------------------------------------------------------
     def audit(self, tool: str, args: dict, status: str, result: str, confirmed: bool, origin: str) -> None:
         self._x("INSERT INTO audit_log(ts,tool,args,status,result,confirmed,origin) VALUES(?,?,?,?,?,?,?)",
@@ -252,12 +281,13 @@ class Store:
             "notes": self.list_notes(),
             "reminders": self.list_reminders(include_fired=True),
             "tasks": self.list_tasks(include_done=True),
+            "contacts": self.list_contacts(),
             "audit_log": self.audit_entries(10_000),
         }
 
     def erase_all(self) -> None:
         with self._lock:
-            for t in ("messages", "conversations", "memories", "notes", "reminders", "tasks", "audit_log"):
+            for t in ("messages", "conversations", "memories", "notes", "reminders", "tasks", "contacts", "audit_log"):
                 self.db.execute(f"DELETE FROM {t}")  # noqa: S608 - fixed table names
             self.db.commit()
             self.db.execute("VACUUM")

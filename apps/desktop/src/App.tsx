@@ -6,11 +6,13 @@ import { Engines, Models } from './pages/Models'
 import { Conversations, MemoryPage } from './pages/Personal'
 import { SettingsPage, SystemPage, ToolsPage } from './pages/System'
 import { TasksPage } from './pages/Tasks'
+import { ContactsPage } from './pages/Contacts'
 
 const NAV = [
   { id: 'assistant', label: 'Voice Assistant', icon: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3' },
   { id: 'conversations', label: 'Conversations', icon: 'M4 5h16v11H8l-4 4V5Z' },
   { id: 'tasks', label: 'Tasks', icon: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' },
+  { id: 'contacts', label: 'Contacts', icon: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM21 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8' },
   { id: 'memory', label: 'Personal Memory', icon: 'M12 3a7 7 0 0 0-4 12.7V20h8v-4.3A7 7 0 0 0 12 3Z' },
   { id: 'models', label: 'AI Models', icon: 'M4 7l8-4 8 4-8 4-8-4Zm0 5l8 4 8-4M4 17l8 4 8-4' },
   { id: 'engines', label: 'Inference Engines', icon: 'M5 5h14v6H5zM5 13h14v6H5zM8 8h.01M8 16h.01' },
@@ -134,6 +136,7 @@ export default function App() {
             <h1 className="font-display mb-6 text-[28px] font-light tracking-tight">{NAV.find((n) => n.id === page)?.label}</h1>
             {page === 'conversations' && <Conversations />}
             {page === 'tasks' && <TasksPage />}
+            {page === 'contacts' && <ContactsPage />}
             {page === 'memory' && <MemoryPage onChange={refresh} />}
             {page === 'models' && <Models status={status} onChange={refresh} />}
             {page === 'engines' && <Engines />}

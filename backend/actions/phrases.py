@@ -94,6 +94,15 @@ P: dict[str, dict[str, str]] = {
     "gmail_unseen": {"en": "I asked {browser} to open Gmail, but I couldn't see the page yet. Check your browser.",
                      "te": "{browser}\u200cలో జీమెయిల్ తెరవమని చెప్పాను, కానీ పేజీ ఇంకా కనిపించలేదు. బ్రౌజర్ చూడు.",
                      "hi": "{browser} में जीमेल खोलने को कहा, लेकिन पेज अभी दिखा नहीं। ब्राउज़र देखिए।"},
+    "wa_sent": {"en": "Sent to {name} on WhatsApp.", "te": "{name}కి వాట్సాప్‌లో పంపాను.",
+                "hi": "{name} को व्हाट्सएप पर भेज दिया।"},
+    "wa_unsent": {"en": "I pressed Send, but the message is still in WhatsApp's typing box. Please check WhatsApp.",
+                  "te": "సెండ్ నొక్కాను, కానీ మెసేజ్ ఇంకా వాట్సాప్‌లోనే ఉంది. ఒకసారి వాట్సాప్ చూడు.",
+                  "hi": "सेंड दबाया, लेकिन मैसेज अभी भी व्हाट्सएप में लिखा हुआ है। एक बार व्हाट्सएप देखिए।"},
+    "contact_added": {"en": "Saved {name}'s number.", "te": "{name} నంబర్ సేవ్ చేశాను.",
+                      "hi": "{name} का नंबर सेव कर दिया।"},
+    "contact_updated": {"en": "Updated {name}'s number.", "te": "{name} నంబర్ మార్చాను.",
+                        "hi": "{name} का नंबर बदल दिया।"},
     "timer": {"en": "Timer set for {dur}.", "te": "{dur} టైమర్ పెట్టాను.", "hi": "{dur} का टाइमर लगा दिया।"},
     "alarm": {"en": "Alarm set for {time}.", "te": "{time}కి అలారం పెట్టాను.", "hi": "{time} का अलार्म लगा दिया।"},
     "now_playing": {"en": "Now playing: {track}.", "te": "ఇప్పుడు ప్లే అవుతున్న పాట: {track}.",
@@ -152,7 +161,21 @@ KEY_WORDS = {"play_pause": ("play/pause", "ప్లే లేదా పాజ�
 ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "app_missing", "app_disabled", "app_not_running",
                "youtube_off", "bad_args", "routine_unknown", "unsupported", "brightness_unsupported", "websearch_off",
                "websearch_offline", "websearch_empty", "youtube_not_found", "task_empty", "task_not_found",
-               "news_off", "news_offline", "news_empty", "sites_off"}
+               "news_off", "news_offline", "news_empty", "sites_off", "contact_not_found", "contact_ambiguous",
+               "bad_phone", "whatsapp_missing", "whatsapp_not_ready", "wa_no_message", "wa_no_contact"}
+
+
+_SCRIPT = {"te": r"[\u0C00-\u0C7F]", "hi": r"[\u0900-\u097F]", "en": r"[A-Za-z]"}
+
+
+def _spoken_name(said: str, names: list[str], lang: str) -> str:
+    """A contact's name in the reply language's script when one is saved ("Amma, అమ్మ, अम्मा"),
+    because the Telugu and Hindi voices cannot read Latin letters; else the name as the user said it."""
+    rx = _SCRIPT.get(lang, _SCRIPT["en"])
+    for n in names:
+        if re.search(rx, n):
+            return n
+    return said or (names[0] if names else "")
 _YT_WHY = {"youtube_key_invalid": "it was not accepted", "youtube_quota": "today's free quota is used up",
            "youtube_offline": "YouTube could not be reached"}
 
@@ -182,6 +205,8 @@ def phrase(tool: str, res: dict, lang: str) -> str:
             return p("media_key", lang, key=KEY_WORDS.get(r["key"], (r["key"],) * 3)[_LANG_I.get(lang, 0)])
         if tool == "close_app":
             return p("close_pending", lang, app=app_name(r.get("closed", ""), lang))
+        if tool == "whatsapp_send":
+            return p("wa_unsent", lang)
         return p("unverified", lang, note=res.get("verification", ""))
     n = te_number if lang == "te" else (lambda x: x)
     if tool == "get_time":
@@ -245,6 +270,11 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return news_phrase(r, lang)
     if tool == "spotify_open":
         return p("spotify", lang, query=r["query"]) if r.get("query") else p("spotify_home", lang)
+    if tool == "whatsapp_send":
+        return p("wa_sent", lang, name=_spoken_name(r.get("contact", ""), r.get("names") or [r.get("name", "")], lang))
+    if tool == "contact_save":
+        c = r.get("contact") or {}
+        return p("contact_added" if r.get("action") == "added" else "contact_updated", lang, name=c.get("name", ""))
     if tool == "gmail_open":
         b = _BROWSER_NAME.get(r.get("label", ""), (r.get("label", ""),) * 3)[_LANG_I.get(lang, 0)] or \
             ("your browser", "బ్రౌజర్", "ब्राउज़र")[_LANG_I.get(lang, 0)]
@@ -276,6 +306,13 @@ def confirm_summary(tool: str, args: dict, lang: str, routine_name: str = "") ->
     if tool == "close_app":
         return {"en": f"close {app_name(app, 'en')}", "te": f"{app_name(app, 'te')} క్లోజ్",
                 "hi": f"{app_name(app, 'hi')} को बंद"}.get(lang, f"close {app}")
+    if tool == "whatsapp_send":
+        n, m = args.get("contact", ""), args.get("message", "")
+        return {"en": f"send “{m}” to {n} on WhatsApp", "te": f"{n}కి వాట్సాప్‌లో “{m}” అని సెండ్",
+                "hi": f"{n} को व्हाट्सएप पर “{m}” सेंड"}.get(lang, f"send {m} to {n}")
+    if tool == "contact_save":
+        n = args.get("name", "")
+        return {"en": f"change {n}'s number", "te": f"{n} నంబర్ మార్చడం", "hi": f"{n} का नंबर बदल"}.get(lang, n)
     if tool == "task_remove":
         x = args.get("task", "")
         return {"en": f"delete the task {x}", "te": f"{x} టాస్క్ డిలీట్", "hi": f"{x} टास्क को डिलीट"}.get(lang, x)

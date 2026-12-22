@@ -99,7 +99,16 @@ export interface Task {
   done_at: number | null
 }
 
-export const fmtBytes = (n: number | null | undefined) =>
+export interface Contact {
+  id: string
+  name: string
+  aliases: string // other names, comma-separated ("అమ్మ, Mom")
+  phone: string // digits with the country code, e.g. 919876543210
+  created_at: number
+  updated_at: number
+}
+
+export const fmtBytes =(n: number | null | undefined) =>
   n == null ? '—' : n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(0)} MB`
 
 export const fmtTime = (ts: number) => new Date(ts * 1000).toLocaleString()

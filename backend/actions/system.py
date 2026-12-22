@@ -234,6 +234,7 @@ APPS: dict[str, AppSpec] = {
                              r"%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"), ("msedge.exe",)),
     "spotify": AppSpec("Spotify", (r"%APPDATA%\Spotify\Spotify.exe", "spotify:"), ("spotify.exe",)),
     "camera": AppSpec("Camera", ("microsoft.windows.camera:",), ("windowscamera.exe",), uwp=True),
+    "whatsapp": AppSpec("WhatsApp", ("whatsapp:",), ("whatsapp.root.exe", "whatsapp.exe")),
 }
 _URI = re.compile(r"^[a-z][a-z0-9.+-]*:$", re.I)
 
@@ -413,6 +414,127 @@ def open_gmail(browser: str = "default") -> dict:
     note = ("a Gmail window is showing" if seen else
             f"{label} is running, but a Gmail window was not seen yet" if running else f"{label} was not seen running")
     return {"browser": browser, "label": label, "page_seen": seen, "verified": running, "verification": note}
+
+
+# -- WhatsApp (the user's own WhatsApp Desktop app) ------------------------------------------
+# The chat is opened with WhatsApp's documented click-to-chat link (whatsapp://send). Windows UI
+# Automation (the accessibility interface screen readers use) then confirms that the message is
+# in the chat's typing box, clicks WhatsApp's own Send button, and confirms that the box no longer
+# holds it. Delivery (the ticks) cannot be checked. Only that one box and button are read: no chat
+# names or messages.
+WA_PROCS = ("whatsapp.root.exe", "whatsapp.exe")
+UIA_EDIT, UIA_BUTTON = 50004, 50000
+UIA_INVOKE, UIA_VALUE, UIA_TEXT = 10000, 10002, 10014
+_SEND_NAMES = {"send", "పంపు", "పంపండి", "भेजें", "भेजो"}
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", (s or "").replace("\u200b", "")).strip().casefold()
+
+
+def _uia():
+    import comtypes.client
+
+    comtypes.client.GetModule("UIAutomationCore.dll")
+    from comtypes.gen.UIAutomationClient import CUIAutomation, IUIAutomation
+
+    return comtypes.client.CreateObject(CUIAutomation, interface=IUIAutomation)
+
+
+def _wa_window() -> int | None:
+    pids = _pids(WA_PROCS)
+    for hwnd, pid, _title, _cls in _top_windows():
+        if pid in pids:
+            return hwnd
+    return None
+
+
+def _el_text(el) -> str:
+    from comtypes.gen.UIAutomationClient import IUIAutomationTextPattern, IUIAutomationValuePattern
+
+    with contextlib.suppress(Exception):
+        p = el.GetCurrentPattern(UIA_VALUE)
+        if p:
+            return p.QueryInterface(IUIAutomationValuePattern).CurrentValue or ""
+    with contextlib.suppress(Exception):
+        p = el.GetCurrentPattern(UIA_TEXT)
+        if p:
+            return p.QueryInterface(IUIAutomationTextPattern).DocumentRange.GetText(-1) or ""
+    return ""
+
+
+def _find(auto, root, control_type: int) -> list:
+    found = root.FindAll(4, auto.CreatePropertyCondition(30003, control_type))  # descendants, ControlType
+    return [found.GetElement(i) for i in range(found.Length)]
+
+
+def _compose_box(auto, root, text: str):
+    """The chat's typing box, recognised by holding the message (the search box never does)."""
+    want = _norm(text)
+    for el in _find(auto, root, UIA_EDIT):
+        if want and want in _norm(_el_text(el)):
+            return el
+    return None
+
+
+def whatsapp_send(phone: str, text: str) -> dict:
+    """Open the chat for ``phone`` (digits with country code) with ``text`` typed in, then press Send."""
+    if not IS_WINDOWS:
+        raise ActionError("WhatsApp messages are implemented for Windows only", "unsupported")
+    if not re.fullmatch(r"[1-9]\d{7,14}", phone or ""):
+        raise ActionError("not a phone number", "bad_phone")
+    if not (text or "").strip() or len(text) > 1000:
+        raise ActionError("a message needs 1 to 1000 characters", "bad_args")
+    if not _uri_registered("whatsapp:"):
+        raise ActionError("WhatsApp is not installed on this computer", "whatsapp_missing")
+    os.startfile(f"whatsapp://send?phone={phone}&text={quote(text)}")  # type: ignore[attr-defined]  # noqa: S606
+    with _com():
+        auto = _uia()
+        box, root = None, None
+
+        def ready() -> bool:
+            nonlocal box, root
+            hwnd = _wa_window()
+            if hwnd is None:
+                return False
+            root = auto.ElementFromHandle(hwnd)
+            box = _compose_box(auto, root, text)
+            return box is not None
+
+        if not _wait(ready, 20, step=0.8):
+            raise ActionError("WhatsApp did not open the chat with the message. The number may not be on WhatsApp, "
+                              "or WhatsApp is not signed in.", "whatsapp_not_ready")
+        how = "send_button"
+        buttons = [b for b in _find(auto, root, UIA_BUTTON) if _norm(b.CurrentName) in _SEND_NAMES]
+        if buttons:
+            from comtypes.gen.UIAutomationClient import IUIAutomationInvokePattern
+
+            buttons[0].GetCurrentPattern(UIA_INVOKE).QueryInterface(IUIAutomationInvokePattern).Invoke()
+        else:  # no Send button found: press Enter in the typing box, with WhatsApp in front
+            import ctypes
+
+            how = "enter_key"
+            hwnd = _wa_window()
+            if hwnd is None or not ctypes.windll.user32.SetForegroundWindow(hwnd):
+                raise ActionError("WhatsApp could not be brought to the front to send", "whatsapp_not_ready")
+            box.SetFocus()
+            time.sleep(0.3)
+            VK_RETURN, KEYUP = 0x0D, 0x0002
+            ctypes.windll.user32.keybd_event(VK_RETURN, 0, 0, 0)
+            ctypes.windll.user32.keybd_event(VK_RETURN, 0, KEYUP, 0)
+        want = _norm(text)
+
+        def emptied() -> bool:  # the same typing box, still there, no longer holding the message
+            try:
+                _ = box.CurrentControlType
+            except Exception:  # noqa: BLE001 - the box is gone (window closed?): not a confirmation
+                return False
+            return want not in _norm(_el_text(box))
+
+        left = _wait(emptied, 6, step=0.5)
+    return {"sent_with": how, "verified": left,
+            "verification": "the message left WhatsApp's typing box; delivery itself cannot be checked" if left
+            else "the message is still in WhatsApp's typing box"}
 
 
 def youtube_url(query: str) -> str:

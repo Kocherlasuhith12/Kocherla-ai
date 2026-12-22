@@ -7,7 +7,7 @@ import re
 import time
 
 from ..tools.registry import Tool, ToolError, ToolRegistry
-from . import system
+from . import contacts, system
 from .media import MediaActions
 from .routines import DEFAULT_ROUTINES, validate_routine
 
@@ -124,6 +124,66 @@ class DeviceActions:
         if not self.reg.youtube_enabled:
             raise ToolError("Opening websites in your browser is turned off.", "sites_off")
         return system.open_gmail(browser)
+
+    # -- contacts and WhatsApp ---------------------------------------------------------------
+    def _resolve_contact(self, contact: str) -> dict:
+        c, others = contacts.find_contact(self.reg.store.list_contacts(), contact)
+        if c is None and others:
+            raise ToolError(f"more than one contact matches '{contact}': "
+                            + ", ".join(x["name"] for x in others[:4]), "contact_ambiguous")
+        if c is None:
+            raise ToolError(f"no saved number for '{contact}'", "contact_not_found")
+        return c
+
+    def _whatsapp_ready(self, args: dict) -> bool:
+        """Ask "shall I send …?" only when the message can actually go; otherwise fail at once."""
+        try:
+            self._resolve_contact(args.get("contact", ""))
+        except ToolError:
+            return False
+        return bool((args.get("message") or "").strip())
+
+    def _whatsapp_summary(self, args: dict) -> str:
+        try:
+            name = self._resolve_contact(args.get("contact", ""))["name"]
+        except ToolError:
+            name = args.get("contact", "")
+        return f"send “{args.get('message', '')}” to {name} on WhatsApp"
+
+    def whatsapp_send(self, contact: str, message: str) -> dict:
+        message = message.strip()
+        if not contact.strip():
+            raise ToolError("who should get the message?", "wa_no_contact")
+        c = self._resolve_contact(contact)
+        if not message:
+            raise ToolError("what should the message say?", "wa_no_message")
+        res = system.whatsapp_send(c["phone"], message)
+        return {"contact": contact, "name": c["name"], "names": contacts.names_of(c), "message": message, **res}
+
+    def contact_save(self, name: str, phone: str) -> dict:
+        try:
+            name, phone = contacts.clean_name(name), contacts.normalise_phone(phone)
+        except contacts.ContactError as e:
+            raise ToolError(str(e), e.code) from None
+        same = [c for c in self.reg.store.list_contacts()
+                if any(n.lower() == name.lower() for n in contacts.names_of(c))]
+        if same:
+            saved, action = self.reg.store.update_contact(same[0]["id"], phone=phone), "updated"
+        else:
+            saved, action = self.reg.store.add_contact(name, phone), "added"
+        ok = bool(saved) and saved["phone"] == phone
+        return {"contact": saved, "action": action, "verified": ok,
+                "verification": "saved in the local contact list" if ok else "the contact was not saved"}
+
+    def _contact_overwrites(self, args: dict) -> bool:
+        """Changing the number of a saved contact asks first; a new contact does not."""
+        name = (args.get("name") or "").strip().lower()
+        try:
+            phone = contacts.normalise_phone(args.get("phone", ""))
+        except contacts.ContactError:
+            return False
+        return any(c["phone"] != phone and any(n.lower() == name for n in contacts.names_of(c))
+                   for c in self.reg.store.list_contacts())
 
     # -- screen brightness -------------------------------------------------------------
     def brightness_set(self, level: int) -> dict:
@@ -292,6 +352,16 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
              "the page; it does not read or send email", {"browser": {"type": "string",
                                                                     "enum": ["default", *system.BROWSERS]}},
              d.gmail_open, verifies=True, online=True, category="online"),
+        Tool("whatsapp_send", "Send a WhatsApp message to a saved contact through the user's own WhatsApp app "
+             "(always asks first)", {"contact": {"type": "string", "maxLength": 60},
+                                     "message": {"type": "string", "maxLength": 1000}},
+             d.whatsapp_send, confirm_if=d._whatsapp_ready, risk="sensitive", verifies=True, online=True,
+             category="messages", summarize=d._whatsapp_summary),
+        Tool("contact_save", "Save a contact's phone number (for WhatsApp) on this device",
+             {"name": {"type": "string", "maxLength": 60}, "phone": {"type": "string", "maxLength": 20}},
+             d.contact_save, confirm_if=d._contact_overwrites, risk="sensitive", verifies=True,
+             category="messages", routable=False,
+             summarize=lambda a: f"change {a.get('name', '')}'s number to {a.get('phone', '')}"),
         Tool("brightness_set", "Set the screen brightness to a percentage (built-in laptop screens)",
              {"level": {"type": "integer", "minimum": 0, "maximum": 100}}, d.brightness_set,
              verifies=True, category="system"),

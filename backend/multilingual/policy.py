@@ -13,6 +13,15 @@ BASE_PROMPT = (
     "instead of guessing. Never translate or alter programming code, file paths, URLs, "
     "proper names or technical identifiers. Start directly with your answer."
 )
+# Measured 2026-12-22: asked "send hi to my WhatsApp" (no action matched), gemma3 replied "I've just
+# sent a message saying hi". Actions are run by KOCHERLA's command system, never by the chat model.
+NO_ACTION_CLAIMS = (
+    "In this chat you cannot do anything on the device or in other apps: you cannot send messages, "
+    "open apps or websites, play music, set alarms or change settings. A separate command system does "
+    "those and reports them itself, never through you. Never say or suggest that you sent, opened, "
+    "played, set, saved or did anything. If the user asks for such an action, say plainly that it was "
+    "not done and suggest saying the command again clearly, for example: send hi to Amma on WhatsApp."
+)
 
 VOICE_STYLE = (
     "Your reply will be SPOKEN aloud by a text-to-speech voice. Answer in 1-3 short, natural "
@@ -115,7 +124,7 @@ def language_instruction(lang: str, style: str, voice: bool) -> str:
 
 def build_system_prompt(lang: str, style: str, voice: bool, memories: list[str] | None = None,
                         now: dt.datetime | None = None) -> str:
-    parts = [BASE_PROMPT, language_instruction(lang, style, voice)]
+    parts = [BASE_PROMPT, NO_ACTION_CLAIMS, language_instruction(lang, style, voice)]
     guide = style_guide(lang, style, voice)
     if guide:
         parts.append(guide)

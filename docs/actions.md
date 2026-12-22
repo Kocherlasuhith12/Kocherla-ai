@@ -47,6 +47,8 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `news` | Reads the latest 5 headlines (top stories, or about a topic) in English, Telugu or Hindi, as published, with links in the chat. Google News RSS, or BBC News when Google cannot be reached. Internet, off by default | no | (data) |
 | `spotify_open` | Opens Spotify search in the Spotify app (or on the web) | no | Spotify (or the browser) is seen running |
 | `gmail_open` | Opens Gmail (`https://mail.google.com/mail/`) in your default browser, or in Chrome or Edge when you name it. It only opens the page: your browser keeps your own Google sign-in, and KOCHERLA never reads or sends mail | no | the browser is seen running; the reply says "Opened Gmail" only when a window whose title shows Gmail (or Google's sign-in page) appears. The title itself is not stored, because it can contain your email address |
+| `whatsapp_send` | Sends a WhatsApp message to a saved contact through your own WhatsApp Desktop app: opens the chat with the message typed in, then clicks WhatsApp's Send button | **yes, always** (the message is read back) | the message is seen in the chat's typing box before sending, and gone from it afterwards. Delivery (the ticks) cannot be checked |
+| `contact_save` | Saves a name and phone number on this device (also the **Contacts** page) | only when it would change a saved number | saved in the local database |
 | `set_timer`, `set_alarm` | Timers and alarms, announced by voice when due | no | saved in the local reminder list |
 | `run_routine` | Runs a routine | **yes** if any step needs it, asked once | each step is verified on its own |
 | `get_weather` | Live weather (internet, off by default) | no | (data) |
@@ -78,6 +80,7 @@ not report whether that player reacted, so these are always `unverified`, and th
 | Tasks | "add buy milk to my tasks", "what are my tasks", "mark buy milk as done", "remove task 2" | "పాలు కొనాలి టాస్క్‌లో యాడ్ చేయి", "నా టాస్క్‌లు ఏంటి", "pani list lo milk add cheyyi", "buy milk task ayipoyindi" | "दूध लाना टास्क में जोड़ो", "मेरे टास्क क्या हैं", "task list mein doodh add karo" |
 | Web search | "search the web for chandrayaan 3", "google charminar" | "వెబ్ లో చార్మినార్ గురించి వెతుకు", "charminar gurinchi internet lo vetuku" | "ताजमहल के बारे में इंटरनेट पर खोजो", "internet pe taj mahal search karo" |
 | Gmail | "open gmail", "check my email", "open gmail in chrome" | "జీమెయిల్ ఓపెన్ చెయ్యి", "నా మెయిల్స్ చూపించు", "chrome lo gmail open cheyyi" | "जीमेल खोलो", "क्रोम में जीमेल खोलो", "gmail kholo" |
+| WhatsApp | "send a WhatsApp to Amma: I'll be late", "tell Ravi on WhatsApp that I'm coming", "save Amma's number 98765 43210" | "అమ్మకి వాట్సాప్‌లో నేను లేట్ అవుతాను అని పంపు", "amma ki whatsapp lo late avutha ani pampu", "అమ్మ నంబర్ 9876543210 సేవ్ చేయి" | "मम्मी को व्हाट्सएप पर भेजो कि मैं लेट हो जाऊँगा", "papa ko whatsapp karo ki ghar aa raha hoon" |
 | News | "what's the news today", "cricket news", "news about hyderabad", "telugu news" | "తాజా వార్తలు చెప్పు", "క్రికెట్ వార్తలు", "news cheppu" | "आज की खबरें सुनाओ", "क्रिकेट की खबरें", "aaj ki khabar sunao" |
 
 "Open YouTube and play a song" (one or two steps) becomes a single `youtube_play`. With no song
@@ -124,6 +127,35 @@ questions stay offline with the local model. Results are treated as untrusted da
 * "Send an email…" and "read my emails" are not matched either: KOCHERLA cannot read or send mail
   yet. That would need the Gmail API with your own Google sign-in (free, but a bigger step).
 * It uses the same "YouTube / Spotify / websites in your browser" permission (on by default).
+
+### WhatsApp
+
+* **Contacts.** Other apps cannot read WhatsApp's contact list, so KOCHERLA keeps its own, only on
+  this device: a name, other names you use for the person in any script ("అమ్మ, अम्मा, Mom"), and
+  the number. Add them on the **Contacts** page or by voice. A 10-digit number gets +91; other
+  countries start with +. "Ravi" finds "Ravi Kumar"; if two contacts match, KOCHERLA asks for the
+  full name instead of guessing. A name with no saved number fails at once, before any question.
+* **Sending.** KOCHERLA always asks first, reading the message back ("Shall I send “I'll be late”
+  to Amma on WhatsApp?"). On "yes" it opens the chat with WhatsApp's click-to-chat link
+  (`whatsapp://send?phone=…&text=…`), waits until the message is in that chat's typing box, and
+  clicks WhatsApp's own Send button through Windows UI Automation (the accessibility interface
+  screen readers use). If no Send button is found, it presses Enter in the typing box with
+  WhatsApp in front. It reports "sent" only when the message has left the typing box; it cannot
+  see whether it was delivered.
+* **When the command is unclear.** "Open WhatsApp and send hi to Amma" is one send, not "open the
+  app". With no message ("send a WhatsApp to Amma") KOCHERLA asks for the whole command again; with
+  no contact it can make out ("send hi to my WhatsApp", often a misheard name) it says that nothing
+  was sent. Such requests never go to the chat model, which is also told that it cannot act on the
+  device and must never claim that it sent, opened or played anything. (Measured 2026-12-22: before
+  this, gemma3 answered "send hi to my WhatsApp" with "I've just sent a message saying hi".)
+* **What it reads.** Only that typing box and the Send button. It does not read chat names,
+  messages or your WhatsApp contacts.
+* **Limits.** WhatsApp Desktop must be installed and signed in. If the number is not on WhatsApp,
+  the chat does not open and nothing is sent. Text only: no photos, files, groups or calls. The
+  Telugu and Hindi voices cannot read a Latin-script name, so save the name in your language too
+  (for example "అమ్మ") to hear it in the reply.
+* Talk about WhatsApp ("how do I use whatsapp", "my friend sent me a whatsapp yesterday") is not a
+  message. "Open whatsapp" opens the app (add it to your approved apps first).
 
 Numbers can be digits or words in all three languages ("యాభై", "पचास", "fifty").
 
@@ -217,6 +249,9 @@ honest estimate for new phrasings. Both sets were written by the developer and a
   Also a real brightness round trip (dims by 10, then restores).
 * `tests/unit/test_more_actions.py`: brightness, tasks, web search, news, Gmail and YouTube playback with fake
   device functions and a fake HTTP transport (no screen, browser or internet).
+* `tests/unit/test_whatsapp.py`: WhatsApp and contact commands in three languages, contact matching,
+  ask-first-then-send, "not sent" and "chat did not open" replies, and the Contacts API, with a fake
+  WhatsApp (nothing is opened or sent). The real send is checked by hand, because it messages a person.
 * `tests/integration/test_online.py` (`pytest -m online`; never in the default run or CI): **real**
   Wikipedia / DuckDuckGo searches in English, Telugu and Hindi, and real news feeds (top stories in
   all three languages, and a topic search).
@@ -235,6 +270,7 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 
 * Spotify playback control through the Spotify Web API (needs the user's own Spotify login; media
   keys work now).
+* WhatsApp: reading incoming messages, photos and files, groups, calls.
 * Reading and sending Gmail by voice (Gmail API with the user's own Google sign-in; sending would
   always ask first). Today KOCHERLA only opens the Gmail page.
 * News in the Good Morning routine (a "flash briefing"); news by category feeds rather than search.

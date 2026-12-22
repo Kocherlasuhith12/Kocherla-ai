@@ -81,6 +81,11 @@ def parse_intent(text: str) -> Intent | None:
     if m := NOTE.match(t):
         body = m.group("body").strip()
         return Intent("tool", "create_note", {"title": body[:60], "body": body})
+    from ..actions.commands import _app_in, gmail_intent, whatsapp_intent  # one app vocabulary for open and close
+
+    # a WhatsApp message can contain any words ("... is the shop open?", "what time is it"): first
+    if it := whatsapp_intent(text):
+        return it
     if m := CALC.match(t):
         expr = m.group("expr").replace("x", "*")
         if re.search(r"\d\s*[-+*/×÷^%]\s*\d", expr):
@@ -92,8 +97,6 @@ def parse_intent(text: str) -> Intent | None:
 
         return Intent("tool", "get_weather", {"city": extract_city(t),
                                               "day": "tomorrow" if TOMORROW.search(t) else "today"})
-    from ..actions.commands import _app_in, gmail_intent  # one app vocabulary for open and close
-
     if it := gmail_intent(t):  # before apps: "open gmail in chrome" opens Gmail, not just Chrome
         return it
     if OPEN_VERB.search(t):

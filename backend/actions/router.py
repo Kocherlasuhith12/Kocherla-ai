@@ -30,7 +30,7 @@ SPLIT = re.compile(r"\s*(?:,?\s*\band then\b|,?\s*\bthen\b|,?\s*\band also\b|,?\
 ACTION_HINT = re.compile(
     r"\b(open|launch|play|close|quit|set|turn|start|stop|pause|resume|skip|increase|decrease|raise|lower|mute|"
     r"unmute|search|show|put|switch|volume|sound|music|song|songs|timer|alarm|youtube|spotify|routine|mode|"
-    r"brightness|screen|dim|task|tasks|todo|google|news|headlines|varthalu|khabar|gmail|inbox|"
+    r"brightness|screen|dim|task|tasks|todo|google|news|headlines|varthalu|khabar|gmail|inbox|whatsapp|"
     r"pettu|cheyyi|chey|karo|kar do|chalao|lagao|bajao|band|kholo|penchu|tagginchu|aapu|vinipinchu)\b|"
     r"పెట్టు|చేయి|చెయ్యి|తెరువు|పెంచు|తగ్గించు|ఆపు|మూసేయి|వినిపించు|ఓపెన్|ప్లే|"
     r"करो|चलाओ|लगाओ|बजाओ|खोलो|बढ़ाओ|घटाओ|बंद|प्ले", re.I)
@@ -49,7 +49,8 @@ class RouteContext:
 
 
 # Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
-QUERY_TOOLS = {"media_play", "youtube_open", "youtube_play", "spotify_open", "web_search", "task_add", "news"}
+QUERY_TOOLS = {"media_play", "youtube_open", "youtube_play", "spotify_open", "web_search", "task_add", "news",
+               "whatsapp_send"}
 
 
 def _multi(text: str, ctx: RouteContext) -> Intent | None:

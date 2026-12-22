@@ -41,6 +41,14 @@ in your own browser or the Spotify app. Your search words then go to YouTube or 
 their privacy policies, as if you had typed them yourself. KOCHERLA itself sends nothing to them.
 This can be turned off (`youtube_enabled`, see docs/actions.md).
 
+**WhatsApp messages and contacts (when you ask).** Contacts you save (names, other names and phone
+numbers) are stored only in the local database, and are included in export and erase. A message is
+sent only after you confirm it, through your own WhatsApp Desktop app, and then travels under
+WhatsApp's own terms and privacy policy, as if you had typed it. To send it, KOCHERLA reads only
+the chat's typing box and the Send button through Windows UI Automation; it does not read your
+chats or WhatsApp contacts. In the local action history, a sent message keeps the contact's name
+and the message text, not the phone number; saving a contact by voice records the number you said.
+
 **Gmail (when you ask).** "Open Gmail" opens mail.google.com in your own browser, which uses
 your own Google sign-in. KOCHERLA sends nothing to Google and cannot read or send your mail. To
 check that the page opened, it looks at the browser window's title and keeps only a yes/no; the

@@ -424,6 +424,73 @@ async def delete_task(request: Request, tid: str):
     return {"deleted": svc(request).store.delete_task(tid)}
 
 
+# -- contacts (for WhatsApp; this device only) ---------------------------------------------------------
+class ContactIn(BaseModel):
+    name: str
+    phone: str
+    aliases: str = ""
+
+
+class ContactPatch(BaseModel):
+    name: str | None = None
+    phone: str | None = None
+    aliases: str | None = None
+
+
+def _contact_fields(name: str | None, phone: str | None, aliases: str | None) -> dict:
+    from ..actions import contacts
+
+    out: dict = {}
+    try:
+        if name is not None:
+            out["name"] = contacts.clean_name(name)
+        if phone is not None:
+            out["phone"] = contacts.normalise_phone(phone)
+    except contacts.ContactError as e:
+        raise HTTPException(400, str(e)) from None
+    if aliases is not None:
+        parts = [a.strip() for a in aliases.split(",") if a.strip()]
+        if len(parts) > 10 or any(len(a) > 60 for a in parts):
+            raise HTTPException(400, "up to 10 other names, each up to 60 characters")
+        out["aliases"] = ", ".join(parts)
+    return out
+
+
+@router.get("/contacts")
+async def list_contacts(request: Request):
+    return svc(request).store.list_contacts()
+
+
+@router.post("/contacts")
+async def add_contact(request: Request, body: ContactIn):
+    f = _contact_fields(body.name, body.phone, body.aliases)
+    store = svc(request).store
+    c = store.add_contact(f["name"], f["phone"], f.get("aliases", ""))
+    store.audit("contact_save", {"name": c["name"]}, "ok", "added from the Contacts page", True, "ui")
+    return c
+
+
+@router.patch("/contacts/{cid}")
+async def update_contact(request: Request, cid: str, body: ContactPatch):
+    store = svc(request).store
+    if store.get_contact(cid) is None:
+        raise HTTPException(404, "no such contact")
+    f = _contact_fields(body.name, body.phone, body.aliases)
+    c = store.update_contact(cid, **f)
+    store.audit("contact_save", {"name": c["name"]}, "ok", "edited on the Contacts page", True, "ui")
+    return c
+
+
+@router.delete("/contacts/{cid}")
+async def delete_contact(request: Request, cid: str):
+    store = svc(request).store
+    c = store.get_contact(cid)
+    ok = store.delete_contact(cid)
+    if ok and c:
+        store.audit("contact_delete", {"name": c["name"]}, "ok", "deleted on the Contacts page", True, "ui")
+    return {"deleted": ok}
+
+
 # -- routines and media ------------------------------------------------------------------------------
 @router.get("/routines")
 async def routines(request: Request):
