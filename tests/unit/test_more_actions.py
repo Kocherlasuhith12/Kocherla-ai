@@ -19,6 +19,8 @@ from backend.tools import online
 from backend.tools.registry import ToolRegistry
 from backend.voice.session import search_context
 
+_real_open_gmail = system.open_gmail  # taken before the conftest guard replaces it
+
 
 @pytest.fixture
 def reg(tmp_path):
@@ -118,7 +120,33 @@ CASES = [
     ("hindi news", "news", {"lang": "hi"}),
     # a news video on YouTube stays YouTube
     ("youtube lo telugu news pettu", "youtube_play", {"query": "telugu news"}),
+    # Gmail (opens the inbox page only)
+    ("open gmail", "gmail_open", {"browser": "default"}),
+    ("gmail", "gmail_open", {"browser": "default"}),
+    ("open my gmail", "gmail_open", {"browser": "default"}),
+    ("check my email", "gmail_open", {"browser": "default"}),
+    ("show my inbox", "gmail_open", {"browser": "default"}),
+    ("open gmail in chrome", "gmail_open", {"browser": "chrome"}),
+    ("open gmail in microsoft edge", "gmail_open", {"browser": "edge"}),
+    ("gmail open cheyyi", "gmail_open", {"browser": "default"}),
+    ("chrome lo gmail open cheyyi", "gmail_open", {"browser": "chrome"}),
+    ("naa mails chupinchu", "gmail_open", {"browser": "default"}),
+    ("జీమెయిల్ ఓపెన్ చెయ్యి", "gmail_open", {"browser": "default"}),
+    ("క్రోమ్ లో జీమెయిల్ తెరువు", "gmail_open", {"browser": "chrome"}),
+    ("నా మెయిల్స్ చూపించు", "gmail_open", {"browser": "default"}),
+    ("gmail kholo", "gmail_open", {"browser": "default"}),
+    ("जीमेल खोलो", "gmail_open", {"browser": "default"}),
+    ("क्रोम में जीमेल खोलो", "gmail_open", {"browser": "chrome"}),
+    ("मेरा ईमेल चेक करो", "gmail_open", {"browser": "default"}),
 ]
+
+
+@pytest.mark.parametrize("text,tool,args", [c for c in CASES if c[1] == "gmail_open"] + [
+    ("open chrome", "open_app", {"app": "chrome"}),  # Chrome alone is still the app
+])
+def test_gmail_routes_before_open_app(text, tool, args):
+    it = route_rules(text, RouteContext())
+    assert it is not None and it.tool == tool and it.args == args, (text, it)
 
 
 @pytest.mark.parametrize("text,tool,args", CASES)
@@ -134,6 +162,10 @@ def test_new_command_rules(text, tool, args):
     "i saw the news today and felt sad", "what is fake news", "is this news true", "i have good news",
     "which news channel is the best", "how do newspapers make money", "write a news article about cats",
     "శుభవార్త చెప్పు", "मैंने आज खबर देखी",
+    # talk about email, or other mail apps, is not "open Gmail"
+    "how do I create a gmail account", "what is gmail", "i sent a gmail to my boss", "send an email to ravi",
+    "write an email to my manager", "i got a mail from the bank", "forgot my gmail password", "open proton mail",
+    "read my emails", "జీమెయిల్ పాస్‌వర్డ్ మర్చిపోయాను", "मैंने ईमेल भेजा", "मेल खाता है",
 ])
 def test_conversation_is_not_an_action(text):
     assert parse_command(text) is None
@@ -339,6 +371,55 @@ def test_web_search_offline_and_empty(reg, monkeypatch):
     fake_http(monkeypatch, lambda r: httpx.Response(200, json={} if "duckduckgo" in r.url.host
                                                            else {"query": {"search": []}}))
     assert reg.request("web_search", {"query": "zzzz"})["code"] == "websearch_empty"
+
+
+# -- Gmail --------------------------------------------------------------------------------------------
+def test_gmail_opens_and_says_so_only_when_the_page_is_seen(reg, monkeypatch):
+    calls = []
+
+    def fake(browser="default"):
+        calls.append(browser)
+        return {"browser": browser, "label": "Chrome", "page_seen": seen, "verified": True,
+                "verification": "a Gmail window is showing" if seen else "Chrome is running, but..."}
+
+    monkeypatch.setattr(system, "open_gmail", fake)
+    seen = True
+    res = reg.request("gmail_open", {"browser": "chrome"})
+    assert res["status"] == "ok" and calls == ["chrome"]
+    assert phrases.phrase("gmail_open", res, "en") == "Opened Gmail in Chrome."
+    assert phrases.phrase("gmail_open", res, "te") == "క్రోమ్\u200cలో జీమెయిల్ తెరిచాను."
+    assert phrases.phrase("gmail_open", res, "hi") == "क्रोम में जीमेल खोल दिया।"
+    seen = False
+    res = reg.request("gmail_open", {})
+    assert calls[-1] == "default" and "couldn't see the page" in phrases.phrase("gmail_open", res, "en")
+    # only the fixed browser names are accepted
+    assert reg.request("gmail_open", {"browser": "cmd.exe"})["status"] == "error"
+    # the "open websites in my browser" permission turns it off
+    reg.store.set_setting("youtube_enabled", False)
+    res = reg.request("gmail_open", {})
+    assert res["code"] == "sites_off" and len(calls) == 2
+    assert "turned off" in phrases.phrase("gmail_open", res, "en")
+
+
+def test_open_gmail_uses_the_fixed_url_and_keeps_no_window_title(monkeypatch):
+    launched = []
+    monkeypatch.setattr(system, "IS_WINDOWS", True)
+    monkeypatch.setattr(system, "resolve_app", lambda app: r"C:\Chrome\chrome.exe" if app == "chrome" else None)
+    monkeypatch.setattr(system.subprocess, "Popen", lambda args, **k: launched.append(args))
+    monkeypatch.setattr(system, "_pids", lambda names: {42} if "chrome.exe" in names else set())
+    monkeypatch.setattr(system, "_top_windows",
+                        lambda: [(1, 42, "Inbox (3) - someone@example.com - Gmail - Google Chrome", "Chrome_WidgetWin_1")])
+    r = _real_open_gmail("chrome")
+    assert launched == [[r"C:\Chrome\chrome.exe", "https://mail.google.com/mail/"]]
+    assert r["verified"] and r["page_seen"] and "example.com" not in str(r)
+    # Chrome running but no Gmail window: opened, but not claimed as seen
+    monkeypatch.setattr(system, "_top_windows", lambda: [(1, 42, "New Tab - Google Chrome", "Chrome_WidgetWin_1")])
+    monkeypatch.setattr(system, "_wait", lambda pred, timeout, step=0.15: pred())
+    r = _real_open_gmail("chrome")
+    assert r["verified"] and not r["page_seen"]
+    with pytest.raises(system.ActionError) as e:
+        _real_open_gmail("edge")
+    assert e.value.code == "app_missing"
 
 
 # -- YouTube playback --------------------------------------------------------------------------------

@@ -89,6 +89,11 @@ P: dict[str, dict[str, str]] = {
                 "te": "స్పాటిఫైలో వెతికాను: {query}. ప్లే చేయడానికి ఒక పాట ఎంచుకో.",
                 "hi": "स्पॉटिफ़ाई में {query} खोज दिया। चलाने के लिए कोई गाना चुनिए।"},
     "spotify_home": {"en": "Opened Spotify.", "te": "స్పాటిఫై తెరిచాను.", "hi": "स्पॉटिफ़ाई खोल दिया।"},
+    "gmail": {"en": "Opened Gmail in {browser}.", "te": "{browser}\u200cలో జీమెయిల్ తెరిచాను.",
+              "hi": "{browser} में जीमेल खोल दिया।"},
+    "gmail_unseen": {"en": "I asked {browser} to open Gmail, but I couldn't see the page yet. Check your browser.",
+                     "te": "{browser}\u200cలో జీమెయిల్ తెరవమని చెప్పాను, కానీ పేజీ ఇంకా కనిపించలేదు. బ్రౌజర్ చూడు.",
+                     "hi": "{browser} में जीमेल खोलने को कहा, लेकिन पेज अभी दिखा नहीं। ब्राउज़र देखिए।"},
     "timer": {"en": "Timer set for {dur}.", "te": "{dur} టైమర్ పెట్టాను.", "hi": "{dur} का टाइमर लगा दिया।"},
     "alarm": {"en": "Alarm set for {time}.", "te": "{time}కి అలారం పెట్టాను.", "hi": "{time} का अलार्म लगा दिया।"},
     "now_playing": {"en": "Now playing: {track}.", "te": "ఇప్పుడు ప్లే అవుతున్న పాట: {track}.",
@@ -136,6 +141,10 @@ _PROVIDER = {"te": {"Google News": "గూగుల్ న్యూస్", "BBC
                     "BBC News": "బీబీసీ న్యూస్"},
              "hi": {"Google News": "गूगल न्यूज़", "BBC Hindi": "बीबीसी हिंदी", "BBC Telugu": "बीबीसी तेलुगु",
                     "BBC News": "बीबीसी न्यूज़"}}
+# the Telugu / Hindi voices cannot read "Chrome" in Latin script
+_BROWSER_NAME = {"Chrome": ("Chrome", "క్రోమ్", "क्रोम"), "Edge": ("Edge", "ఎడ్జ్", "एज"),
+                 "Firefox": ("Firefox", "ఫైర్‌ఫాక్స్", "फ़ायरफ़ॉक्स"), "Brave": ("Brave", "బ్రేవ్", "ब्रेव"),
+                 "your browser": ("your browser", "బ్రౌజర్", "ब्राउज़र")}
 _HI_NUM = ["एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ", "दस"]
 KEY_WORDS = {"play_pause": ("play/pause", "ప్లే లేదా పాజ్", "प्ले/पॉज़"), "next": ("next", "నెక్స్ట్", "अगला"),
              "previous": ("previous", "ముందటి", "पिछला"), "stop": ("stop", "స్టాప్", "स्टॉप")}
@@ -143,7 +152,7 @@ KEY_WORDS = {"play_pause": ("play/pause", "ప్లే లేదా పాజ�
 ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "app_missing", "app_disabled", "app_not_running",
                "youtube_off", "bad_args", "routine_unknown", "unsupported", "brightness_unsupported", "websearch_off",
                "websearch_offline", "websearch_empty", "youtube_not_found", "task_empty", "task_not_found",
-               "news_off", "news_offline", "news_empty"}
+               "news_off", "news_offline", "news_empty", "sites_off"}
 _YT_WHY = {"youtube_key_invalid": "it was not accepted", "youtube_quota": "today's free quota is used up",
            "youtube_offline": "YouTube could not be reached"}
 
@@ -164,7 +173,8 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         code = res.get("code", "")
         if code.startswith("weather_") or code in ERROR_CODES:
             return say(code, lang, error=res.get("error", ""),
-                       app=app_name((res.get("args") or {}).get("app", ""), lang))
+                       app=app_name((res.get("args") or {}).get("app") or (res.get("args") or {}).get("browser", ""),
+                                    lang))
         return say("tool_error", lang, error=res.get("error", ""))
     r = res.get("result") or {}
     if status == "unverified":
@@ -235,6 +245,10 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return news_phrase(r, lang)
     if tool == "spotify_open":
         return p("spotify", lang, query=r["query"]) if r.get("query") else p("spotify_home", lang)
+    if tool == "gmail_open":
+        b = _BROWSER_NAME.get(r.get("label", ""), (r.get("label", ""),) * 3)[_LANG_I.get(lang, 0)] or \
+            ("your browser", "బ్రౌజర్", "ब्राउज़र")[_LANG_I.get(lang, 0)]
+        return p("gmail" if r.get("page_seen") else "gmail_unseen", lang, browser=b)
     if tool == "set_timer":
         return p("timer", lang, dur=duration(r.get("minutes", 0), lang))
     if tool == "set_alarm":

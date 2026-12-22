@@ -46,6 +46,7 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `web_search` | Looks something up on Wikipedia (your language first, then English) and DuckDuckGo Instant Answers. Internet, off by default | no | (data) |
 | `news` | Reads the latest 5 headlines (top stories, or about a topic) in English, Telugu or Hindi, as published, with links in the chat. Google News RSS, or BBC News when Google cannot be reached. Internet, off by default | no | (data) |
 | `spotify_open` | Opens Spotify search in the Spotify app (or on the web) | no | Spotify (or the browser) is seen running |
+| `gmail_open` | Opens Gmail (`https://mail.google.com/mail/`) in your default browser, or in Chrome or Edge when you name it. It only opens the page: your browser keeps your own Google sign-in, and KOCHERLA never reads or sends mail | no | the browser is seen running; the reply says "Opened Gmail" only when a window whose title shows Gmail (or Google's sign-in page) appears. The title itself is not stored, because it can contain your email address |
 | `set_timer`, `set_alarm` | Timers and alarms, announced by voice when due | no | saved in the local reminder list |
 | `run_routine` | Runs a routine | **yes** if any step needs it, asked once | each step is verified on its own |
 | `get_weather` | Live weather (internet, off by default) | no | (data) |
@@ -76,7 +77,7 @@ not report whether that player reacted, so these are always `unverified`, and th
 | Brightness | "set brightness to 70", "dim the screen" | "బ్రైట్‌నెస్ పెంచు", "brightness takkuva cheyyi" | "ब्राइटनेस कम करो", "brightness 50 karo" |
 | Tasks | "add buy milk to my tasks", "what are my tasks", "mark buy milk as done", "remove task 2" | "పాలు కొనాలి టాస్క్‌లో యాడ్ చేయి", "నా టాస్క్‌లు ఏంటి", "pani list lo milk add cheyyi", "buy milk task ayipoyindi" | "दूध लाना टास्क में जोड़ो", "मेरे टास्क क्या हैं", "task list mein doodh add karo" |
 | Web search | "search the web for chandrayaan 3", "google charminar" | "వెబ్ లో చార్మినార్ గురించి వెతుకు", "charminar gurinchi internet lo vetuku" | "ताजमहल के बारे में इंटरनेट पर खोजो", "internet pe taj mahal search karo" |
-
+| Gmail | "open gmail", "check my email", "open gmail in chrome" | "జీమెయిల్ ఓపెన్ చెయ్యి", "నా మెయిల్స్ చూపించు", "chrome lo gmail open cheyyi" | "जीमेल खोलो", "क्रोम में जीमेल खोलो", "gmail kholo" |
 | News | "what's the news today", "cricket news", "news about hyderabad", "telugu news" | "తాజా వార్తలు చెప్పు", "క్రికెట్ వార్తలు", "news cheppu" | "आज की खबरें सुनाओ", "क्रिकेट की खबरें", "aaj ki khabar sunao" |
 
 "Open YouTube and play a song" (one or two steps) becomes a single `youtube_play`. With no song
@@ -112,6 +113,17 @@ questions stay offline with the local model. Results are treated as untrusted da
   refused.
 * Known limits: some Telugu and Hindi headlines contain English words ("KCR:"), which the
   Telugu/Hindi voice may skip. Five long headlines take about a minute to read; say "stop" to end.
+
+### Gmail
+
+* "Open Gmail", "check my email", "show my inbox" open the Gmail page. Naming a browser ("in
+  chrome", "chrome lo", "क्रोम में", "in edge") opens it there; otherwise the default browser is used.
+  "Open chrome" alone still opens just Chrome.
+* Other mail services ("open proton mail") and talk about email ("how do I create a gmail
+  account", "I sent a mail to my boss", "forgot my gmail password") are not matched.
+* "Send an email…" and "read my emails" are not matched either: KOCHERLA cannot read or send mail
+  yet. That would need the Gmail API with your own Google sign-in (free, but a bigger step).
+* It uses the same "YouTube / Spotify / websites in your browser" permission (on by default).
 
 Numbers can be digits or words in all three languages ("యాభై", "पचास", "fifty").
 
@@ -152,7 +164,7 @@ not have a routine editor yet.
 | Setting | Default | Where |
 |---|---|---|
 | Apps KOCHERLA may open/close | Notepad, Calculator | Tools & Permissions (the existing app list) |
-| YouTube / Spotify links in your browser | on | `PUT /api/tools/settings {"youtube_enabled": false}` |
+| YouTube / Spotify / Gmail links in your browser | on | `PUT /api/tools/settings {"youtube_enabled": false}` |
 | Live weather (internet) | off | Tools & Permissions |
 | Web search (internet) | off | Tools & Permissions |
 | News headlines (internet) | off | Tools & Permissions |
@@ -203,7 +215,7 @@ honest estimate for new phrasings. Both sets were written by the developer and a
   round trip (restored afterwards), real audio playback with verified pause/resume/next/stop,
   opening and closing Notepad (skipped if you have Notepad open), all with the network blocked.
   Also a real brightness round trip (dims by 10, then restores).
-* `tests/unit/test_more_actions.py`: brightness, tasks, web search, news and YouTube playback with fake
+* `tests/unit/test_more_actions.py`: brightness, tasks, web search, news, Gmail and YouTube playback with fake
   device functions and a fake HTTP transport (no screen, browser or internet).
 * `tests/integration/test_online.py` (`pytest -m online`; never in the default run or CI): **real**
   Wikipedia / DuckDuckGo searches in English, Telugu and Hindi, and real news feeds (top stories in
@@ -223,6 +235,8 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 
 * Spotify playback control through the Spotify Web API (needs the user's own Spotify login; media
   keys work now).
+* Reading and sending Gmail by voice (Gmail API with the user's own Google sign-in; sending would
+  always ask first). Today KOCHERLA only opens the Gmail page.
 * News in the Good Morning routine (a "flash briefing"); news by category feeds rather than search.
 * A UI editor for routines and music folders, and a switch for the LLM router (API only for now).
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI

@@ -340,6 +340,39 @@ def _app_in(text: str) -> str | None:
     return None
 
 
+# -- Gmail: open the inbox in the browser (it never reads or sends mail) --
+GMAIL_N = r"(?:\bg\s?-?\s?mail\b|జీ\s*మెయిల్|జీమెయిల్|जी\s*मेल|जीमेल)"
+# "my email", "check email", "inbox": only with an open/show/check verb, and never another provider
+MAIL_N = (r"(?:\b(?:e-?mails?|mails?|inbox)\b|ఈ-?మెయిల్స్?|ఈమెయిల్స్?|ఈ\s*మెయిల్స్?|మెయిల్స్?|మెయిల్|"
+          r"ఇన్‌?బాక్స్|ईमेल|ई-मेल|मेल|इनबॉक्स)")
+MAIL_OTHER = r"\b(?:proton|outlook|yahoo|hotmail|zoho|thunderbird)\b|ప్రోటాన్|औटलुक|आउटलुक"
+GMAIL_V = (r"\b(?:open|launch|start|show|check|go to|take me to|bring up|pull up|kholo|khol do|kholiye|dikhao|"
+           r"dikha do|chupinchu|choopinchu|chupinchandi|chudu|chuddam|open cheyyi|open chey|open karo|teruvu|"
+           r"check cheyyi|check chey|check karo|dekho|dekhna)\b|ఓపెన్|తెరువు|తెరవు|చూపించు|చూపించండి|చూడు|చెక్|"
+           r"खोलो|खोल दो|खोलिए|दिखाओ|दिखा दो|चेक करो|देखो|ओपन")
+# talk about email, or another action that mentions it, is not a request to open the inbox
+GMAIL_TALK = re.compile(r"\b(?:account|password|send|sent|write|wrote|compose|reply|replied|delete|deleted|forward|"
+                        r"create|sign up|signup|got|received|address|read|draft|add|task|tasks|todo|to-do|remind|"
+                        r"note|bhejo|bhej|pampu|pampinchu|rayi|raasi)\b|పాస్‌?వర్డ్|అకౌంట్|పంపు|పంపించు|రాయి|"
+                        r"పంపాను|पासवर्ड|अकाउंट|भेजो|भेज|भेजा|लिखो|मिला", re.I)
+_EDGE = r"\b(?:microsoft\s+)?edge\b|ఎడ్జ్|एज"
+
+
+def gmail_intent(text: str) -> Intent | None:
+    """'open gmail', 'check my email', 'chrome lo gmail open cheyyi', 'जीमेल खोलो' -> gmail_open(browser)."""
+    t = text.strip().rstrip("?.!। ").strip()
+    if not t or len(t.split()) > 12 or SITE_QUESTION.search(t) or GMAIL_TALK.search(t):
+        return None
+    gmail = re.search(GMAIL_N, t, re.I)
+    if not gmail and not (re.search(MAIL_N, t, re.I) and not re.search(MAIL_OTHER, t, re.I)):
+        return None
+    if not re.search(GMAIL_V, t, re.I) and not (gmail and re.fullmatch(rf"\s*(?:my\s+)?{GMAIL_N}\s*", t, re.I)):
+        return None
+    app = _app_in(t)
+    browser = "chrome" if app == "chrome" else "edge" if app == "edge" or re.search(_EDGE, t, re.I) else "default"
+    return Intent("tool", "gmail_open", {"browser": browser})
+
+
 def _default_song_query(text: str) -> str:
     """'play a song on youtube' names no song: pick by the language the request was made in."""
     if re.search(r"[\u0C00-\u0C7F]", text) or re.search(
@@ -449,6 +482,10 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
             re.search(TASK_LIST_V, t, re.I) or re.fullmatch(
                 rf"(?:my|naa|na|mere|నా|मेरे)?\s*{TASK_N}[\s.!?।]*", t, re.I)):
         return Intent("tool", "task_list")
+
+    # Gmail (also checked in parse_intent, before "open chrome" can take "open gmail in chrome")
+    if it := gmail_intent(t):
+        return it
 
     # YouTube / Spotify (before local music: "play X on youtube")
     for noun, tool in ((YT_N, "youtube_open"), (SP_N, "spotify_open")):

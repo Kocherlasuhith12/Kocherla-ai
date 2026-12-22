@@ -92,9 +92,11 @@ def parse_intent(text: str) -> Intent | None:
 
         return Intent("tool", "get_weather", {"city": extract_city(t),
                                               "day": "tomorrow" if TOMORROW.search(t) else "today"})
-    if OPEN_VERB.search(t):
-        from ..actions.commands import _app_in  # one app vocabulary for open and close
+    from ..actions.commands import _app_in, gmail_intent  # one app vocabulary for open and close
 
+    if it := gmail_intent(t):  # before apps: "open gmail in chrome" opens Gmail, not just Chrome
+        return it
+    if OPEN_VERB.search(t):
         app = _app_in(t)
         if app:
             return Intent("tool", "open_app", {"app": app})

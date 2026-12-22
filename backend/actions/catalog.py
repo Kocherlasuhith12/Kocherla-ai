@@ -119,6 +119,12 @@ class DeviceActions:
             raise ToolError("Opening media sites is turned off.", "youtube_off")
         return system.spotify_open(query)
 
+    def gmail_open(self, browser: str = "default") -> dict:
+        # Same "open websites in my browser, only when asked" permission as YouTube and Spotify.
+        if not self.reg.youtube_enabled:
+            raise ToolError("Opening websites in your browser is turned off.", "sites_off")
+        return system.open_gmail(browser)
+
     # -- screen brightness -------------------------------------------------------------
     def brightness_set(self, level: int) -> dict:
         return system.set_brightness(level)
@@ -282,6 +288,10 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
              {"query": query}, d.youtube_open, verifies=True, online=True, category="online"),
         Tool("spotify_open", "Open Spotify search results in the Spotify app or on the web",
              {"query": query}, d.spotify_open, verifies=True, online=True, category="online"),
+        Tool("gmail_open", "Open Gmail (the user's inbox) in the default browser, Chrome or Edge. It only opens "
+             "the page; it does not read or send email", {"browser": {"type": "string",
+                                                                    "enum": ["default", *system.BROWSERS]}},
+             d.gmail_open, verifies=True, online=True, category="online"),
         Tool("brightness_set", "Set the screen brightness to a percentage (built-in laptop screens)",
              {"level": {"type": "integer", "minimum": 0, "maximum": 100}}, d.brightness_set,
              verifies=True, category="system"),

@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Applies to KOCHERLA AI for Windows, version 0.x. Last updated 2026-12-21.*
+*Applies to KOCHERLA AI for Windows, version 0.x. Last updated 2026-12-22.*
 
 KOCHERLA AI is designed so that your voice, conversations and personal information never
 leave your computer.
@@ -40,6 +40,12 @@ against pinned checksums.
 in your own browser or the Spotify app. Your search words then go to YouTube or Spotify, under
 their privacy policies, as if you had typed them yourself. KOCHERLA itself sends nothing to them.
 This can be turned off (`youtube_enabled`, see docs/actions.md).
+
+**Gmail (when you ask).** "Open Gmail" opens mail.google.com in your own browser, which uses
+your own Google sign-in. KOCHERLA sends nothing to Google and cannot read or send your mail. To
+check that the page opened, it looks at the browser window's title and keeps only a yes/no; the
+title, which can contain your email address, is not stored or logged. The same setting as
+YouTube turns this off.
 
 **Playing a YouTube video (optional, needs your own key).** If you save a YouTube Data API key
 in Tools & Permissions, "play … on YouTube" first sends the search words, your key, and the

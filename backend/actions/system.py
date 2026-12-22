@@ -371,6 +371,50 @@ def open_url(url: str) -> dict:
     return {"url": url, "verified": ok, "verification": note}
 
 
+GMAIL_URL = "https://mail.google.com/mail/"
+BROWSERS = ("chrome", "edge")  # browsers that can be named: "open gmail in chrome"
+# The tab title of Gmail (inbox: "Inbox (3) - ... - Gmail") or of Google's sign-in page.
+# Only a yes/no is kept: the title can hold the user's email address.
+_GMAIL_TITLE = re.compile(r"\bgmail\b|google accounts|sign in", re.I)
+
+
+def _title_seen(proc_names: tuple[str, ...], pattern: re.Pattern) -> bool:
+    pids = _pids(proc_names)
+    return any(pid in pids and pattern.search(title) for _, pid, title, _ in _top_windows())
+
+
+def open_gmail(browser: str = "default") -> dict:
+    """Open the Gmail web app (a fixed https URL) in the default browser, Chrome or Edge.
+
+    It only opens the page: the browser keeps the user's own Google sign-in, and KOCHERLA
+    never sees the inbox. Verification looks for a browser window whose title shows Gmail
+    (or Google's sign-in page); the title itself is not stored.
+    """
+    if not IS_WINDOWS:
+        raise ActionError("opening links is implemented for Windows only", "unsupported")
+    if browser in BROWSERS:
+        spec, exe = APPS[browser], resolve_app(browser)
+        if exe is None:
+            raise ActionError(f"{spec.label} is not installed on this computer", "app_missing")
+        subprocess.Popen([exe, GMAIL_URL], close_fds=True)  # noqa: S603 - allowlisted exe, fixed https URL, no shell
+        label, procs = spec.label, spec.processes
+    else:
+        exe = default_browser_exe()
+        os.startfile(GMAIL_URL)  # type: ignore[attr-defined]  # noqa: S606 - fixed https URL
+        stem = Path(exe).stem if exe else ""
+        label = {"chrome": "Chrome", "msedge": "Edge", "firefox": "Firefox", "brave": "Brave"}.get(
+            stem.lower(), stem or "your browser")
+        procs = (Path(exe).name,) if exe else ()
+    if not procs:
+        return {"browser": browser, "label": label, "page_seen": False, "verified": False,
+                "verification": "the default browser could not be identified"}
+    running = _wait(lambda: bool(_pids(procs)), 8)
+    seen = running and _wait(lambda: _title_seen(procs, _GMAIL_TITLE), 12, step=0.4)
+    note = ("a Gmail window is showing" if seen else
+            f"{label} is running, but a Gmail window was not seen yet" if running else f"{label} was not seen running")
+    return {"browser": browser, "label": label, "page_seen": seen, "verified": running, "verification": note}
+
+
 def youtube_url(query: str) -> str:
     q = query.strip()
     return f"https://www.youtube.com/results?search_query={quote_plus(q)}" if q else "https://www.youtube.com/"
