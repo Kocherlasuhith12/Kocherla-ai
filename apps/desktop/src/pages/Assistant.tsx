@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Orb } from '../components/Orb'
 import { api, type ModelInfo, type Status } from '../lib/api'
-import { t, type UiLang } from '../lib/i18n'
+import { t, useT, type UiLang } from '../lib/i18n'
 import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
 
 interface Line {
@@ -65,6 +65,11 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
   const scroller = useRef<HTMLDivElement>(null)
   const pttDown = useRef(false)
   const pendingLinks = useRef<Link[] | null>(null)
+  const L = useT()
+  const Lr = useRef(L) // the voice event handler is created once; it reads the current language here
+  useEffect(() => {
+    Lr.current = L
+  }, [L])
 
   const push = (l: Omit<Line, 'id'>) => setLines((ls) => [...ls.slice(-60), { ...l, id: ++lineId }])
   const appendAssistant = (delta: string) =>
@@ -107,7 +112,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         break
       }
       case 'wake':
-        push({ role: 'system', text: `Wake phrase detected (“${e.heard}”)` })
+        push({ role: 'system', text: Lr.current('Wake phrase detected (“{heard}”)', { heard: String(e.heard) }) })
         break
       case 'confirm_required':
         setPending({ action_id: e.action_id as string, summary: e.summary as string, risk: e.risk as string })
@@ -119,13 +124,13 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         break
       }
       case 'memory_saved':
-        push({ role: 'system', text: `Saved to memory: ${(e.memory as { text: string }).text}` })
+        push({ role: 'system', text: Lr.current('Saved to memory: {text}', { text: (e.memory as { text: string }).text }) })
         break
       case 'notice':
         setNotices((n) => [...n.slice(-4), e.message as string])
         break
       case 'interrupted':
-        push({ role: 'system', text: e.reason === 'barge_in' ? 'Interrupted by your voice' : 'Stopped' })
+        push({ role: 'system', text: e.reason === 'barge_in' ? Lr.current('Interrupted by your voice') : Lr.current('Stopped') })
         break
       case 'error':
         setError(`${e.where}: ${e.message}`)
@@ -248,14 +253,14 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
 
   const hint =
     state === 'speaking'
-      ? 'Talk or press Stop to interrupt'
+      ? L('Talk or press Stop to interrupt')
       : state === 'listening'
-        ? 'Go ahead, I’m listening'
+        ? L('Go ahead, I’m listening')
         : micOn && wake
-          ? 'Or hold Space to talk'
+          ? L('Or hold Space to talk')
           : micOn
-            ? 'Hold Space to talk'
-            : 'Your voice stays on this device'
+            ? L('Hold Space to talk')
+            : L('Your voice stays on this device')
 
   return (
     <div className="flex h-full min-h-0 flex-col lg:flex-row">
@@ -278,7 +283,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-kumkum opacity-75" />
                 <span className="relative inline-flex size-1.5 rounded-full bg-kumkum" />
               </span>
-              {t('mic_on', uiLang)} · audio stays on this device
+              {t('mic_on', uiLang)} · {L('audio stays on this device')}
             </p>
           )}
         </div>
@@ -293,21 +298,21 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
             onPointerDown={() => client.current?.pttStart()}
             onPointerUp={() => client.current?.pttEnd()}
             onPointerLeave={() => client.current?.pttEnd()}
-            title="Hold to talk (or hold Space)"
+            title={L('Hold to talk (or hold Space)')}
           >
-            Hold to talk
+            {L('Hold to talk')}
           </button>
           <button
             className="btn-ghost !px-5 !py-2.5"
             disabled={state !== 'thinking' && state !== 'speaking'}
             onClick={() => client.current?.interrupt()}
           >
-            <StopIcon /> Stop
+            <StopIcon /> {L('Stop')}
           </button>
         </div>
 
         <div className="relative flex flex-wrap items-center justify-center gap-2.5 text-sm">
-          <div className="flex rounded-full border border-line bg-contrast/[0.03] p-1" role="radiogroup" aria-label="Conversation language">
+          <div className="flex rounded-full border border-line bg-contrast/[0.03] p-1" role="radiogroup" aria-label={L('Conversation language')}>
             {LANGS.map((l) => (
               <button
                 key={l.id}
@@ -318,7 +323,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
                   language === l.id ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg'
                 }`}
               >
-                {l.label}
+                {l.id === 'auto' ? L('Auto') : l.label}
               </button>
             ))}
           </div>
@@ -337,13 +342,13 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
 
         {speechMissing && (
           <p className="relative max-w-md text-center text-sm text-saffron">
-            The speech recognition model is not installed. Open <b>AI Models → Speech</b> to download it, or type below.
+            {L('The speech recognition model is not installed. Open AI Models → Speech models to download it, or type below.')}
           </p>
         )}
         {connLost && (
           <p role="status" className="relative inline-flex items-center gap-2 text-sm text-saffron">
             <span className="size-2 animate-pulse rounded-full bg-saffron" />
-            Reconnecting to the local KOCHERLA service…
+            {L('Reconnecting to the local KOCHERLA service…')}
           </p>
         )}
         {error && (
@@ -361,7 +366,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
       {/* Conversation column */}
       <section className="flex min-h-0 w-full flex-col border-t border-line bg-surface/60 lg:w-[440px] lg:border-l lg:border-t-0">
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-          <select className="input !w-auto flex-1 !rounded-full !py-1.5" value={model} onChange={(e) => setModel(e.target.value)} aria-label="Model">
+          <select className="input !w-auto flex-1 !rounded-full !py-1.5" value={model} onChange={(e) => setModel(e.target.value)} aria-label={L('Model')}>
             {models
               // Models that read their reasoning aloud are not offered for voice.
               .filter((m) => !status?.voice_excluded_models?.includes(m.id))
@@ -372,26 +377,26 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
                 </option>
               ))}
           </select>
-          <label className="flex items-center gap-1.5 text-xs tabular-nums text-muted" title="Speech speed">
+          <label className="flex items-center gap-1.5 text-xs tabular-nums text-muted" title={L('Speech speed')}>
             {speed.toFixed(1)}×
             <input type="range" min={0.7} max={1.4} step={0.1} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-16 accent-teal" />
           </label>
           <button
             className="btn-ghost !px-3 !py-1.5"
-            title="New conversation"
+            title={L('New conversation')}
             onClick={() => {
               client.current?.send({ type: 'new_conversation' })
               setLines([])
             }}
           >
-            <PlusIcon /> New
+            <PlusIcon /> {L('New')}
           </button>
         </div>
 
         <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
           {lines.length === 0 && (
             <div className="mt-8 space-y-3 text-center">
-              <p className="label">Try saying</p>
+              <p className="label">{L('Try saying')}</p>
               {['“Hey Kocherla, what time is it?”', '“హే కొచ్చెర్ల, కృత్రిమ మేధస్సు అంటే ఏమిటి?”', '“हे कोचेर्ला, मुझे एक कहानी सुनाओ”'].map((s) => (
                 <p key={s} className="indic mx-auto w-fit rounded-full border border-line bg-contrast/[0.02] px-4 py-1.5 text-sm text-muted">
                   {s}
@@ -436,12 +441,12 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         </div>
 
         {pending && (
-          <div className="fade-up m-3 rounded-2xl border border-saffron/35 bg-saffron/[0.07] p-4 text-sm" role="alertdialog" aria-label="Confirm action">
-            <p className="font-medium text-saffron">Confirmation needed ({pending.risk})</p>
+          <div className="fade-up m-3 rounded-2xl border border-saffron/35 bg-saffron/[0.07] p-4 text-sm" role="alertdialog" aria-label={L('Confirm action')}>
+            <p className="font-medium text-saffron">{L('Confirmation needed ({risk})', { risk: L(pending.risk) })}</p>
             <p className="mt-1 text-fg">{pending.summary}</p>
             <div className="mt-3 flex gap-2">
               <button className="btn-primary" onClick={() => client.current?.send({ type: 'confirm', action_id: pending.action_id, approve: true })}>
-                Allow
+                {L('Allow')}
               </button>
               <button
                 className="btn-ghost"
@@ -450,7 +455,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
                   setPending(null)
                 }}
               >
-                Deny
+                {L('Deny')}
               </button>
             </div>
           </div>
@@ -469,17 +474,17 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               placeholder={t('type_here', uiLang)}
-              aria-label="Message"
+              aria-label={L('Message')}
             />
-            <button className="btn-primary !size-9 !p-0" type="submit" disabled={!typed.trim()} aria-label="Send" title="Send">
+            <button className="btn-primary !size-9 !p-0" type="submit" disabled={!typed.trim()} aria-label={L('Send')} title={L('Send')}>
               <SendIcon />
             </button>
           </div>
         </form>
         {lastMetrics && (
           <p className="px-5 pb-3 text-[11px] text-subtle">
-            Last turn: {String(lastMetrics.provider ?? '')} {String(lastMetrics.model ?? '')}
-            {lastMetrics.turn_s != null && ` · total ${lastMetrics.turn_s}s`}
+            {L('Last turn:')} {String(lastMetrics.provider ?? '')} {String(lastMetrics.model ?? '')}
+            {lastMetrics.turn_s != null && ` · ${L('total {s} s', { s: String(lastMetrics.turn_s) })}`}
           </p>
         )}
       </section>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, fmtTime, type Status } from '../lib/api'
+import { api, type Status } from '../lib/api'
+import { useFmt, useT } from '../lib/i18n'
 import { Empty, ErrorText, Section, Stat } from '../components/ui'
 
 interface Snapshot {
@@ -23,9 +24,9 @@ interface Summary {
   errors: { ts: number; where: string; message: string }[]
 }
 
-const NA = <span className="text-sm font-normal text-subtle">not measured</span>
-
 export function SystemPage() {
+  const L = useT()
+  const f = useFmt()
   const [s, setS] = useState<Snapshot | null>(null)
   const [m, setM] = useState<Summary | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -38,59 +39,60 @@ export function SystemPage() {
     const id = setInterval(tick, 2000)
     return () => clearInterval(id)
   }, [])
+  const NA = <span className="text-sm font-normal text-subtle">{L('not measured')}</span>
   const block = (k: string) => m?.[k] as StatBlock
   const fmt = (b: StatBlock, unit = 's') => (b ? `${b.median}${unit}` : NA)
   return (
     <div className="space-y-6">
       <ErrorText error={err} />
-      <Section title="This computer" subtitle="Live values, refreshed every 2 seconds.">
+      <Section title={L('This computer')} subtitle={L('Live values, refreshed every 2 seconds.')}>
         {!s ? (
-          <Empty>Measuring…</Empty>
+          <Empty>{L('Measuring…')}</Empty>
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               <Stat label="CPU" value={`${s.cpu_percent.toFixed(0)}%`} />
-              <Stat label="RAM used" value={`${s.ram_used_percent.toFixed(0)}%`} hint={`${s.ram_total_gb} GB total`} />
-              <Stat label="RAM free" value={`${s.ram_available_gb} GB`} />
-              <Stat label="Battery" value={s.battery_percent != null ? `${s.battery_percent}%${s.plugged_in ? ' ⚡' : ''}` : NA} />
-              <Stat label="KOCHERLA process" value={`${s.kocherla_rss_mb} MB`} hint="Includes loaded speech models" />
-              <Stat label="Inference engine" value={s.inference_engine_rss_mb != null ? `${(s.inference_engine_rss_mb / 1024).toFixed(2)} GB` : NA} hint="Resident memory of Ollama / llama.cpp processes" />
+              <Stat label={L('RAM used')} value={`${s.ram_used_percent.toFixed(0)}%`} hint={L('{n} GB total', { n: s.ram_total_gb })} />
+              <Stat label={L('RAM free')} value={`${s.ram_available_gb} GB`} />
+              <Stat label={L('Battery')} value={s.battery_percent != null ? `${s.battery_percent}%${s.plugged_in ? ' ⚡' : ''}` : NA} />
+              <Stat label={L('KOCHERLA process')} value={`${s.kocherla_rss_mb} MB`} hint={L('Includes loaded speech models')} />
+              <Stat label={L('Inference engine')} value={s.inference_engine_rss_mb != null ? `${(s.inference_engine_rss_mb / 1024).toFixed(2)} GB` : NA} hint={L('Resident memory of Ollama / llama.cpp processes')} />
               <Stat label="iGPU" value={NA} hint={s.gpu.reason} />
-              <Stat label="Speech models loaded" value={s.stt_loaded.length ? s.stt_loaded.join(', ') : 'none'} />
+              <Stat label={L('Speech models loaded')} value={s.stt_loaded.length ? s.stt_loaded.join(', ') : L('none')} />
             </div>
-            <div className="mt-4 flex h-16 items-end gap-1" aria-label="Per-core CPU usage">
+            <div className="mt-4 flex h-16 items-end gap-1" aria-label={L('Per-core CPU usage')}>
               {s.cpu_per_core.map((c, i) => (
                 <div key={i} className="flex-1 rounded-t bg-gradient-to-t from-teal/40 to-saffron/80" style={{ height: `${Math.max(3, c)}%` }} title={`core ${i}: ${c}%`} />
               ))}
             </div>
             <p className="mt-3 text-xs text-subtle">
-              Loaded LLMs:{' '}
+              {L('Loaded LLMs:')}{' '}
               {s.inference.loaded?.length
-                ? s.inference.loaded.map((l) => `${l.model} (ctx ${l.context}, unloads ${new Date(l.expires_at).toLocaleTimeString()})`).join('; ')
-                : 'none'}
+                ? s.inference.loaded.map((l) => `${l.model} (ctx ${l.context}, ${L('unloads {time}', { time: new Date(l.expires_at).toLocaleTimeString() })})`).join('; ')
+                : L('none')}
             </p>
           </>
         )}
       </Section>
-      <Section title="Voice pipeline latency" subtitle={`Medians over the last ${m?.turns ?? 0} measured turns. Nothing is shown until something has been measured.`}>
+      <Section title={L('Voice pipeline latency')} subtitle={L('Medians over the last {n} measured turns. Nothing is shown until something has been measured.', { n: m?.turns ?? 0 })}>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <Stat label="Speech → text" value={fmt(block('stt_s'))} hint="Whisper processing time" />
-          <Stat label="STT real-time factor" value={fmt(block('stt_rtf'), '×')} />
-          <Stat label="LLM first token" value={fmt(block('llm_ttft_s'))} />
-          <Stat label="Tokens / second" value={fmt(block('tokens_per_s'), '')} />
-          <Stat label="End of speech → first audio" value={fmt(block('first_audio_s'))} />
-          <Stat label="TTS real-time factor" value={fmt(block('tts_rtf'), '×')} />
-          <Stat label="Whole turn" value={fmt(block('turn_s'))} />
+          <Stat label={L('Speech → text')} value={fmt(block('stt_s'))} hint={L('Whisper processing time')} />
+          <Stat label={L('STT real-time factor')} value={fmt(block('stt_rtf'), '×')} />
+          <Stat label={L('LLM first token')} value={fmt(block('llm_ttft_s'))} />
+          <Stat label={L('Tokens / second')} value={fmt(block('tokens_per_s'), '')} />
+          <Stat label={L('End of speech → first audio')} value={fmt(block('first_audio_s'))} />
+          <Stat label={L('TTS real-time factor')} value={fmt(block('tts_rtf'), '×')} />
+          <Stat label={L('Whole turn')} value={fmt(block('turn_s'))} />
         </div>
       </Section>
-      <Section title="Recent errors">
+      <Section title={L('Recent errors')}>
         {!m?.errors.length ? (
-          <Empty>No errors recorded.</Empty>
+          <Empty>{L('No errors recorded.')}</Empty>
         ) : (
           <ul className="space-y-1 text-sm">
             {m.errors.map((e, i) => (
               <li key={i} className="text-kumkum">
-                <span className="text-subtle">{fmtTime(e.ts)} · {e.where}:</span> {e.message}
+                <span className="text-subtle">{f.dateTime(e.ts)} · {e.where}:</span> {e.message}
               </li>
             ))}
           </ul>
@@ -122,7 +124,11 @@ interface Audit {
   origin: string
 }
 
+const STATUSES = ['ok', 'error', 'rejected', 'pending_confirmation', 'declined', 'expired', 'setting', 'unverified']
+
 export function ToolsPage() {
+  const L = useT()
+  const f = useFmt()
   const [info, setInfo] = useState<ToolsInfo | null>(null)
   const [audit, setAudit] = useState<Audit[]>([])
   const [folder, setFolder] = useState('')
@@ -141,14 +147,15 @@ export function ToolsPage() {
       setErr(e instanceof Error ? e.message : String(e))
     }
   }
+  const online = <span className="chip border-saffron/40 text-saffron">{L('uses the internet')}</span>
   return (
     <div className="space-y-6">
       <ErrorText error={err} />
-      <Section title="Permissions" subtitle="KOCHERLA cannot run shell commands. It can only use the tools below, inside the limits you set here.">
+      <Section title={L('Permissions')} subtitle={L('KOCHERLA cannot run shell commands. It can only use the tools below, inside the limits you set here.')}>
         {info && (
           <div className="grid gap-6 md:grid-cols-2">
             <div>
-              <p className="label mb-2">Applications it may open</p>
+              <p className="label mb-2">{L('Applications it may open')}</p>
               {info.available_apps.map((a) => (
                 <label key={a} className="flex items-center gap-2 py-1 text-sm">
                   <input
@@ -162,13 +169,13 @@ export function ToolsPage() {
               ))}
             </div>
             <div>
-              <p className="label mb-2">Folders it may search and organise</p>
-              {info.approved_folders.length === 0 && <p className="text-sm text-subtle">No folders approved.</p>}
-              {info.approved_folders.map((f) => (
-                <div key={f} className="flex items-center justify-between gap-2 py-1 text-sm">
-                  <span className="truncate font-mono text-xs">{f}</span>
-                  <button className="btn-ghost !px-2 !py-0.5 text-xs" onClick={() => save({ approved_folders: info.approved_folders.filter((x) => x !== f) })}>
-                    Remove
+              <p className="label mb-2">{L('Folders it may search and organise')}</p>
+              {info.approved_folders.length === 0 && <p className="text-sm text-subtle">{L('No folders approved.')}</p>}
+              {info.approved_folders.map((fo) => (
+                <div key={fo} className="flex items-center justify-between gap-2 py-1 text-sm">
+                  <span className="truncate font-mono text-xs">{fo}</span>
+                  <button className="btn-ghost !px-2 !py-0.5 text-xs" onClick={() => save({ approved_folders: info.approved_folders.filter((x) => x !== fo) })}>
+                    {L('Remove')}
                   </button>
                 </div>
               ))}
@@ -179,8 +186,8 @@ export function ToolsPage() {
                   if (folder.trim()) void save({ approved_folders: [...info.approved_folders, folder.trim()] }).then(() => setFolder(''))
                 }}
               >
-                <input className="input" placeholder="C:\Users\you\Documents\Notes" value={folder} onChange={(e) => setFolder(e.target.value)} aria-label="Folder path" />
-                <button className="btn-ghost">Approve</button>
+                <input className="input" placeholder="C:\Users\you\Documents\Notes" value={folder} onChange={(e) => setFolder(e.target.value)} aria-label={L('Folder path')} />
+                <button className="btn-ghost">{L('Approve')}</button>
               </form>
             </div>
           </div>
@@ -188,17 +195,12 @@ export function ToolsPage() {
         {info && (
           <div className="mt-5 rounded-xl border border-line bg-contrast/[0.02] p-3">
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="accent-teal"
-                checked={info.weather_enabled}
-                onChange={(e) => save({ weather_enabled: e.target.checked })}
-              />
-              Live weather <span className="chip border-saffron/40 text-saffron">uses the internet</span>
+              <input type="checkbox" className="accent-teal" checked={info.weather_enabled} onChange={(e) => save({ weather_enabled: e.target.checked })} />
+              {L('Live weather')} {online}
             </label>
-            <p className="mt-1 text-xs text-muted">
-              Ask “weather in Hyderabad”, “హైదరాబాద్ వాతావరణం” or “दिल्ली का मौसम”. Only the city name is sent, to Open-Meteo
-              (free, no account). Everything else in KOCHERLA stays offline. Weather data by{' '}
+            <p className="indic mt-1 text-xs text-muted">
+              {L('Ask “weather in Hyderabad”, “హైదరాబాద్ వాతావరణం” or “दिल्ली का मौसम”. Only the city name is sent, to Open-Meteo (free, no account). Everything else in KOCHERLA stays offline.')}{' '}
+              {L('Weather data by')}{' '}
               <a className="underline" href="https://open-meteo.com/" target="_blank" rel="noreferrer">
                 Open-Meteo.com
               </a>{' '}
@@ -209,18 +211,11 @@ export function ToolsPage() {
         {info && (
           <div className="mt-3 rounded-xl border border-line bg-contrast/[0.02] p-3">
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="accent-teal"
-                checked={info.web_search_enabled}
-                onChange={(e) => save({ web_search_enabled: e.target.checked })}
-              />
-              Web search <span className="chip border-saffron/40 text-saffron">uses the internet</span>
+              <input type="checkbox" className="accent-teal" checked={info.web_search_enabled} onChange={(e) => save({ web_search_enabled: e.target.checked })} />
+              {L('Web search')} {online}
             </label>
-            <p className="mt-1 text-xs text-muted">
-              Only when you ask: “search the web for Chandrayaan 3”, “చార్మినార్ గురించి వెతుకు”, “ताजमहल के बारे में खोजो”. Only
-              the search words are sent, to Wikipedia and DuckDuckGo Instant Answers (free, no account). The local model then
-              answers from the results. Good for facts; for today’s headlines use News below. Wikipedia text is CC BY-SA 4.0.
+            <p className="indic mt-1 text-xs text-muted">
+              {L('Only when you ask: “search the web for Chandrayaan 3”, “చార్మినార్ గురించి వెతుకు”, “ताजमहल के बारे में खोजो”. Only the search words are sent, to Wikipedia and DuckDuckGo Instant Answers (free, no account). The local model then answers from the results. Good for facts; for today’s headlines use News below. Wikipedia text is CC BY-SA 4.0.')}
             </p>
           </div>
         )}
@@ -228,25 +223,21 @@ export function ToolsPage() {
           <div className="mt-3 rounded-xl border border-line bg-contrast/[0.02] p-3">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="accent-teal" checked={info.news_enabled} onChange={(e) => save({ news_enabled: e.target.checked })} />
-              News headlines <span className="chip border-saffron/40 text-saffron">uses the internet</span>
+              {L('News headlines')} {online}
             </label>
-            <p className="mt-1 text-xs text-muted">
-              Only when you ask: “what’s the news”, “cricket news”, “తాజా వార్తలు చెప్పు”, “आज की खबरें सुनाओ”. Reads the top
-              headlines as published, from the public Google News feed (BBC News if it cannot be reached), with links in the chat.
-              Only the topic words and the language are sent. Free, no account; for personal, non-commercial use.
+            <p className="indic mt-1 text-xs text-muted">
+              {L('Only when you ask: “what’s the news”, “cricket news”, “తాజా వార్తలు చెప్పు”, “आज की खबरें सुनाओ”. Reads the top headlines as published, from the public Google News feed (BBC News if it cannot be reached), with links in the chat. Only the topic words and the language are sent. Free, no account; for personal, non-commercial use.')}
             </p>
           </div>
         )}
         {info && (
           <div className="mt-3 rounded-xl border border-line bg-contrast/[0.02] p-3">
             <p className="flex items-center gap-2 text-sm">
-              YouTube playback <span className="chip">optional key</span>
-              {info.youtube_api_key_set && <span className="chip border-teal/40 text-teal">key saved</span>}
+              {L('YouTube playback')} <span className="chip">{L('optional key')}</span>
+              {info.youtube_api_key_set && <span className="chip border-teal/40 text-teal">{L('key saved')}</span>}
             </p>
-            <p className="mt-1 text-xs text-muted">
-              “Play Shape of You on YouTube” opens the first video in your browser when you add your own free YouTube Data API key
-              (Google Cloud console → enable “YouTube Data API v3” → Credentials → API key; about 100 plays a day for free). Without
-              a key, KOCHERLA opens the search results instead. The key stays on this computer and is never shown again.
+            <p className="indic mt-1 text-xs text-muted">
+              {L('“Play Shape of You on YouTube” opens the first video in your browser when you add your own free YouTube Data API key (Google Cloud console → enable “YouTube Data API v3” → Credentials → API key; about 100 plays a day for free). Without a key, KOCHERLA opens the search results instead. The key stays on this computer and is never shown again.')}
             </p>
             <form
               className="mt-2 flex gap-2"
@@ -259,17 +250,17 @@ export function ToolsPage() {
                 className="input"
                 type="password"
                 autoComplete="off"
-                placeholder={info.youtube_api_key_set ? 'Replace the saved key' : 'Paste your YouTube API key'}
+                placeholder={info.youtube_api_key_set ? L('Replace the saved key') : L('Paste your YouTube API key')}
                 value={ytKey}
                 onChange={(e) => setYtKey(e.target.value)}
-                aria-label="YouTube API key"
+                aria-label={L('YouTube API key')}
               />
               <button className="btn-ghost" disabled={!ytKey.trim()}>
-                Save
+                {L('Save')}
               </button>
               {info.youtube_api_key_set && (
                 <button type="button" className="btn-ghost" onClick={() => save({ youtube_api_key: '' })}>
-                  Remove
+                  {L('Remove')}
                 </button>
               )}
             </form>
@@ -280,34 +271,44 @@ export function ToolsPage() {
             {info.tools.map((t) => (
               <span key={t.name} className={`chip ${t.requires_confirmation ? 'border-saffron/40 text-saffron' : ''}`} title={t.description}>
                 {t.name}
-                {t.requires_confirmation && ' · asks first'}
+                {t.requires_confirmation && ` · ${L('asks first')}`}
               </span>
             ))}
           </div>
         )}
       </Section>
-      <Section title="Audit log" subtitle="Every tool request, confirmation and result." action={<button className="btn-ghost text-xs" onClick={load}>Refresh</button>}>
+      <Section
+        title={L('Audit log')}
+        subtitle={L('Every tool request, confirmation and result.')}
+        action={
+          <button className="btn-ghost text-xs" onClick={load}>
+            {L('Refresh')}
+          </button>
+        }
+      >
         {audit.length === 0 ? (
-          <Empty>No tool activity yet.</Empty>
+          <Empty>{L('No tool activity yet.')}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="text-muted">
                 <tr>
-                  <th className="py-1.5 pr-3">Time</th>
-                  <th className="pr-3">Tool</th>
-                  <th className="pr-3">From</th>
-                  <th className="pr-3">Status</th>
-                  <th>Details</th>
+                  <th className="py-1.5 pr-3">{L('Time')}</th>
+                  <th className="pr-3">{L('Tool')}</th>
+                  <th className="pr-3">{L('From')}</th>
+                  <th className="pr-3">{L('Status')}</th>
+                  <th>{L('Details')}</th>
                 </tr>
               </thead>
               <tbody>
                 {audit.map((a) => (
                   <tr key={a.id} className="border-t border-line align-top">
-                    <td className="whitespace-nowrap py-1.5 pr-3 text-subtle">{fmtTime(a.ts)}</td>
+                    <td className="whitespace-nowrap py-1.5 pr-3 text-subtle">{f.dateTime(a.ts)}</td>
                     <td className="pr-3 font-medium">{a.tool}</td>
-                    <td className="pr-3">{a.origin}</td>
-                    <td className={`pr-3 ${a.status === 'ok' ? 'text-teal' : a.status === 'error' ? 'text-kumkum' : 'text-saffron'}`}>{a.status}</td>
+                    <td className="pr-3">{a.origin === 'ui' ? L('this app') : a.origin === 'voice' ? L('voice') : a.origin}</td>
+                    <td className={`pr-3 ${a.status === 'ok' ? 'text-teal' : a.status === 'error' ? 'text-kumkum' : 'text-saffron'}`}>
+                      {STATUSES.includes(a.status) ? L(a.status) : a.status}
+                    </td>
                     <td className="max-w-md truncate font-mono text-muted" title={`${a.args} → ${a.result}`}>
                       {a.args} → {a.result}
                     </td>
@@ -323,47 +324,48 @@ export function ToolsPage() {
 }
 
 export function SettingsPage({ status, theme, setTheme }: { status: Status | null; theme: 'dark' | 'light'; setTheme: (t: 'dark' | 'light') => void }) {
+  const L = useT()
   const [msg, setMsg] = useState<string | null>(null)
   return (
     <div className="space-y-6">
-      <Section title="Appearance">
+      <Section title={L('Appearance')}>
         <div className="flex gap-2">
           {(['dark', 'light'] as const).map((t) => (
             <button key={t} className={theme === t ? 'btn-primary' : 'btn-ghost'} onClick={() => setTheme(t)}>
-              {t === 'dark' ? 'Dark' : 'Light'}
+              {t === 'dark' ? L('Dark') : L('Light')}
             </button>
           ))}
         </div>
       </Section>
-      <Section title="Privacy & data" subtitle="Everything below is stored only on this computer.">
+      <Section title={L('Privacy & data')} subtitle={L('Everything below is stored only on this computer.')}>
         <p className="text-sm text-fg">
-          Data folder: <span className="font-mono text-xs">{status?.data_dir ?? '…'}</span>
+          {L('Data folder:')} <span className="font-mono text-xs">{status?.data_dir ?? '…'}</span>
         </p>
-        <ul className="mt-3 list-inside list-disc space-y-1 text-sm text-muted">
-          <li>No account, no telemetry, no cloud inference.</li>
-          <li>Microphone audio is processed in memory and never saved.</li>
-          <li>Internet is used only when you press a Download button.</li>
+        <ul className="indic mt-3 list-inside list-disc space-y-1 text-sm text-muted">
+          <li>{L('No account, no telemetry, no cloud inference.')}</li>
+          <li>{L('Microphone audio is processed in memory and never saved.')}</li>
+          <li>{L('The internet is used only for model downloads and for the online features you turn on in Tools & Permissions (weather, web search, news, YouTube). WhatsApp messages go through your own WhatsApp app.')}</li>
         </ul>
         <div className="mt-4 flex flex-wrap gap-2">
           <a className="btn-ghost" href="/api/privacy/export" download>
-            Export my data (JSON)
+            {L('Export my data (JSON)')}
           </a>
           <button
             className="btn-danger"
             onClick={async () => {
-              if (prompt('This deletes all conversations, memories, notes, reminders and the audit log. Type ERASE to confirm.') !== 'ERASE') return
+              if (prompt(L('This deletes all conversations, memories, notes, reminders, tasks, contacts and the audit log. Type ERASE to confirm.')) !== 'ERASE') return
               await api.post('/api/privacy/erase?confirm=ERASE')
-              setMsg('All local data was erased.')
+              setMsg(L('All local data was erased.'))
             }}
           >
-            Erase all my data
+            {L('Erase all my data')}
           </button>
         </div>
         {msg && <p className="mt-2 text-sm text-teal">{msg}</p>}
       </Section>
-      <Section title="Open WebUI workbench" subtitle="Optional prototyping workbench for text chat, documents (RAG) and model experiments. Runs separately; see integrations/openwebui/README.md.">
+      <Section title={L('Open WebUI workbench')} subtitle={L('Optional prototyping workbench for text chat, documents (RAG) and model experiments. Runs separately; see integrations/openwebui/README.md.')}>
         <a className="btn-ghost" href="http://127.0.0.1:3000" target="_blank" rel="noreferrer">
-          Open workbench ↗
+          {L('Open workbench')} ↗
         </a>
       </Section>
     </div>

@@ -505,6 +505,15 @@ async def save_routines(request: Request, body: list[dict]):
         raise HTTPException(400, str(e)) from e
 
 
+@router.post("/routines/reset")
+async def reset_routines(request: Request):
+    """Go back to the built-in routines (Good Morning, Good Night, ...)."""
+    from ..actions.routines import DEFAULT_ROUTINES
+
+    s = svc(request)
+    return s.devices.save_routines(DEFAULT_ROUTINES)
+
+
 @router.post("/routines/{rid}/run")
 async def run_routine(request: Request, rid: str):
     return await asyncio.to_thread(svc(request).tools.request, "run_routine", {"routine": rid}, "ui")
@@ -532,9 +541,83 @@ async def notes(request: Request):
     return svc(request).store.list_notes()
 
 
+class NoteIn(BaseModel):
+    title: str = ""
+    body: str = ""
+
+
+class NotePatch(BaseModel):
+    title: str | None = None
+    body: str | None = None
+
+
+def _note_fields(title: str | None, body: str | None) -> tuple[str | None, str | None]:
+    if title is not None:
+        title = title.strip()
+        if len(title) > 200:
+            raise HTTPException(400, "a note title can have up to 200 characters")
+    if body is not None:
+        body = body.strip()
+        if len(body) > 20000:
+            raise HTTPException(400, "a note can have up to 20,000 characters")
+    return title, body
+
+
+@router.post("/notes")
+async def add_note(request: Request, body: NoteIn):
+    title, text = _note_fields(body.title, body.body)
+    if not title and not text:
+        raise HTTPException(400, "a note needs a title or some text")
+    store = svc(request).store
+    n = store.add_note(title or (text or "")[:60].split("\n")[0], text or "")
+    store.audit("create_note", {"title": n["title"]}, "ok", "added on the Notes page", True, "ui")
+    return store.get_note(n["id"])
+
+
+@router.patch("/notes/{nid}")
+async def update_note(request: Request, nid: str, body: NotePatch):
+    store = svc(request).store
+    if store.get_note(nid) is None:
+        raise HTTPException(404, "no such note")
+    title, text = _note_fields(body.title, body.body)
+    if title is not None and not title:
+        raise HTTPException(400, "a note needs a title")
+    return store.update_note(nid, title, text)
+
+
+@router.delete("/notes/{nid}")
+async def delete_note(request: Request, nid: str):
+    store = svc(request).store
+    n = store.get_note(nid)
+    ok = store.delete_note(nid)
+    if ok and n:
+        store.audit("delete_note", {"title": n["title"]}, "ok", "deleted on the Notes page", True, "ui")
+    return {"deleted": ok}
+
+
 @router.get("/reminders")
 async def reminders(request: Request):
     return svc(request).store.list_reminders(include_fired=True)
+
+
+@router.delete("/reminders/{rid}")
+async def cancel_reminder(request: Request, rid: str):
+    """Cancel an upcoming reminder, alarm or timer (or remove a past one)."""
+    store = svc(request).store
+    r = store.get_reminder(rid)
+    ok = store.delete_reminder(rid)
+    if ok and r:
+        what = "removed from history" if r["fired"] else "cancelled"
+        store.audit("cancel_reminder", {"kind": r.get("kind") or "reminder", "text": r["text"]}, "ok",
+                    f"{what} on the Reminders page", True, "ui")
+    return {"deleted": ok}
+
+
+@router.delete("/reminders")
+async def clear_past_reminders(request: Request, past: bool = False):
+    if not past:
+        raise HTTPException(400, "send ?past=true to clear reminders that have already gone off")
+    return {"deleted": svc(request).store.clear_fired_reminders()}
 
 
 # -- monitoring -----------------------------------------------------------------------------------

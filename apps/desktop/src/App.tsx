@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type Status } from './lib/api'
-import { t, type UiLang } from './lib/i18n'
+import { LangProvider, t, tr, type UiLang } from './lib/i18n'
 import { Assistant } from './pages/Assistant'
 import { Engines, Models } from './pages/Models'
 import { Conversations, MemoryPage } from './pages/Personal'
 import { SettingsPage, SystemPage, ToolsPage } from './pages/System'
 import { TasksPage } from './pages/Tasks'
 import { ContactsPage } from './pages/Contacts'
+import { RemindersPage } from './pages/Reminders'
+import { NotesPage } from './pages/Notes'
+import { RoutinesPage } from './pages/Routines'
+import { PlayerBar } from './components/PlayerBar'
+import { ReminderAlert } from './components/ReminderAlert'
 
 const NAV = [
   { id: 'assistant', label: 'Voice Assistant', icon: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3' },
   { id: 'conversations', label: 'Conversations', icon: 'M4 5h16v11H8l-4 4V5Z' },
   { id: 'tasks', label: 'Tasks', icon: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' },
+  { id: 'reminders', label: 'Reminders & Alarms', icon: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 9v4l2.5 2M5 3 2 6M19 3l3 3' },
+  { id: 'notes', label: 'Notes', icon: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6ZM14 3v6h6M8 13h8M8 17h5' },
+  { id: 'routines', label: 'Routines', icon: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4' },
   { id: 'contacts', label: 'Contacts', icon: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM21 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8' },
   { id: 'memory', label: 'Personal Memory', icon: 'M12 3a7 7 0 0 0-4 12.7V20h8v-4.3A7 7 0 0 0 12 3Z' },
   { id: 'models', label: 'AI Models', icon: 'M4 7l8-4 8 4-8 4-8-4Zm0 5l8 4 8-4M4 17l8 4 8-4' },
@@ -75,11 +83,13 @@ export default function App() {
   }, [uiLang])
 
   const engineUp = status?.providers.find((p) => p.provider === status.default_provider)?.available
+  const L = (en: string) => tr(en, uiLang)
 
   return (
+    <LangProvider value={uiLang}>
     <div className="flex h-screen overflow-hidden">
-      <nav className="flex w-16 shrink-0 flex-col border-r border-line bg-surface/70 md:w-64" aria-label="Main">
-        <div className="flex items-center gap-3 px-4 pb-6 pt-5 md:px-5">
+      <nav className="flex w-16 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface/70 md:w-64" aria-label={L('Main')}>
+        <div className="flex items-center gap-3 px-4 pb-5 pt-5 md:px-5">
           <img src="/favicon.svg" alt="" className="size-8" />
           <div className="hidden md:block">
             <p className="font-display text-sm font-semibold tracking-[0.22em] text-fg">KOCHERLA AI</p>
@@ -92,50 +102,54 @@ export default function App() {
               <button
                 onClick={() => setPage(n.id)}
                 aria-current={page === n.id ? 'page' : undefined}
-                className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${
                   page === n.id
                     ? 'bg-contrast/[0.07] font-medium text-fg'
                     : 'text-muted hover:bg-contrast/[0.04] hover:text-fg'
                 }`}
-                title={n.label}
+                title={L(n.label)}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
                   <path d={n.icon} />
                 </svg>
-                <span className="hidden md:inline">{n.label}</span>
+                <span className="indic hidden truncate md:inline">{L(n.label)}</span>
               </button>
             </li>
           ))}
         </ul>
         <div className="hidden space-y-2 border-t border-line p-4 text-xs md:block">
-          <StatusDot ok={!offline} label={offline ? 'Local service unreachable' : 'Local service running'} />
-          <StatusDot ok={!!engineUp} label={engineUp ? `${status?.default_provider} · ${status?.default_model}` : 'Inference engine offline'} />
-          <StatusDot ok={!!status?.speech.stt_installed} label={status?.speech.stt_installed ? 'Offline speech ready' : 'Speech model missing'} />
-          <p className="pt-1 text-subtle">Works without internet</p>
+          <StatusDot ok={!offline} label={offline ? L('Local service unreachable') : L('Local service running')} />
+          <StatusDot ok={!!engineUp} label={engineUp ? `${status?.default_provider} · ${status?.default_model}` : L('Inference engine offline')} />
+          <StatusDot ok={!!status?.speech.stt_installed} label={status?.speech.stt_installed ? L('Offline speech ready') : L('Speech model missing')} />
+          <p className="indic pt-1 text-subtle">{L('Works without internet')}</p>
           <div className="flex items-center gap-2 pt-1">
           <select className="input !rounded-full !py-1.5 text-xs" value={uiLang} onChange={(e) => setUiLang(e.target.value as UiLang)} aria-label="Interface language">
             <option value="en">Interface: English</option>
             <option value="te">ఇంటర్‌ఫేస్: తెలుగు</option>
             <option value="hi">इंटरफ़ेस: हिन्दी</option>
           </select>
-          <ThemeToggle theme={theme} setTheme={setTheme} />
+          <ThemeToggle theme={theme} setTheme={setTheme} L={L} />
           </div>
         </div>
       </nav>
 
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      <div className="flex min-w-0 flex-1 flex-col">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         {offline && (
-          <div role="alert" className="border-b border-kumkum/25 bg-kumkum/[0.07] px-6 py-2 text-sm text-kumkum">
-            Cannot reach the local KOCHERLA service on 127.0.0.1:8765. Start it with <code className="font-mono">scripts\dev.ps1</code>.
+          <div role="alert" className="indic border-b border-kumkum/25 bg-kumkum/[0.07] px-6 py-2 text-sm text-kumkum">
+            {L('Cannot reach the local KOCHERLA service on 127.0.0.1:8765. Start it with')} <code className="font-mono">scripts\dev.ps1</code>.
           </div>
         )}
         {page === 'assistant' ? (
           <Assistant uiLang={uiLang} status={status} onStatusChange={refresh} />
         ) : (
           <div className="mx-auto max-w-6xl px-6 py-8">
-            <h1 className="font-display mb-6 text-[28px] font-light tracking-tight">{NAV.find((n) => n.id === page)?.label}</h1>
+            <h1 className="indic font-display mb-6 text-[28px] font-light tracking-tight">{L(NAV.find((n) => n.id === page)?.label ?? '')}</h1>
             {page === 'conversations' && <Conversations />}
             {page === 'tasks' && <TasksPage />}
+            {page === 'reminders' && <RemindersPage />}
+            {page === 'notes' && <NotesPage />}
+            {page === 'routines' && <RoutinesPage />}
             {page === 'contacts' && <ContactsPage />}
             {page === 'memory' && <MemoryPage onChange={refresh} />}
             {page === 'models' && <Models status={status} onChange={refresh} />}
@@ -146,7 +160,12 @@ export default function App() {
           </div>
         )}
       </main>
+      <PlayerBar />
+      </div>
+      {/* The Voice Assistant page speaks alarms itself; elsewhere a chime draws attention to the alert. */}
+      <ReminderAlert chime={page !== 'assistant'} />
     </div>
+    </LangProvider>
   )
 }
 
@@ -159,14 +178,15 @@ function StatusDot({ ok, label }: { ok: boolean; label: string }) {
   )
 }
 
-function ThemeToggle({ theme, setTheme }: { theme: 'dark' | 'light'; setTheme: (t: 'dark' | 'light') => void }) {
+function ThemeToggle({ theme, setTheme, L }: { theme: 'dark' | 'light'; setTheme: (t: 'dark' | 'light') => void; L: (s: string) => string }) {
   const dark = theme === 'dark'
+  const label = dark ? L('Switch to the white theme') : L('Switch to the dark theme')
   return (
     <button
       className="btn-ghost !size-8 shrink-0 !p-0"
       onClick={() => setTheme(dark ? 'light' : 'dark')}
-      title={dark ? 'Switch to the white theme' : 'Switch to the dark theme'}
-      aria-label={dark ? 'Switch to the white theme' : 'Switch to the dark theme'}
+      title={label}
+      aria-label={label}
     >
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
         {dark ? (

@@ -300,7 +300,7 @@ class DeviceActions:
 
     # -- timers / alarms (stored as reminders, announced by the reminder loop) ----------
     def set_timer(self, minutes: float, label: str = "") -> dict:
-        r = self.reg.store.add_reminder(label or "Timer", time.time() + float(minutes) * 60)
+        r = self.reg.store.add_reminder(label or "Timer", time.time() + float(minutes) * 60, kind="timer")
         saved = any(x["id"] == r["id"] for x in self.reg.store.list_reminders())
         return {"id": r["id"], "minutes": float(minutes), "label": label, "due_at": r["due_at"], "verified": saved,
                 "verification": "saved in the local reminder list" if saved else "the timer was not saved"}
@@ -313,7 +313,7 @@ class DeviceActions:
         due = now.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
         if due <= now:
             due += dt.timedelta(days=1)
-        r = self.reg.store.add_reminder(label or "Alarm", due.timestamp())
+        r = self.reg.store.add_reminder(label or "Alarm", due.timestamp(), kind="alarm")
         saved = any(x["id"] == r["id"] for x in self.reg.store.list_reminders())
         return {"id": r["id"], "time": at, "label": label, "due_at": r["due_at"], "verified": saved,
                 "verification": "saved in the local reminder list" if saved else "the alarm was not saved"}

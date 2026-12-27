@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api, fmtBytes, type ModelInfo, type ProviderInfo, type SpeechModel, type Status } from '../lib/api'
 import { Empty, ErrorText, Section } from '../components/ui'
+import { useT } from '../lib/i18n'
 
 export function Models({ status, onChange }: { status: Status | null; onChange: () => void }) {
+  const L = useT()
   const [models, setModels] = useState<ModelInfo[] | null>(null)
   const [speech, setSpeech] = useState<SpeechModel[] | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -39,22 +41,22 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
   return (
     <div className="space-y-6">
       <ErrorText error={err} />
-      <Section title="Language models" subtitle="Installed in local inference engines. Download new Ollama models with `ollama pull <name>`.">
+      <Section title={L('Language models')} subtitle={L('Installed in local inference engines. Download new Ollama models with `ollama pull <name>`.')}>
         {!models ? (
-          <Empty>Loading…</Empty>
+          <Empty>{L('Loading…')}</Empty>
         ) : models.length === 0 ? (
-          <Empty>No models found. Is Ollama running?</Empty>
+          <Empty>{L('No models found. Is Ollama running?')}</Empty>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="text-xs text-muted">
                 <tr>
-                  <th className="py-2 pr-3 font-medium">Model</th>
-                  <th className="pr-3 font-medium">Engine</th>
-                  <th className="pr-3 font-medium">Params</th>
-                  <th className="pr-3 font-medium">Quant.</th>
-                  <th className="pr-3 font-medium">File size</th>
-                  <th className="pr-3 font-medium">RAM est.</th>
+                  <th className="py-2 pr-3 font-medium">{L('Model')}</th>
+                  <th className="pr-3 font-medium">{L('Engine')}</th>
+                  <th className="pr-3 font-medium">{L('Params')}</th>
+                  <th className="pr-3 font-medium">{L('Quant.')}</th>
+                  <th className="pr-3 font-medium">{L('File size')}</th>
+                  <th className="pr-3 font-medium">{L('RAM est.')}</th>
                   <th className="font-medium" />
                 </tr>
               </thead>
@@ -63,29 +65,29 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
                   <tr key={`${m.provider}/${m.id}`} className="border-t border-line">
                     <td className="py-2 pr-3">
                       <span className="font-medium">{m.id}</span>
-                      {isDefault(m) && <span className="chip ml-2 border-teal/40 text-teal">default</span>}
-                      {m.loaded && <span className="chip ml-2 border-saffron/40 text-saffron">loaded</span>}
+                      {isDefault(m) && <span className="chip ml-2 border-teal/40 text-teal">{L('default')}</span>}
+                      {m.loaded && <span className="chip ml-2 border-saffron/40 text-saffron">{L('loaded')}</span>}
                     </td>
                     <td className="pr-3 text-muted">{m.provider}</td>
                     <td className="pr-3">{m.parameters ?? '—'}</td>
                     <td className="pr-3">{m.quantization ?? '—'}</td>
                     <td className="pr-3">{fmtBytes(m.size_bytes)}</td>
-                    <td className="pr-3 text-muted" title="File size + 20 % runtime overhead (context buffers). Estimate, not a measurement.">
+                    <td className="pr-3 text-muted" title={L('File size + 20 % runtime overhead (context buffers). Estimate, not a measurement.')}>
                       {m.size_bytes ? `~${fmtBytes(m.size_bytes * 1.2)}` : '—'}
                     </td>
                     <td className="space-x-1 whitespace-nowrap text-right">
                       {!isDefault(m) && (
                         <button className="btn-ghost !py-1 text-xs" disabled={!!busy} onClick={() => act(`d${m.id}`, () => api.put('/api/models/default', { provider: m.provider, model: m.id }))}>
-                          Make default
+                          {L('Make default')}
                         </button>
                       )}
                       {m.loaded ? (
                         <button className="btn-ghost !py-1 text-xs" disabled={!!busy} onClick={() => act(`u${m.id}`, () => api.post('/api/models/unload', { provider: m.provider, model: m.id }))}>
-                          Unload
+                          {L('Unload')}
                         </button>
                       ) : (
                         <button className="btn-ghost !py-1 text-xs" disabled={!!busy} onClick={() => act(`l${m.id}`, () => api.post('/api/models/load', { provider: m.provider, model: m.id }))}>
-                          {busy === `l${m.id}` ? 'Loading…' : 'Load'}
+                          {busy === `l${m.id}` ? L('Loading…') : L('Load')}
                         </button>
                       )}
                     </td>
@@ -98,11 +100,11 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
       </Section>
 
       <Section
-        title="Speech models"
-        subtitle="Offline speech recognition (Whisper) and voices (Piper, VITS). Downloading needs internet once; files are verified with pinned checksums."
+        title={L('Speech models')}
+        subtitle={L('Offline speech recognition (Whisper) and voices (Piper, VITS). Downloading needs internet once; files are verified with pinned checksums.')}
       >
         {!speech ? (
-          <Empty>Loading…</Empty>
+          <Empty>{L('Loading…')}</Empty>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {speech.map((m) => {
@@ -114,19 +116,19 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
                     <div>
                       <p className="font-medium">{m.id}</p>
                       <p className="text-xs text-muted">
-                        {m.kind === 'stt' ? 'Speech recognition' : 'Voice'} · {m.languages.join(', ')} · {m.size_mb} MB
+                        {m.kind === 'stt' ? L('Speech recognition') : L('Voice')} · {m.languages.join(', ')} · {m.size_mb} MB
                       </p>
                     </div>
                     {m.installed ? (
-                      <span className="chip border-teal/40 text-teal">installed</span>
+                      <span className="chip border-teal/40 text-teal">{L('installed')}</span>
                     ) : running ? (
-                      <span className="chip">{job!.status}</span>
+                      <span className="chip">{L(job!.status)}</span>
                     ) : null}
                   </div>
                   <p className="mt-2 text-xs text-muted">{m.notes}</p>
                   <p className={`mt-1 text-xs ${m.redistributable ? 'text-subtle' : 'text-saffron'}`}>
-                    Licence: {m.license}
-                    {!m.redistributable && ' — personal use; not bundled in releases'}
+                    {L('Licence:')} {m.license}
+                    {!m.redistributable && ` — ${L('personal use; not bundled in releases')}`}
                   </p>
                   {running && (
                     <div className="mt-2 h-1.5 overflow-hidden rounded bg-contrast/10" role="progressbar" aria-valuenow={Math.round(job!.progress * 100)}>
@@ -136,24 +138,24 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
                   {job?.status === 'error' && <p className="mt-1 text-xs text-kumkum">{job.error}</p>}
                   <div className="mt-3 flex gap-2">
                     {!m.installed && !running && m.install === 'convert' && (
-                      <span className="text-xs text-subtle">Installed by a conversion script: see the notes above.</span>
+                      <span className="text-xs text-subtle">{L('Installed by a conversion script: see the notes above.')}</span>
                     )}
                     {!m.installed && !running && m.install !== 'convert' && (
                       <button className="btn-ghost !py-1 text-xs" onClick={() => act(m.id, () => api.post(`/api/speech/models/${m.id}/download`))}>
-                        Download ({m.size_mb} MB)
+                        {L('Download ({n} MB)', { n: m.size_mb })}
                       </button>
                     )}
                     {running && (
                       <button className="btn-ghost !py-1 text-xs" onClick={() => act(m.id, () => api.post(`/api/speech/models/${m.id}/cancel`))}>
-                        Cancel
+                        {L('Cancel')}
                       </button>
                     )}
                     {m.installed && (
                       <button
                         className="btn-danger !py-1 text-xs"
-                        onClick={() => confirm(`Delete ${m.id} from this computer?`) && act(m.id, () => api.del(`/api/speech/models/${m.id}?confirm=true`))}
+                        onClick={() => confirm(L('Delete {id} from this computer?', { id: m.id })) && act(m.id, () => api.del(`/api/speech/models/${m.id}?confirm=true`))}
                       >
-                        Delete
+                        {L('Delete')}
                       </button>
                     )}
                     {m.installed && m.kind === 'tts' && (
@@ -165,7 +167,7 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
                           if (res.ok) void new Audio(URL.createObjectURL(await res.blob())).play()
                         }}
                       >
-                        Preview
+                        {L('Preview')}
                       </button>
                     )}
                   </div>
@@ -180,6 +182,7 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
 }
 
 export function Engines() {
+  const L = useT()
   const [providers, setProviders] = useState<ProviderInfo[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const load = (refresh = false) =>
@@ -189,17 +192,17 @@ export function Engines() {
   }, [])
   return (
     <Section
-      title="Inference engines"
-      subtitle="All engines are local (loopback only). KOCHERLA never falls back to a cloud API."
+      title={L('Inference engines')}
+      subtitle={L('All engines are local (loopback only). KOCHERLA never falls back to a cloud API.')}
       action={
         <button className="btn-ghost text-xs" onClick={() => load(true)}>
-          Re-check
+          {L('Re-check')}
         </button>
       }
     >
       <ErrorText error={err} />
       {!providers ? (
-        <Empty>Checking engines…</Empty>
+        <Empty>{L('Checking engines…')}</Empty>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {providers.map((p) => (
@@ -208,7 +211,7 @@ export function Engines() {
                 <p className="font-medium capitalize">{p.name}</p>
                 <span className={`chip ${p.health.available ? 'border-teal/40 text-teal' : 'text-subtle'}`}>
                   <span className={`size-1.5 rounded-full ${p.health.available ? 'bg-teal' : 'bg-subtle'}`} />
-                  {p.health.available ? `running${p.health.version ? ` ${p.health.version}` : ''}` : 'not running'}
+                  {p.health.available ? `${L('running')}${p.health.version ? ` ${p.health.version}` : ''}` : L('not running')}
                 </span>
               </div>
               <p className="mt-1 text-xs text-muted">{p.capabilities.notes}</p>

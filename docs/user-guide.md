@@ -43,7 +43,9 @@ Spoken replies are written in Telugu or Devanagari script so the voice can prono
 Typed romanised messages ("nenu bagunnanu") get a reply in the same style.
 
 The language of the buttons and labels can be changed separately, at the bottom of the
-sidebar.
+sidebar. Every page has Telugu and Hindi labels. Your own content (task and note text,
+contact names, model replies) is shown as written. Error messages from the service and the
+names of tools and models stay in English.
 
 ## Things you can ask
 
@@ -63,6 +65,24 @@ sidebar.
 Anything that opens apps or files, or moves files, asks first, e.g. *"Open Notepad?"*. Answer
 **yes** or **no**, in any of the three languages, or click the buttons. If you do nothing for
 2 minutes, the request is cancelled.
+
+## Reminders, notes, routines and music
+
+- **Reminders & Alarms** lists every alarm, timer and reminder, whether set by voice or on the
+  page, with a live countdown. **Cancel** removes one that has not gone off yet. Ones that have
+  gone off move to *Gone off*, which you can clear. When one goes off, the Voice Assistant page
+  says it aloud, and every other page shows an alert with a short chime. KOCHERLA must be
+  open in the browser for this: it cannot wake a sleeping computer.
+- **Notes** shows the notes saved by *"take a note: …"* and lets you write, edit, search and
+  delete them (**Ctrl+S** saves). Notes and reminders by voice work in English for now; alarms
+  and timers work in all three languages.
+- **Routines** lists Good Morning, Good Night, Coding Mode, Study Mode and Entertainment
+  Mode. You can switch each on or off, run it now, edit its phrases and steps, create your
+  own, or reset to the built-in ones. Edits are checked when you save. **Run now** runs the
+  steps without speaking; say the routine's phrase to hear it.
+- A **player bar** appears at the bottom of every page while KOCHERLA is playing music from
+  your music folders, with previous, pause or resume, next and stop. It does not control
+  YouTube or Spotify in the browser.
 
 ## Personal Memory
 

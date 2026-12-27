@@ -108,6 +108,82 @@ export interface Contact {
   updated_at: number
 }
 
+export interface Reminder {
+  id: string
+  text: string
+  due_at: number
+  created_at: number
+  fired: number // 0 or 1
+  kind: ReminderKind | null // null: saved before kinds existed (a reminder)
+}
+
+export type ReminderKind = 'alarm' | 'timer' | 'reminder'
+
+export const kindName = (k: ReminderKind, L: (s: string) => string) =>
+  k === 'alarm' ? L('Alarm') : k === 'timer' ? L('Timer') : L('Reminder')
+
+export interface Note {
+  id: string
+  title: string
+  body: string
+  created_at: number
+  updated_at: number | null
+}
+
+export type RoutineStep =
+  | { say: Partial<Record<'en' | 'te' | 'hi', string>> }
+  | { tool: string; args: Record<string, unknown>; optional?: boolean }
+
+export interface Routine {
+  id: string
+  name: string
+  enabled: boolean
+  triggers: string[]
+  steps: RoutineStep[]
+}
+
+export interface ParamSchema {
+  type: 'string' | 'number' | 'integer' | 'boolean'
+  enum?: string[]
+  minimum?: number
+  maximum?: number
+  maxLength?: number
+}
+
+export interface ToolInfo {
+  name: string
+  description: string
+  params: Record<string, ParamSchema>
+  required: string[]
+  requires_confirmation: boolean
+  risk: string
+  category: string
+}
+
+/** What the action engine returns for /api/tools/request and /api/tools/confirm. */
+export interface ToolResult {
+  status: 'ok' | 'unverified' | 'error' | 'needs_confirmation' | 'declined'
+  tool?: string
+  error?: string
+  code?: string
+  result?: Record<string, unknown>
+  verification?: string
+  action_id?: string
+  summary?: string
+  risk?: string
+}
+
+export const runTool = (tool: string, args: Record<string, unknown> = {}) => api.post<ToolResult>('/api/tools/request', { tool, args })
+
+export interface MediaStatus {
+  state: 'stopped' | 'playing' | 'paused' | 'error'
+  track: { path: string; title: string; artist: string; album: string; duration_s: number | null } | null
+  index: number
+  queue_length: number
+  position_s: number
+  error: string
+}
+
 export const fmtBytes =(n: number | null | undefined) =>
   n == null ? '—' : n > 1e9 ? `${(n / 1e9).toFixed(2)} GB` : `${(n / 1e6).toFixed(0)} MB`
 

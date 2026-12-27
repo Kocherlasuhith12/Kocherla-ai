@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type Contact } from '../lib/api'
+import { useT } from '../lib/i18n'
 import { Empty, ErrorText, Section } from '../components/ui'
 
 type Draft = { name: string; phone: string; aliases: string }
@@ -7,6 +8,7 @@ const blank: Draft = { name: '', phone: '', aliases: '' }
 
 /** People KOCHERLA can message on WhatsApp. Stored only on this device. */
 export function ContactsPage() {
+  const L = useT()
   const [contacts, setContacts] = useState<Contact[] | null>(null)
   const [draft, setDraft] = useState<Draft>(blank)
   const [editing, setEditing] = useState<(Draft & { id: string }) | null>(null)
@@ -35,15 +37,15 @@ export function ContactsPage() {
 
   const fields = (d: Draft, set: (d: Draft) => void, label: string) => (
     <div className="grid gap-2 sm:grid-cols-[1fr_1fr]">
-      <input className="input indic" placeholder="Name, e.g. Amma" maxLength={60} value={d.name} onChange={(e) => set({ ...d, name: e.target.value })} aria-label={`${label} name`} />
-      <input className="input font-mono" placeholder="Phone, e.g. 98765 43210" inputMode="tel" maxLength={20} value={d.phone} onChange={(e) => set({ ...d, phone: e.target.value })} aria-label={`${label} phone number`} />
+      <input className="input indic" placeholder={L('Name, e.g. Amma')} maxLength={60} value={d.name} onChange={(e) => set({ ...d, name: e.target.value })} aria-label={`${label}: ${L('Name')}`} />
+      <input className="input font-mono" placeholder={L('Phone, e.g. 98765 43210')} inputMode="tel" maxLength={20} value={d.phone} onChange={(e) => set({ ...d, phone: e.target.value })} aria-label={`${label}: ${L('Phone number')}`} />
       <input
         className="input indic sm:col-span-2"
-        placeholder="Other names you call them, comma-separated: అమ్మ, अम्मा, Mom"
+        placeholder={L('Other names you call them, comma-separated: అమ్మ, अम्मा, Mom')}
         maxLength={300}
         value={d.aliases}
         onChange={(e) => set({ ...d, aliases: e.target.value })}
-        aria-label={`${label} other names`}
+        aria-label={`${label}: ${L('Other names')}`}
       />
     </div>
   )
@@ -51,10 +53,10 @@ export function ContactsPage() {
   const row = (c: Contact) =>
     editing?.id === c.id ? (
       <li key={c.id} className="space-y-2 rounded-xl bg-contrast/[0.03] px-2 py-3">
-        {fields(editing, (d) => setEditing({ ...d, id: c.id }), 'Edit')}
+        {fields(editing, (d) => setEditing({ ...d, id: c.id }), L('Edit'))}
         <div className="flex justify-end gap-2">
           <button className="btn-ghost text-xs" onClick={() => setEditing(null)}>
-            Cancel
+            {L('Cancel')}
           </button>
           <button
             className="btn-primary text-xs"
@@ -66,7 +68,7 @@ export function ContactsPage() {
               })
             }
           >
-            Save
+            {L('Save')}
           </button>
         </div>
       </li>
@@ -84,10 +86,10 @@ export function ContactsPage() {
         </div>
         <div className="flex shrink-0 gap-1 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
           <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => setEditing({ id: c.id, name: c.name, phone: `+${c.phone}`, aliases: c.aliases })}>
-            Edit
+            {L('Edit')}
           </button>
-          <button className="btn-danger !px-2 !py-1 text-xs" onClick={() => confirm(`Delete ${c.name}?`) && run(() => api.del(`/api/contacts/${c.id}`))}>
-            Delete
+          <button className="btn-danger !px-2 !py-1 text-xs" onClick={() => confirm(L('Delete {name}?', { name: c.name })) && run(() => api.del(`/api/contacts/${c.id}`))}>
+            {L('Delete')}
           </button>
         </div>
       </li>
@@ -96,9 +98,9 @@ export function ContactsPage() {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
       <Section
-        title="Contacts"
-        subtitle="People KOCHERLA can message on WhatsApp. Stored only on this device; WhatsApp’s own contacts can’t be read by other apps."
-        action={contacts && <span className="chip shrink-0">{contacts.length} saved</span>}
+        title={L('Contacts')}
+        subtitle={L('People KOCHERLA can message on WhatsApp. Stored only on this device; WhatsApp’s own contacts can’t be read by other apps.')}
+        action={contacts && <span className="chip shrink-0">{L('{n} saved', { n: contacts.length })}</span>}
       >
         <ErrorText error={err} />
         <form
@@ -108,28 +110,28 @@ export function ContactsPage() {
             if (draft.name.trim() && draft.phone.trim()) void run(() => api.post('/api/contacts', draft)).then((ok) => ok && setDraft(blank))
           }}
         >
-          {fields(draft, setDraft, 'New contact')}
+          {fields(draft, setDraft, L('New contact'))}
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] text-subtle">A 10-digit number gets +91. For other countries, start with + and the country code.</p>
+            <p className="indic text-[11px] text-subtle">{L('A 10-digit number gets +91. For other countries, start with + and the country code.')}</p>
             <button className="btn-primary shrink-0" disabled={!draft.name.trim() || !draft.phone.trim()}>
-              Add contact
+              {L('Add contact')}
             </button>
           </div>
         </form>
         {!contacts ? (
-          <Empty>Loading…</Empty>
+          <Empty>{L('Loading…')}</Empty>
         ) : contacts.length === 0 ? (
-          <Empty>No contacts yet. Add one above, or say “save Amma’s number 98765 43210”.</Empty>
+          <Empty>{L('No contacts yet. Add one above, or say “save Amma’s number 98765 43210”.')}</Empty>
         ) : (
           <ul>{contacts.map(row)}</ul>
         )}
       </Section>
 
-      <Section title="Say it" subtitle="WhatsApp messages work by voice in all three languages.">
+      <Section title={L('Say it')} subtitle={L('WhatsApp messages work by voice in all three languages.')}>
         <dl className="space-y-3 text-sm">
           {TIPS.map(([what, examples]) => (
             <div key={what}>
-              <dt className="label mb-1">{what}</dt>
+              <dt className="label mb-1">{L(what)}</dt>
               {examples.map((x) => (
                 <dd key={x} className="indic text-muted">
                   “{x}”
@@ -138,9 +140,8 @@ export function ContactsPage() {
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-[11px] text-subtle">
-          KOCHERLA always reads the message back and sends only after you say yes. It uses your own WhatsApp app, which must be signed in.
-          It can check that the message left the typing box, not that it was delivered.
+        <p className="indic mt-4 text-[11px] text-subtle">
+          {L('KOCHERLA always reads the message back and sends only after you say yes. It uses your own WhatsApp app, which must be signed in. It can check that the message left the typing box, not that it was delivered.')}
         </p>
       </Section>
     </div>

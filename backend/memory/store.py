@@ -74,6 +74,17 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
         self.db.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Columns added after the first release; existing databases get them here."""
+        def add(table: str, col: str, decl: str) -> None:
+            cols = {r["name"] for r in self._q(f"PRAGMA table_info({table})")}
+            if col not in cols:
+                self._x(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+
+        add("reminders", "kind", "TEXT DEFAULT 'reminder'")  # reminder | alarm | timer
+        add("notes", "updated_at", "REAL")
 
     def _q(self, sql: str, args: tuple = ()) -> list[dict]:
         with self._lock:
@@ -186,24 +197,44 @@ class Store:
 
     # -- notes / reminders ------------------------------------------------------
     def add_note(self, title: str, body: str) -> dict:
-        nid = _id()
-        self._x("INSERT INTO notes(id,title,body,created_at) VALUES(?,?,?,?)", (nid, title, body, _now()))
+        nid, now = _id(), _now()
+        self._x("INSERT INTO notes(id,title,body,created_at,updated_at) VALUES(?,?,?,?,?)", (nid, title, body, now, now))
         return {"id": nid, "title": title, "body": body}
 
+    def get_note(self, nid: str) -> dict | None:
+        rows = self._q("SELECT * FROM notes WHERE id=?", (nid,))
+        return rows[0] if rows else None
+
     def list_notes(self) -> list[dict]:
-        return self._q("SELECT * FROM notes ORDER BY created_at DESC")
+        return self._q("SELECT * FROM notes ORDER BY COALESCE(updated_at, created_at) DESC")
+
+    def update_note(self, nid: str, title: str | None = None, body: str | None = None) -> dict | None:
+        n = self.get_note(nid)
+        if n is None:
+            return None
+        self._x("UPDATE notes SET title=?, body=?, updated_at=? WHERE id=?",
+                (n["title"] if title is None else title, n["body"] if body is None else body, _now(), nid))
+        return self.get_note(nid)
 
     def delete_note(self, nid: str) -> bool:
         return self._x("DELETE FROM notes WHERE id=?", (nid,)) > 0
 
-    def add_reminder(self, text: str, due_at: float) -> dict:
+    def add_reminder(self, text: str, due_at: float, kind: str = "reminder") -> dict:
         rid = _id()
-        self._x("INSERT INTO reminders(id,text,due_at,created_at) VALUES(?,?,?,?)", (rid, text, due_at, _now()))
-        return {"id": rid, "text": text, "due_at": due_at}
+        self._x("INSERT INTO reminders(id,text,due_at,created_at,kind) VALUES(?,?,?,?,?)",
+                (rid, text, due_at, _now(), kind))
+        return {"id": rid, "text": text, "due_at": due_at, "kind": kind}
+
+    def get_reminder(self, rid: str) -> dict | None:
+        rows = self._q("SELECT * FROM reminders WHERE id=?", (rid,))
+        return rows[0] if rows else None
 
     def list_reminders(self, include_fired: bool = False) -> list[dict]:
         sql = "SELECT * FROM reminders" + ("" if include_fired else " WHERE fired=0") + " ORDER BY due_at"
         return self._q(sql)
+
+    def clear_fired_reminders(self) -> int:
+        return self._x("DELETE FROM reminders WHERE fired=1")
 
     def due_reminders(self) -> list[dict]:
         rows = self._q("SELECT * FROM reminders WHERE fired=0 AND due_at<=?", (_now(),))

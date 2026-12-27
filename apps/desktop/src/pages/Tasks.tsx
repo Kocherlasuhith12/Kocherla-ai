@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type Task } from '../lib/api'
+import { useFmt, useT } from '../lib/i18n'
 import { Empty, ErrorText, Section } from '../components/ui'
 
 /** Local to-do list: the same tasks KOCHERLA reads and changes by voice. */
 export function TasksPage() {
+  const L = useT()
+  const f = useFmt()
   const [tasks, setTasks] = useState<Task[] | null>(null)
   const [text, setText] = useState('')
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
@@ -50,8 +53,8 @@ export function TasksPage() {
           t.done ? 'border-teal bg-teal text-canvas' : 'border-subtle/70 hover:border-teal hover:bg-teal/10'
         }`}
         onClick={() => run(() => api.patch(`/api/tasks/${t.id}`, { done: !t.done }))}
-        aria-label={t.done ? `Mark “${t.text}” as not done` : `Mark “${t.text}” as done`}
-        title={t.done ? 'Mark as not done' : 'Mark as done'}
+        aria-label={t.done ? L('Mark “{text}” as not done', { text: t.text }) : L('Mark “{text}” as done', { text: t.text })}
+        title={t.done ? L('Mark as not done') : L('Mark as done')}
       >
         {!!t.done && (
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -60,7 +63,7 @@ export function TasksPage() {
         )}
       </button>
       {n !== undefined && (
-        <span className="w-5 shrink-0 text-right font-mono text-xs tabular-nums text-subtle" title={`Say “task ${n} done”`}>
+        <span className="w-5 shrink-0 text-right font-mono text-xs tabular-nums text-subtle" title={L('Say “task {n} done”', { n })}>
           {n}
         </span>
       )}
@@ -77,7 +80,7 @@ export function TasksPage() {
               if (e.key === 'Enter') saveEdit()
               if (e.key === 'Escape') setEditing(null)
             }}
-            aria-label="Edit task"
+            aria-label={L('Edit task')}
           />
         ) : (
           <p
@@ -87,21 +90,21 @@ export function TasksPage() {
             {t.text}
           </p>
         )}
-        <p className="text-[11px] text-subtle">
-          {t.done && t.done_at ? `Done ${ago(t.done_at)}` : `Added ${ago(t.created_at)}`}
+        <p className="indic text-[11px] text-subtle">
+          {t.done && t.done_at ? L('Done {when}', { when: f.ago(t.done_at) }) : L('Added {when}', { when: f.ago(t.created_at) })}
         </p>
       </div>
       <div className="flex shrink-0 gap-1 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
         {!t.done && (
           <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => setEditing({ id: t.id, text: t.text })}>
-            Edit
+            {L('Edit')}
           </button>
         )}
         <button
           className="btn-danger !px-2 !py-1 text-xs"
-          onClick={() => confirm(`Delete “${t.text}”?`) && run(() => api.del(`/api/tasks/${t.id}`))}
+          onClick={() => confirm(L('Delete “{text}”?', { text: t.text })) && run(() => api.del(`/api/tasks/${t.id}`))}
         >
-          Delete
+          {L('Delete')}
         </button>
       </div>
     </li>
@@ -111,9 +114,9 @@ export function TasksPage() {
     <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
       <div className="space-y-4">
         <Section
-          title="To-do"
-          subtitle="Stored only on this device. The numbers match what you can say: “task 2 done”."
-          action={tasks && <span className="chip shrink-0">{open.length} open · {done.length} done</span>}
+          title={L('To-do')}
+          subtitle={L('Stored only on this device. The numbers match what you can say: “task 2 done”.')}
+          action={tasks && <span className="chip shrink-0">{L('{open} open · {done} done', { open: open.length, done: done.length })}</span>}
         >
           <ErrorText error={err} />
           <form
@@ -128,29 +131,35 @@ export function TasksPage() {
                 })
             }}
           >
-            <input ref={input} className="input flex-1" placeholder="Add a task…" maxLength={300} value={text} onChange={(e) => setText(e.target.value)} aria-label="New task" />
+            <input ref={input} className="input indic flex-1" placeholder={L('Add a task…')} maxLength={300} value={text} onChange={(e) => setText(e.target.value)} aria-label={L('New task')} />
             <button className="btn-primary" disabled={!text.trim()}>
-              Add
+              {L('Add')}
             </button>
           </form>
-          {!tasks ? <Empty>Loading…</Empty> : open.length === 0 ? <Empty>Nothing to do. Add a task above, or say “add buy milk to my tasks”.</Empty> : <ul>{open.map((t, i) => row(t, i + 1))}</ul>}
+          {!tasks ? (
+            <Empty>{L('Loading…')}</Empty>
+          ) : open.length === 0 ? (
+            <Empty>{L('Nothing to do. Add a task above, or say “add buy milk to my tasks”.')}</Empty>
+          ) : (
+            <ul>{open.map((t, i) => row(t, i + 1))}</ul>
+          )}
         </Section>
 
         {done.length > 0 && (
           <Section
-            title={`Completed (${done.length})`}
+            title={L('Completed ({n})', { n: done.length })}
             action={
               <div className="flex shrink-0 gap-2">
                 <button className="btn-ghost text-xs" onClick={() => setShowDone((s) => !s)} aria-expanded={showDone}>
-                  {showDone ? 'Hide' : 'Show'}
+                  {showDone ? L('Hide') : L('Show')}
                 </button>
                 <button
                   className="btn-danger text-xs"
                   onClick={() =>
-                    confirm(`Delete all ${done.length} completed tasks?`) && run(() => Promise.all(done.map((t) => api.del(`/api/tasks/${t.id}`))))
+                    confirm(L('Delete all {n} completed tasks?', { n: done.length })) && run(() => Promise.all(done.map((t) => api.del(`/api/tasks/${t.id}`))))
                   }
                 >
-                  Clear completed
+                  {L('Clear completed')}
                 </button>
               </div>
             }
@@ -160,11 +169,11 @@ export function TasksPage() {
         )}
       </div>
 
-      <Section title="Say it" subtitle="Tasks work by voice in all three languages.">
+      <Section title={L('Say it')} subtitle={L('Tasks work by voice in all three languages.')}>
         <dl className="space-y-3 text-sm">
           {TIPS.map(([what, examples]) => (
             <div key={what}>
-              <dt className="label mb-1">{what}</dt>
+              <dt className="label mb-1">{L(what)}</dt>
               {examples.map((x) => (
                 <dd key={x} className="indic text-muted">
                   “{x}”
@@ -173,7 +182,7 @@ export function TasksPage() {
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-[11px] text-subtle">Deleting by voice always asks first. Double-click a task to edit it.</p>
+        <p className="mt-4 text-[11px] text-subtle">{L('Deleting by voice always asks first. Double-click a task to edit it.')}</p>
       </Section>
     </div>
   )
@@ -185,12 +194,3 @@ const TIPS: [string, string[]][] = [
   ['Done', ['mark buy milk as done', 'task 2 done', 'buy milk task ayipoyindi']],
   ['Delete', ['delete task call mom']],
 ]
-
-function ago(ts: number) {
-  const s = Date.now() / 1000 - ts
-  if (s < 60) return 'just now'
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)} d ago`
-  return new Date(ts * 1000).toLocaleDateString()
-}
