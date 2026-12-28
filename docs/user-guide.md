@@ -107,6 +107,11 @@ By voice: *"play Telugu songs"*, *"play Anirudh songs"*, *"Naa favourite song pl
 *"add this to gym playlist"*, *"play my offline music"*, *"download this song if available"*.
 While music plays, say the wake word before each command.
 
+If a song isn't in your music and there's no free, legal copy (most film songs), KOCHERLA asks
+*"Shall I play it on YouTube?"*. Say **yes** to open it in your browser, **no** to cancel, or
+*"play … on Spotify"*. To have a film song in the music player, buy the MP3 and save it in your
+Music folder.
+
 ## Personal Memory
 
 - **Personal Memory** lists everything it has remembered. You can add, edit or delete

@@ -44,6 +44,18 @@ class ToolError(RuntimeError):
         self.code = code  # machine-readable reason, e.g. "weather_off", for localised replies
 
 
+class OfferInstead(ToolError):
+    """The tool could not do what was asked, but another action may help; ask the user first.
+
+    Raised by a tool, it becomes an ordinary ``needs_confirmation`` result for the offered tool:
+    nothing runs until the user says yes. In a routine or multi-step command it is a plain error.
+    """
+
+    def __init__(self, message: str, code: str, tool: str, args: dict, summary: str = "") -> None:
+        super().__init__(message, code)
+        self.tool, self.offer_args, self.summary = tool, args, summary  # not .args: Exception owns it
+
+
 @dataclass
 class Tool:
     name: str
@@ -331,7 +343,22 @@ class ToolRegistry:
             self.store.audit(name, args, "pending_confirmation", pa.id, False, origin)
             return {"status": "needs_confirmation", "action_id": pa.id, "summary": pa.summary, "risk": tool.risk,
                     "tool": name, "args": args}
-        return self._execute(tool, args, confirmed=False, origin=origin)
+        return self._execute(tool, args, confirmed=False, origin=origin, offers=True)
+
+    def _offer(self, by: Tool, e: OfferInstead, origin: str) -> dict:
+        """Turn an OfferInstead into a pending confirmation of the offered tool."""
+        try:
+            tool, args = self.check(e.tool, e.offer_args)
+        except ToolError as bad:
+            self.store.audit(by.name, {}, "error", f"{e} (offer invalid: {bad})", False, origin)
+            return {"status": "error", "tool": by.name, "error": str(e), "code": e.code, "args": {}}
+        self._expire()
+        summary = e.summary or (tool.summarize(args) if tool.summarize else f"{tool.description}: {args}")
+        pa = PendingAction(uuid.uuid4().hex[:12], tool.name, args, summary, origin)
+        self.pending[pa.id] = pa
+        self.store.audit(by.name, {}, "offered", f"{e} → offered {tool.name} {args} ({pa.id})", False, origin)
+        return {"status": "needs_confirmation", "action_id": pa.id, "summary": summary, "risk": tool.risk,
+                "tool": tool.name, "args": args, "offered_by": by.name, "code": e.code, "reason": str(e)}
 
     def confirm(self, action_id: str, approve: bool = True) -> dict:
         self._expire()
@@ -359,13 +386,18 @@ class ToolRegistry:
                     "args": args}
         return self._execute(tool, args, confirmed=confirmed, origin=origin)
 
-    def _execute(self, tool: Tool, args: dict, confirmed: bool, origin: str) -> dict:
+    def _execute(self, tool: Tool, args: dict, confirmed: bool, origin: str, offers: bool = False) -> dict:
         from ..actions.system import ActionError
 
         prev = getattr(self._ctx, "confirmed", False)
         self._ctx.confirmed = confirmed
         try:
             result = tool.fn(**args)
+        except OfferInstead as e:
+            if offers:
+                return self._offer(tool, e, origin)
+            self.store.audit(tool.name, args, "error", str(e), confirmed, origin)
+            return {"status": "error", "tool": tool.name, "error": str(e), "code": e.code, "args": args}
         except (ToolError, ActionError) as e:
             self.store.audit(tool.name, args, "error", str(e), confirmed, origin)
             return {"status": "error", "tool": tool.name, "error": str(e), "code": e.code, "args": args}

@@ -9,8 +9,10 @@ Request flow (``play_request``):
    a. Internet Archive (Creative Commons / public-domain audio). If downloads are also on,
       the song is downloaded, checked, indexed with its licence, and played from disk;
       otherwise it is streamed from archive.org.
-   b. YouTube: the video is opened in the browser (the existing ``youtube_play`` action).
-3. Otherwise the reply says the song is not in the library (and how to allow online music).
+3. **No legal copy:** KOCHERLA *asks* "play it on YouTube?" (an ``OfferInstead``: a normal yes/no
+   confirmation of the existing ``youtube_play`` action, which opens the browser). Copyrighted
+   songs are never downloaded from YouTube, Spotify or unofficial MP3 sites.
+4. With YouTube links turned off, the reply says the song is not in the library.
 
 Every result reports what was really verified (audio reaching the output device, or a browser
 window opening); a failure is never reported as playback.
@@ -24,7 +26,7 @@ from typing import Callable
 
 from ..actions.media import MediaActions, Track, _wait
 from ..memory.store import Store
-from ..tools.registry import ToolError
+from ..tools.registry import OfferInstead, ToolError
 from .downloads import DEFAULT_MAX_MB, DownloadError, Downloader
 from .library import MusicIndex, public
 from .providers import Candidate, InternetArchiveProvider, ProviderError, SpotifyProvider, YouTubeProvider, describe
@@ -147,6 +149,9 @@ class MusicHub:
         if not self.online_enabled:
             if self.index.count() == 0 and not query:
                 raise ToolError("No music files were found in your music folders.", "music_empty")
+            if query and self._youtube_allowed():
+                raise OfferInstead(f"'{query}' is not in your music. Play it on YouTube?", "music_offer_youtube_local",
+                                   "youtube_play", {"query": query}, f"play {query} on YouTube")
             raise ToolError(f"No songs matched '{query or language}'.", "music_no_match")
         return self._online_play(query or {"te": "telugu songs", "hi": "hindi songs"}.get(language, "music"))
 
@@ -179,18 +184,15 @@ class MusicHub:
                     problems.append(res["verification"])
                 else:
                     problems.append(job.error or "the song could not be fetched")
-        if self._youtube_play and self._youtube_allowed():
-            try:
-                r = self._youtube_play(query)
-            except ToolError as e:
-                if not problems:
-                    raise
-                problems.append(str(e))
-            else:
-                return {**r, "track": r.get("title") or query, "queue_length": 1, "source": "youtube",
-                        "offline": False, "tool_result": "youtube_play",
-                        "verification": r.get("verification", "")}
-        if any("could not be reached" in p for p in problems):
+        unreachable = any("could not be reached" in p for p in problems)
+        if self._youtube_allowed():
+            # no legal copy to play here: ask before opening YouTube (it is the user's choice, not a silent fallback)
+            why = ("the free music catalogue could not be reached" if unreachable
+                   else "there is no free, legal copy to download")
+            raise OfferInstead(f"'{query}' is not in your music and {why}. Play it on YouTube?",
+                               "music_offer_youtube_offline" if unreachable else "music_offer_youtube",
+                               "youtube_play", {"query": query}, f"play {query} on YouTube")
+        if unreachable:
             raise ToolError("The online music services could not be reached. Local music still works.",
                             "music_online_offline")
         raise ToolError(f"No songs matched '{query}', in your music or online.", "music_no_match")

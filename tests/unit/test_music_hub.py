@@ -609,20 +609,65 @@ def test_online_fallback_downloads_indexes_and_plays_when_allowed(tmp_path, lib,
     assert row["source_url"] == "https://archive.org/details/natu-cc" or row["source_url"] == ""
 
 
-def test_online_fallback_goes_to_youtube_when_archive_unreachable(tmp_path, lib, fake_audio):
+def _fake_youtube(reg, opened):
+    def yt(query):
+        opened.append(query)
+        return {"query": query, "mode": "results", "reason": "no_key", "verified": True,
+                "verification": "browser opened"}
+
+    reg.tools["youtube_play"].fn = yt  # the real tool would open the browser
+    return yt
+
+
+def test_no_legal_copy_offers_youtube_and_opens_it_only_after_yes(tmp_path, lib, fake_audio):
     opened = []
+    calls = []
+    hub, reg = build(tmp_path, [lib], handler=ia_handler(b"", calls=calls), youtube=lambda q: None)
+    _fake_youtube(reg, opened)
+    hub.store.set_setting("music_online_enabled", True)
+    hub.store.set_setting("music_downloads_enabled", True)
+    r = reg.request("media_play", {"query": "radhimaa"}, "voice")
+    assert r["status"] == "needs_confirmation" and r["code"] == "music_offer_youtube"
+    assert r["tool"] == "youtube_play" and r["args"] == {"query": "radhimaa"} and r["offered_by"] == "media_play"
+    assert opened == [] and hub.player.state != "playing"  # nothing opened or downloaded before the answer
+    assert not (tmp_path / "Downloads").exists() or not any((tmp_path / "Downloads").iterdir())
+    done = reg.confirm(r["action_id"], True)
+    assert done["status"] == "ok" and done["tool"] == "youtube_play" and opened == ["radhimaa"]
+    assert any(a["tool"] == "media_play" and a["status"] == "offered" for a in hub.store.audit_entries())
 
-    def yt(q):
-        opened.append(q)
-        return {"query": q, "mode": "results", "reason": "no_key", "verified": True, "verification": "browser opened"}
 
+def test_declining_the_youtube_offer_opens_nothing(tmp_path, lib):
+    opened = []
+    hub, reg = build(tmp_path, [lib], handler=lambda r: pytest.fail("network used"), youtube=lambda q: None)
+    _fake_youtube(reg, opened)
+    r = reg.request("media_play", {"query": "radhimaa"})  # online music off: the offer needs no network
+    assert r["status"] == "needs_confirmation" and r["code"] == "music_offer_youtube_local"
+    assert reg.confirm(r["action_id"], False)["status"] == "declined" and opened == []
+
+
+def test_youtube_offer_when_archive_unreachable(tmp_path, lib, fake_audio):
     def down(req):
         raise httpx.ConnectError("offline")
 
-    hub, reg = build(tmp_path, [lib], handler=down, youtube=yt)
+    hub, reg = build(tmp_path, [lib], handler=down, youtube=lambda q: None)
     hub.store.set_setting("music_online_enabled", True)
     r = reg.request("media_play", {"query": "bohemian rhapsody"})
-    assert r["status"] == "ok" and r["result"]["source"] == "youtube" and opened == ["bohemian rhapsody"]
+    assert r["status"] == "needs_confirmation" and r["code"] == "music_offer_youtube_offline"
+
+
+def test_offer_in_a_multi_step_command_is_a_plain_error(tmp_path, lib):
+    hub, reg = build(tmp_path, [lib], youtube=lambda q: None)
+    r = reg.run_step("media_play", {"query": "radhimaa"}, "voice:multi", False)
+    assert r["status"] == "error" and r["code"] == "music_offer_youtube_local" and not reg.pending
+
+
+def test_offer_question_is_spoken_in_each_language():
+    from backend.voice.templates import say
+
+    assert "YouTube" in say("music_offer_youtube", "en", title="Radhimaa")
+    assert "Radhimaa" in say("music_offer_youtube", "te", title="Radhimaa") and "యూట్యూబ్" in say(
+        "music_offer_youtube", "te", title="Radhimaa")
+    assert "यूट्यूब" in say("music_offer_youtube_local", "hi", title="Radhimaa")
 
 
 def test_everything_offline_is_reported_honestly(tmp_path, lib):

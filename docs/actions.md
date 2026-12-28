@@ -199,6 +199,8 @@ The full Music Hub (library, playlists, queue, online and downloads) is describe
 * While music plays, KOCHERLA's answers are not interrupted by the microphone, and with the wake
   word on there is no follow-up listening window, so lyrics are not taken as commands.
 * Online music and downloads are off by default (Music → Settings).
+* A song with no free, legal copy (most film songs) is never downloaded: KOCHERLA asks
+  "play it on YouTube?" and opens the browser only after yes.
 
 ## Permissions
 

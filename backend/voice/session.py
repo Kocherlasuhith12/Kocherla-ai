@@ -370,9 +370,14 @@ class VoiceSession:
         await self.emit("tool", request={"tool": intent.tool, "args": intent.args}, result=res)
         if res["status"] == "needs_confirmation":
             self.pending_action = res["action_id"]
-            summary = confirm_summary(intent.tool, intent.args, lang, self._routine_name(intent))
             await self.emit("confirm_required", action_id=res["action_id"], summary=res["summary"], risk=res["risk"])
-            await self._reply_fixed(say("confirm", lang, summary=summary), lang, turn, text)
+            if res.get("offered_by"):
+                # the tool could not do it and offers another action (e.g. a song with no legal copy → YouTube)
+                question = say(res["code"], lang, title=res["args"].get("query", ""))
+            else:
+                summary = confirm_summary(intent.tool, intent.args, lang, self._routine_name(intent))
+                question = say("confirm", lang, summary=summary)
+            await self._reply_fixed(question, lang, turn, text)
             return True
         if intent.tool == "web_search" and res["status"] == "ok":
             if native_search_result(res["result"], lang):

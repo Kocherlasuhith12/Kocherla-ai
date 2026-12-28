@@ -57,6 +57,25 @@ T: dict[str, dict[str, str]] = {
     "music_not_downloadable": {"en": "Sorry, that song isn't available from a source that allows downloading it.",
                                "te": "క్షమించు, ఆ పాటను డౌన్‌లోడ్ చేసుకునే అనుమతి ఉన్న చోట అది దొరకలేదు.",
                                "hi": "माफ़ कीजिए, वह गाना ऐसी जगह नहीं मिला जहाँ डाउनलोड की अनुमति हो।"},
+    # a song with no legal copy here: KOCHERLA asks before opening YouTube (yes / no; or "… on Spotify")
+    "music_offer_youtube": {
+        "en": "{title} isn't in your music, and there's no free, legal copy to download. Shall I play it on "
+              "YouTube? Say yes or no. You can also say: play {title} on Spotify.",
+        "te": "{title} మీ మ్యూజిక్‌లో లేదు, దాన్ని లీగల్‌గా ఉచితంగా డౌన్‌లోడ్ చేసే చోటు కూడా లేదు. యూట్యూబ్‌లో "
+              "ప్లే చేయాలా? అవును లేదా వద్దు అని చెప్పండి. స్పాటిఫైలో కావాలంటే, {title} స్పాటిఫైలో ప్లే చేయి అని చెప్పండి.",
+        "hi": "{title} आपके म्यूज़िक में नहीं है, और इसे मुफ़्त में लीगल तरीके से डाउनलोड करने की कोई जगह नहीं है। "
+              "क्या मैं इसे यूट्यूब पर चलाऊँ? हाँ या नहीं कहिए। स्पॉटिफाई के लिए कहिए: {title} स्पॉटिफाई पर चलाओ।"},
+    "music_offer_youtube_local": {
+        "en": "{title} isn't in your music. Shall I play it on YouTube? Say yes or no.",
+        "te": "{title} మీ మ్యూజిక్‌లో లేదు. యూట్యూబ్‌లో ప్లే చేయాలా? అవును లేదా వద్దు అని చెప్పండి.",
+        "hi": "{title} आपके म्यूज़िक में नहीं है। क्या मैं इसे यूट्यूब पर चलाऊँ? हाँ या नहीं कहिए।"},
+    "music_offer_youtube_offline": {
+        "en": "{title} isn't in your music, and I couldn't reach the free music catalogue. Shall I play it on "
+              "YouTube? Say yes or no.",
+        "te": "{title} మీ మ్యూజిక్‌లో లేదు, ఉచిత మ్యూజిక్ కేటలాగ్ కూడా అందలేదు. యూట్యూబ్‌లో ప్లే చేయాలా? "
+              "అవును లేదా వద్దు అని చెప్పండి.",
+        "hi": "{title} आपके म्यूज़िक में नहीं है, और मुफ़्त म्यूज़िक कैटलॉग से जुड़ नहीं पाया। क्या मैं इसे "
+              "यूट्यूब पर चलाऊँ? हाँ या नहीं कहिए।"},
     "music_no_favourites": {"en": "You have no favourite songs yet. While a song plays, say: add this song to favourites.",
                             "te": "ఇంకా ఫేవరెట్ పాటలు లేవు. పాట ప్లే అవుతున్నప్పుడు, ఈ పాట ఫేవరెట్‌లో పెట్టు అని చెప్పు.",
                             "hi": "अभी कोई पसंदीदा गाना नहीं है। गाना चलते समय कहिए: इस गाने को पसंदीदा में जोड़ो।"},

@@ -20,7 +20,7 @@ computer, and, only if you turn it on, finds free and legally downloadable music
    ├─ 1. Local library (offline)  ── match ──► play, verified by audio position
    │        │ no match
    │        ▼
-   ├─ 2. Online music on? ── no ──► "No songs matched … in your music" (says online is off)
+   ├─ 2. Online music on? ── no ──► "Not in your music. Play it on YouTube?" (yes / no)
    │        │ yes
    │        ▼
    ├─ 3. Internet Archive (CC / public domain only), match score ≥ 0.6
@@ -28,11 +28,21 @@ computer, and, only if you turn it on, finds free and legally downloadable music
    │        └─ Downloads off ──► fetch to a small cache (not added to the library) → play
    │        │ nothing suitable
    │        ▼
-   └─ 4. YouTube in the browser (search results, or the first video if you set a YouTube key)
-            nothing reachable ──► "I couldn't reach the internet" / "No songs matched"
+   └─ 4. No legal copy ──► asks: "… there's no free, legal copy to download. Play it on YouTube?"
+            yes ──► YouTube in the browser (the first video with your YouTube key, else search results)
+            no  ──► nothing is opened.  "play … on Spotify" opens Spotify instead.
 ```
 
 Spotify is opened in the browser on request ("play X on Spotify"). It is never used to fetch audio.
+
+**Popular film songs** (for example "Radhimaa") are owned by their music labels. No source that
+KOCHERLA may use offers them as free downloads, so they end at step 4. Sites such as YouTube
+rippers or unofficial MP3 sites (Naa Songs and similar) are not used: they don't hold the labels'
+licences. Songs you buy as MP3s and save in your Music folder are indexed and played like any other.
+
+The question in step 4 is an ordinary yes/no confirmation (`OfferInstead` in
+[backend/tools/registry.py](../backend/tools/registry.py)), spoken in the user's language. With
+YouTube links turned off, KOCHERLA only says the song is not in your music.
 
 ## Parts
 
@@ -152,7 +162,7 @@ Each works in English, Telugu and Hindi, in the script or romanised. Examples:
 | You say | Action |
 |---|---|
 | "play Telugu songs" / "Telugu paatalu pettu" / "तेलुगु गाने चलाओ" | play local songs in that language |
-| "play Anirudh songs" | search the library (then online, if on) |
+| "play Anirudh songs" / "play Radhimaa" | search the library, then online (if on); with no legal copy, asks "play it on YouTube?" |
 | "Naa favourite song play chey" / "play my favourites" | play your favourites |
 | "play my offline music" | play the library only, never online |
 | "Next song pettu" / "previous song" | next / previous |
@@ -207,7 +217,7 @@ Windows). Mutagen was not used for tags because it is GPL-2.0; PyAV reads the sa
 
 | Suite | Result (2026-12-28) |
 |---|---|
-| `pytest tests/unit` (whole unit suite, includes 100 Music Hub tests) | 570 passed (470 before the Music Hub) |
+| `pytest tests/unit` (whole unit suite, includes 104 Music Hub tests) | 574 passed (470 before the Music Hub) |
 | `pytest tests/integration/test_music_hub_real.py -m "device or online"`: real speakers, network blocked; then a real Internet Archive search and CC download | 2 passed |
 | Existing real-audio player test (`test_local_player_real_audio`) | passed |
 | `npm test` in `apps/desktop` (Music page helpers) | 7 passed |
@@ -222,7 +232,7 @@ real Internet Archive.
 * **Spotify playback control** (Spotify Web API) is not built: it needs your own Spotify login
   (OAuth) and Spotify Premium. Today KOCHERLA opens Spotify search, and media keys reach Spotify
   when KOCHERLA is not playing.
-* **YouTube** is only opened in the browser. KOCHERLA can't pause it or see what's playing.
+* **YouTube** is only opened in the browser, after you say yes. KOCHERLA can't pause it or see what's playing.
 * The Internet Archive has mostly older, classical, folk and independent music. Most film songs
   are not there legally, so "play Naatu Naatu" online usually ends on YouTube.
 * No gapless playback or crossfade. No equaliser.
