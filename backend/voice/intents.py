@@ -74,6 +74,12 @@ def parse_intent(text: str) -> Intent | None:
         return Intent("remember", args={"fact": m.group("fact").strip()})
     if m := REMEMBER_SUFFIX.match(t):
         return Intent("remember", args={"fact": m.group("fact").strip()})
+    from ..actions.notes_reminders import list_intent, note_intent, reminder_intent
+
+    # English, Telugu and Hindi: "remind me to X in 5 minutes", "naaku 5 nimishalalo gurthu cheyyi",
+    # "10 minute baad yaad dilana", "ek note likho: ...", "what are my reminders"
+    if it := reminder_intent(t) or note_intent(t) or list_intent(t):
+        return it
     if m := REMIND.search(t):
         n = float(m.group("n"))
         minutes = n * 60 if m.group("unit").lower().startswith(("hour", "hr")) else n

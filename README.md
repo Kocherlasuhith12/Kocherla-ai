@@ -9,7 +9,9 @@ APIs and no account. Your conversations and memories stay on the machine.
 
 > **Status: working prototype (Windows, CPU only).** The voice pipeline works end to end and
 > is tested offline. Speech accuracy has so far been measured on **synthetic** speech only.
-> The standalone Windows app (Tauri) and Android app are not built yet. See
+> A Windows desktop window (Tauri) starts it with a double-click, but it is not a
+> self-contained installer yet: it uses the project folder on the machine
+> ([docs/desktop-app.md](docs/desktop-app.md)). The Android app is not built. See
 > [docs/roadmap.md](docs/roadmap.md).
 
 ## What it does
@@ -77,6 +79,9 @@ ollama pull gemma3:4b
 # 4. Run it, then open http://127.0.0.1:8765
 .\scripts\start.ps1
 ```
+
+Or build the desktop window once (needs Rust; see [docs/desktop-app.md](docs/desktop-app.md))
+and double-click it: `cd apps\desktop; npm run tauri build`.
 
 You can also download speech models from the **AI Models** page in the app.
 

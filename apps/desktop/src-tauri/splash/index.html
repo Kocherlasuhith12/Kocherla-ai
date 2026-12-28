@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>KOCHERLA AI</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #07080c; color: #e8eaf0;
+        font-family: "Segoe UI", system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+      .ring { width: 96px; height: 96px; border-radius: 50%; padding: 5px;
+        background: conic-gradient(#ff8a3d, #ff4d6d, #2dd4bf, #ff8a3d); animation: spin 2.4s linear infinite; }
+      .ring > div { width: 100%; height: 100%; border-radius: 50%; background: #07080c; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      h1 { margin: 0; font-size: 22px; letter-spacing: 0.18em; font-weight: 600; }
+      p { margin: 0; color: #9aa0ad; font-size: 14px; max-width: 520px; text-align: center; line-height: 1.5; }
+      .tag { color: #6b7180; font-size: 12px; }
+      .error .ring { animation: none; background: #ff4d6d; }
+      .error #msg { color: #ffb4b4; }
+    </style>
+  </head>
+  <body>
+    <div class="ring"><div></div></div>
+    <h1>KOCHERLA AI</h1>
+    <p id="msg">Starting the local assistant…</p>
+    <p class="tag">Your Language. Your Intelligence. Your Privacy.</p>
+    <script>
+      // Called from the Rust side if the backend cannot start. No Tauri API is exposed to this page.
+      window.showError = (text) => {
+        document.body.classList.add('error')
+        document.getElementById('msg').textContent = text
+      }
+    </script>
+  </body>
+</html>

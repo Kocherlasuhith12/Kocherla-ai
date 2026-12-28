@@ -90,4 +90,4 @@ end-to-end voice turn has been measured yet.
 | RAG | Open WebUI (chroma + Ollama embeddings) | Open WebUI Licence | ✅ prototyping |
 | UI | React 19, Tailwind 4, Vite 8 | MIT | ✅ |
 | Fonts | Windows Nirmala UI / Segoe UI (system, not redistributed) | system | ✅; Noto Sans Telugu/Devanagari (OFL) for Android 📋 (deferred) |
-| Desktop shell | Tauri 2 (WebView2) | MIT / Apache-2.0 | 📋 Rust + MSVC build tools being installed |
+| Desktop shell | Tauri 2 (WebView2) | MIT / Apache-2.0 | ✅ Tauri 2.x window built and tested on 2026-12-28 (starts and stops the backend); installer not built yet |

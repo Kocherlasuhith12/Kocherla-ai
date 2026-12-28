@@ -54,8 +54,10 @@ names of tools and models stay in English.
 | "What time is it?" / "ఎన్ని గంటలు?" / "कितने बजे हैं?" | tells the time |
 | "Calculate 23 * 47" / "What is 23 x 47?" | calculated exactly, without the LLM. Number words like "23 times 47" go to the LLM instead |
 | "Remember that my sister's birthday is on March 4" | saves a memory |
-| "Take a note: buy milk" | creates a note |
-| "Remind me in 10 minutes to call home" | sets a reminder; it is spoken when due |
+| "Take a note: buy milk" / "రేపు మీటింగ్ ఉంది అని నోట్ రాసుకో" / "ek note likho: doodh lana hai" | creates a note |
+| "Remind me to call home in 10 minutes" / "naaku 5 nimishalalo gurthu cheyyi" / "10 मिनट बाद याद दिलाना" | sets a reminder; it is spoken when due |
+| "Remind me at 9 pm to take medicine" / "సాయంత్రం 6 గంటలకి మందులు అని గుర్తు చేయి" / "शाम छह बजे दवाई याद दिलाना" | a reminder at a clock time (tomorrow if that time has passed today) |
+| "What are my reminders?" / "నా అలారాలు ఏమున్నాయి" / "mere notes dikhao" | reads out what is coming up, or your latest notes |
 | "Open Notepad" / "Calculator kholo" | opens an allowed app, after you confirm |
 | "Stop" / "ఆపు" / "रुको" | stops speaking |
 | anything else | answered by the local LLM |
@@ -74,8 +76,9 @@ Anything that opens apps or files, or moves files, asks first, e.g. *"Open Notep
   says it aloud, and every other page shows an alert with a short chime. KOCHERLA must be
   open in the browser for this: it cannot wake a sleeping computer.
 - **Notes** shows the notes saved by *"take a note: …"* and lets you write, edit, search and
-  delete them (**Ctrl+S** saves). Notes and reminders by voice work in English for now; alarms
-  and timers work in all three languages.
+  delete them (**Ctrl+S** saves). Notes, reminders, alarms and timers by voice work in
+  English, Telugu and Hindi, in the script or romanised. A reminder needs a time ("in 10
+  minutes", "at 6 pm"): without one, nothing is set and the assistant answers in conversation.
 - **Routines** lists Good Morning, Good Night, Coding Mode, Study Mode and Entertainment
   Mode. You can switch each on or off, run it now, edit its phrases and steps, create your
   own, or reset to the built-in ones. Edits are checked when you save. **Run now** runs the

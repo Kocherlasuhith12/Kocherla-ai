@@ -197,7 +197,7 @@ export function RemindersPage() {
         )}
       </div>
 
-      <Section title={L('Say it')} subtitle={L('Alarms and timers work by voice in all three languages.')}>
+      <Section title={L('Say it')} subtitle={L('Alarms, timers and reminders work by voice in all three languages.')}>
         <dl className="space-y-3 text-sm">
           {TIPS.map(([what, examples]) => (
             <div key={what}>
@@ -211,7 +211,7 @@ export function RemindersPage() {
           ))}
         </dl>
         <p className="mt-4 text-[11px] text-subtle">
-          {L('When one goes off, KOCHERLA says it aloud on the Voice Assistant page and shows an alert with a chime on every other page. KOCHERLA must be open: it cannot wake a sleeping computer. Reminders by voice work in English for now.')}
+          {L('When one goes off, KOCHERLA says it aloud on the Voice Assistant page and shows an alert with a chime on every other page. KOCHERLA must be open: it cannot wake a sleeping computer. A reminder by voice needs a time, such as “in 10 minutes” or “at 6 pm”.')}
         </p>
       </Section>
     </div>
@@ -221,7 +221,9 @@ export function RemindersPage() {
 const TIPS: [string, string[]][] = [
   ['Alarm', ['set an alarm for 6:30 am', 'ఉదయం ఆరు గంటలకి అలారం పెట్టు', 'सुबह 6 बजे का अलार्म लगाओ']],
   ['Timer', ['set a timer for 5 minutes', 'ఐదు నిమిషాలు టైమర్ పెట్టు', 'दस मिनट का टाइमर लगाओ']],
-  ['Reminder', ['remind me in 20 minutes to call Amma']],
+  ['Reminder', ['remind me in 20 minutes to call Amma', 'అమ్మకి ఫోన్ చేయాలని 20 నిమిషాల్లో గుర్తు చేయి',
+    '20 मिनट बाद याद दिलाना कि मम्मी को फ़ोन करना है']],
+  ['Read them back', ['what are my reminders', 'నా అలారాలు ఏమున్నాయి', 'मेरे रिमाइंडर दिखाओ']],
 ]
 
 /** Value for <input type="datetime-local"> in local time. */

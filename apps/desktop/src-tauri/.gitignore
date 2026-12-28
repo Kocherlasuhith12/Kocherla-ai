@@ -1,0 +1,3 @@
+# Rust build output (large; rebuilt from source)
+/target/
+/gen/

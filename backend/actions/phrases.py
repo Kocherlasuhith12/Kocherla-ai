@@ -113,6 +113,17 @@ P: dict[str, dict[str, str]] = {
                   "hi": "म्यूज़िक फ़ोल्डर में {n} गाने मिले।"},
     "routine_failed": {"en": "These steps didn't work: {steps}.", "te": "కొన్ని పనులు కుదరలేదు: {steps}.",
                        "hi": "ये काम नहीं हो पाए: {steps}।"},
+    "reminder_in": {"en": "Okay, I'll remind you in {dur}.", "te": "సరే, {dur}లో గుర్తు చేస్తాను.",
+                    "hi": "ठीक है, {dur} बाद याद दिला दूँगा।"},
+    "reminder_at": {"en": "Okay, I'll remind you {when}.", "te": "సరే, {when} గుర్తు చేస్తాను.",
+                    "hi": "ठीक है, {when} पर याद दिला दूँगा।"},
+    "no_reminders": {"en": "You have no reminders or alarms coming up.",
+                     "te": "రాబోయే రిమైండర్లు, అలారాలు ఏమీ లేవు.", "hi": "आगे कोई रिमाइंडर या अलार्म नहीं है।"},
+    "reminders": {"en": "Coming up ({n}): {items}.", "te": "రాబోయేవి {n}: {items}.", "hi": "आगे {n} हैं: {items}।"},
+    "and_more": {"en": "And {n} more.", "te": "ఇంకా {n} ఉన్నాయి.", "hi": "और {n} हैं।"},
+    "no_notes": {"en": "You have no notes yet.", "te": "ఇంకా నోట్స్ ఏమీ లేవు.", "hi": "अभी कोई नोट नहीं है।"},
+    "notes": {"en": "Notes saved: {n}. The latest: {titles}.", "te": "{n} నోట్స్ ఉన్నాయి. తాజావి: {titles}.",
+              "hi": "{n} नोट हैं। सबसे नए: {titles}।"},
     "routines": {"en": "Your routines: {names}.", "te": "నీ రొటీన్లు: {names}.", "hi": "आपके रूटीन: {names}।"},
     "time_te": {"te": "ఇప్పుడు సమయం {clock}. ఈ రోజు {date}."},
     "brightness": {"en": "Brightness is {level} percent.", "te": "బ్రైట్‌నెస్ {level} శాతం.",
@@ -293,8 +304,67 @@ def phrase(tool: str, res: dict, lang: str) -> str:
     if tool == "create_note":
         return say("note", lang)
     if tool == "set_reminder":
-        return say("reminder", lang, **r)
+        return reminder_set_phrase(r, lang)
+    if tool == "list_reminders":
+        return reminders_phrase(r.get("reminders", []) if isinstance(r, dict) else [], lang)
+    if tool == "list_notes":
+        return notes_phrase(r if isinstance(r, list) else r.get("notes", []), lang)
     return say("done", lang)
+
+
+def _spoken_when(due: dt.datetime, lang: str) -> str:
+    """'6:30 PM' / 'tomorrow 6:30 PM' / 'on 2 Jan, 6:30 PM' in the reply language (Telugu without digits)."""
+    days = (due.date() - dt.date.today()).days
+    if lang == "te":
+        day = "" if days == 0 else "రేపు " if days == 1 else te_date(due.date()) + " "
+        return day + te_clock(due)
+    clock = due.strftime("%I:%M %p").lstrip("0")
+    if lang == "hi":
+        return clock if days == 0 else f"कल {clock}" if days == 1 else f"{due.day} {due.strftime('%b')}, {clock}"
+    return f"at {clock}" if days == 0 else f"tomorrow at {clock}" if days == 1 else \
+        f"on {due.day} {due.strftime('%b')} at {clock}"
+
+
+def reminder_set_phrase(r: dict, lang: str) -> str:
+    due = dt.datetime.fromtimestamp(r["due_at"])
+    minutes = round((r["due_at"] - dt.datetime.now().timestamp()) / 60)
+    if minutes <= 180:  # soon: "in 10 minutes" is easier to follow than a clock time
+        dur = "ఒక గంట" if lang == "te" and minutes == 60 else duration(max(1, minutes), lang)
+        return p("reminder_in", lang, dur=dur)
+    when = _spoken_when(due, lang)
+    if lang == "te":  # "... గంటల ముప్పై నిమిషాలు" -> "... నిమిషాలకి"; "... గంటలకి" already has it
+        when = re.sub(r"నిమిషాలు$", "నిమిషాలకి", when)
+    return p("reminder_at", lang, when=when)
+
+
+_KIND_WORD = {"alarm": ("alarm", "అలారం", "अलार्म"), "timer": ("timer", "టైమర్", "टाइमर"),
+              "reminder": ("reminder", "రిమైండర్", "रिमाइंडर")}
+
+
+def reminders_phrase(items: list[dict], lang: str) -> str:
+    if not items:
+        return p("no_reminders", lang)
+    i = _LANG_I.get(lang, 0)
+    parts = []
+    for x in items[:3]:
+        when = _spoken_when(dt.datetime.fromtimestamp(x["due_at"]), lang)
+        kind = x.get("kind") or "reminder"
+        default = x.get("text", "") in ("", "Reminder", "Alarm", "Timer", "మీరు అడిగిన రిమైండర్", "आपका रिमाइंडर")
+        label = _KIND_WORD.get(kind, _KIND_WORD["reminder"])[i] if default else x["text"]
+        parts.append(f"{when} {label}" if lang in ("te", "hi") else f"{label} {when}")
+    count = te_number(len(items)) if lang == "te" else len(items)
+    more = len(items) - len(parts)
+    text = p("reminders", lang, n=count, items="; ".join(parts))
+    if more > 0:
+        text += " " + p("and_more", lang, n=te_number(more) if lang == "te" else more)
+    return text
+
+
+def notes_phrase(notes: list[dict], lang: str) -> str:
+    if not notes:
+        return p("no_notes", lang)
+    titles = "; ".join(n.get("title") or "" for n in notes[:3])
+    return p("notes", lang, n=te_number(len(notes)) if lang == "te" else len(notes), titles=titles)
 
 
 def confirm_summary(tool: str, args: dict, lang: str, routine_name: str = "") -> str:

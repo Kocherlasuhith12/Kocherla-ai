@@ -149,7 +149,7 @@ export function NotesPage() {
               onChange={(e) => setDraft({ ...draft, body: e.target.value })}
               aria-label={L('Note text')}
             />
-            <p className="text-[11px] text-subtle">{L('Ctrl+S saves. Notes by voice work in English for now: “take a note: call the bank tomorrow”.')}</p>
+            <p className="text-[11px] text-subtle">{L('Ctrl+S saves. By voice, in any of the three languages: “take a note: call the bank tomorrow”, “రేపు బ్యాంక్‌కి వెళ్ళాలి అని నోట్ రాసుకో”, “एक नोट लिखो: कल बैंक जाना है”.')}</p>
           </div>
         )}
       </Section>
