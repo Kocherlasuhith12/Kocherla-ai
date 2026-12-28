@@ -50,6 +50,7 @@ from .templates import say
 MAX_HISTORY_TURNS = 6
 # Measured 2026-12-20: noise bursts of 0.29 s and 0.38 s were transcribed as "ఓ" and "స్ ఎ".
 MIN_UTTERANCE_S = 0.45
+WARM_EVERY_S = 30.0  # model warm-up at most this often
 
 
 def is_fragment(text: str) -> bool:
@@ -114,6 +115,8 @@ class VoiceSession:
         self.conversation_id: str | None = None
         self.notified_missing: set[str] = set()
         self.closed = False
+        self.warm_task: asyncio.Task | None = None
+        self._warmed_at = -1e9
 
     # -- outbound --------------------------------------------------------------
     async def emit(self, kind: str, **data) -> None:
@@ -161,6 +164,7 @@ class VoiceSession:
             self.ptt = True
             self.ep.force_start()
             await self.set_state("listening")
+            self._warm_llm()
         elif t == "ptt_end":
             self.ptt = False
             audio = self.ep.force_end()
@@ -215,6 +219,8 @@ class VoiceSession:
         for kind, audio in self.ep.push(frame, prob):
             if kind == "start":
                 await self.emit("vad", speaking=True)
+                if self.state == "listening":
+                    self._warm_llm()  # a command is coming: load the model while the user speaks
             elif kind == "end":
                 await self.emit("vad", speaking=False)
                 if audio is None:
@@ -242,6 +248,7 @@ class VoiceSession:
         if not m.matched or self.state != "idle":
             return
         await self.emit("wake", heard=tr.text, score=m.score)
+        self._warm_llm()
         if len(m.remainder.split()) >= 2:
             # "Hey Kocherla, <command>": transcribe the whole utterance with the main model
             self._start_turn(audio, strip_wake=True)
@@ -250,6 +257,31 @@ class VoiceSession:
             # Stays in "speaking" while the acknowledgement plays; playback_done then
             # opens the listening window, so the mic does not hear the assistant itself.
             await self._speak_short(say("listening", self.language), self.language)
+
+    # -- model warm-up -----------------------------------------------------------
+    def _reply_model(self) -> str | None:
+        model = self.cfg.model
+        return None if model in self.s.settings.voice_excluded_models else model
+
+    def _warm_llm(self) -> None:
+        """Start loading the reply model in the background, so a model that was unloaded after
+        idle minutes loads while the user is still speaking (measured 2026-12-29, gemma3:4b:
+        8.2 s load from cold). At most once per WARM_EVERY_S; errors only skip the warm-up."""
+        now = time.monotonic()
+        if (not self.s.settings.warm_llm or now - self._warmed_at < WARM_EVERY_S
+                or (self.warm_task and not self.warm_task.done())):
+            return
+        self._warmed_at = now
+        self.warm_task = asyncio.create_task(self._warm())
+
+    async def _warm(self) -> None:
+        try:
+            res = await self.s.router.warm(self.cfg.provider, self._reply_model())
+        except Exception as e:  # noqa: BLE001 - the reply itself reports any real problem
+            await self.emit("notice", message=f"Model warm-up skipped: {e}", warm=False)
+            return
+        if res.get("warmed"):
+            await self.emit("notice", message=f"Loaded {res['model']} while you were speaking.", warm=res)
 
     # -- turns -------------------------------------------------------------------
     def _start_turn(self, audio: np.ndarray, strip_wake: bool = False) -> None:
@@ -309,9 +341,9 @@ class VoiceSession:
             await self.set_state("idle")
             return None, None
         forced = self.cfg.language if self.cfg.language in ("en", "te", "hi") else None
-        tr = await self.s.stt.transcribe(audio, self.cfg.stt_model, language=forced)
+        tr = await self.s.stt.transcribe(audio, self.cfg.stt_model, language=forced, hint=self.language)
         turn.metrics.update(stt_s=tr.processing_s, stt_rtf=tr.rtf, audio_s=tr.audio_s, stt_language=tr.language,
-                            stt_language_p=tr.language_probability)
+                            stt_language_p=tr.language_probability, stt_language_model=tr.language_model)
         await self.emit("stt", **tr.to_dict())
         return tr.text, tr.language
 
@@ -512,7 +544,8 @@ class VoiceSession:
                     m = chunk.metrics or {}
                     turn.metrics.update(provider=decision.provider, model=decision.model,
                                         llm_ttft_s=m.get("ttft_s"), tokens_per_s=m.get("tokens_per_s"),
-                                        completion_tokens=m.get("completion_tokens"), llm_wall_s=m.get("wall_s"))
+                                        completion_tokens=m.get("completion_tokens"), llm_wall_s=m.get("wall_s"),
+                                        llm_load_s=m.get("load_s"), prompt_tokens=m.get("prompt_tokens"))
         except InferenceError as e:
             self.s.monitor.record_error("llm", str(e))
             await self.emit("error", where="llm", message=str(e))

@@ -55,13 +55,19 @@ class Settings(BaseSettings):
     num_threads: int = 8  # 12C/16T i5-1340P: leave headroom for STT/TTS + UI
     num_ctx: int = 4096
     keep_alive: str = "10m"  # unload LLM after 10 idle minutes
+    warm_llm: bool = True  # voice: start loading the reply model when the user starts speaking
     request_timeout_s: float = 180.0
     min_free_ram_gb: float = 0.5  # refuse to load a model below file size + this headroom
 
     # --- speech ------------------------------------------------------------
     stt_model: str = "small"  # faster-whisper size, run as INT8 on CPU
-    stt_threads: int = 4
+    # STT does not run at the same time as LLM generation in a voice turn. Measured 2026-12-29
+    # (i5-1340P on battery, runs alternated): whole STT, 4 -> 8 threads, English 6.60 -> 5.62 s,
+    # Telugu 7.08 -> 6.29 s.
+    stt_threads: int = 8
     stt_languages: list[str] = ["en", "te", "hi"]  # restrict language ID
+    stt_lid_model: str = "base"  # quick language check; "" = always use the transcription model
+    stt_lid_threshold: float = 0.9  # below this, or on a language switch, the transcription model decides
     wake_phrase: str = "hey kocherla"
     wake_stt_model: str = "base"  # light model used only for wake-word checks
     tts_voice_en: str = "en_US-lessac-medium"

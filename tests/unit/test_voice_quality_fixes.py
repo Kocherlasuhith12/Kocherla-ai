@@ -64,6 +64,16 @@ def test_telugu_voice_prompt_asks_for_spoken_register_in_script():
     assert "Kannada" in p
 
 
+def test_telugu_voice_prompt_uses_the_short_guide_and_text_keeps_the_full_one():
+    from backend.multilingual import policy as P
+
+    voice = build_system_prompt("te", "native", voice=True)
+    text = build_system_prompt("te", "native", voice=False)
+    assert P.TE_VOICE_STYLE in voice and P.TE_STYLE not in voice and P.TE_EXAMPLES_SCRIPT not in voice
+    assert P.TE_STYLE in text
+    assert len(voice) < len(text)  # every voice turn reads the whole prompt, so length is latency
+
+
 def test_telugu_text_prompt_keeps_english_terms_in_latin():
     p = build_system_prompt("te", "mixed", voice=False)
     assert "నీ code పంపించు" in p

@@ -119,11 +119,14 @@ class LLMRouter:
     """Classifies command-like text with the local model (structured JSON output)."""
 
     def __init__(self, ollama_url: str, model_fn, specs_fn, num_ctx: int = 4096, keep_alive: str = "10m",
-                 timeout_s: float = 20.0) -> None:
+                 timeout_s: float = 20.0, num_threads: int | None = None) -> None:
         self.url = ollama_url.rstrip("/")
         self.model_fn = model_fn
         self.specs_fn = specs_fn
         self.num_ctx = num_ctx
+        # Must match the reply's num_thread, or Ollama reloads the model twice per turn
+        # (once for this call, once for the reply).
+        self.num_threads = num_threads
         self.keep_alive = keep_alive
         self.timeout_s = timeout_s
         self.last: dict = {}
@@ -144,7 +147,8 @@ class LLMRouter:
             "args": {"type": "object"}}, "required": ["tool", "args"]}
         body = {"model": self.model_fn(), "stream": False, "format": schema, "keep_alive": self.keep_alive,
                 "messages": [{"role": "system", "content": self._prompt(specs)}, {"role": "user", "content": text}],
-                "options": {"temperature": 0, "num_predict": 96, "num_ctx": self.num_ctx}}
+                "options": {"temperature": 0, "num_predict": 96, "num_ctx": self.num_ctx,
+                            **({"num_thread": self.num_threads} if self.num_threads else {})}}
         if "qwen3" in body["model"]:
             body["think"] = False
         t0 = time.perf_counter()

@@ -63,7 +63,8 @@ def music_folders(store: Store) -> list[Path]:
 
 
 def build_services(settings: Settings) -> Services:
-    ollama = OllamaProvider(settings.ollama_url, settings.keep_alive, settings.request_timeout_s)
+    ollama = OllamaProvider(settings.ollama_url, settings.keep_alive, settings.request_timeout_s,
+                            num_ctx=settings.num_ctx, num_threads=settings.num_threads)
     providers = [ollama, *build_openai_compat_providers(settings), OpenVINOProvider(settings.models_dir)]
     store = Store(settings.db_path)
     router = InferenceRouter(
@@ -100,10 +101,12 @@ def build_services(settings: Settings) -> Services:
     music.restore_queue()
     llm_router = LLMRouter(settings.ollama_url, lambda: router.default_model,
                            lambda: tools.function_specs(routable_only=True),
-                           num_ctx=settings.num_ctx, keep_alive=settings.keep_alive)
+                           num_ctx=settings.num_ctx, num_threads=settings.num_threads,
+                           keep_alive=settings.keep_alive)
     return Services(
         settings=settings, router=router, ollama=ollama, store=store,
-        stt=WhisperSTT(settings.models_dir, settings.stt_threads, settings.stt_languages),
+        stt=WhisperSTT(settings.models_dir, settings.stt_threads, settings.stt_languages,
+                       lid_model=settings.stt_lid_model or None, lid_threshold=settings.stt_lid_threshold),
         tts=PiperTTS(settings.models_dir, voices),
         tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
         media=media, devices=devices, llm_router=llm_router, music=music,

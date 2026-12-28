@@ -43,9 +43,12 @@ trying it on a real music collection, and real spoken commands with music playin
 1. **Tauri desktop shell.** Done on 28 December 2026 as a thin window over the local backend
    (`desktop-app.md`). Still open: the NSIS installer, and a self-contained build that bundles
    Python and the models, after the licence decisions.
-2. **Warm voice-turn latency.** Measure a voice turn with the model already loaded. Target: first
-   reply audio under 3 s. If it is slower, try a smaller `max_tokens` for the first sentence
-   or a 1–3B model for short answers.
+2. **Warm voice-turn latency.** Target: first reply audio under 3 s. Measured and partly improved
+   on 29 December 2026 (`voice-latency.md`): English with the model loaded went from about 11.5 s
+   to 8.4–9.2 s (on battery, synthetic speech). A shorter Telugu voice guide cut the model's
+   first token from 6.83 s to 5.66 s (median, 12 questions) with the same script and register
+   checks. Still open: a native-speaker rating of those replies, Telugu's two-pass
+   speech-to-text, and a 1–3B model or a smaller first sentence for short answers.
 3. **Real-voice evaluation.** Record the 24 sentences in `benchmarks/datasets/speech_sentences.json`
    (see `docs/recording-guide.md`), then run `scripts/eval_speech.py --mode recordings`.
 4. **Wake word on real audio.** Measure false-accept and false-reject rates with 50 positives and

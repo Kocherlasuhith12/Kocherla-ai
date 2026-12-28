@@ -35,6 +35,7 @@ class Transcript:
     rtf: float  # processing time / audio duration (< 1 is faster than real time)
     model: str
     language_candidates: dict | None = None
+    language_model: str | None = None  # model that decided the language (None: language was given)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -42,10 +43,18 @@ class Transcript:
 
 class WhisperSTT:
     def __init__(self, models_root: Path, threads: int = 4, allowed_languages: list[str] | None = None,
-                 idle_unload_s: float = 600.0, language_models: dict[str, str] | None = None) -> None:
+                 idle_unload_s: float = 600.0, language_models: dict[str, str] | None = None,
+                 lid_model: str | None = None, lid_threshold: float = 0.9,
+                 lid_languages: tuple[str, ...] = ("en", "hi")) -> None:
         self.models_root = models_root
         self.threads = threads
         self.allowed = allowed_languages or ["en", "te", "hi"]
+        # Fast language ID: a smaller Whisper decides the language when it is sure, the
+        # language is one it recognises reliably, and it agrees with the conversation's
+        # language; otherwise the transcription model decides (see _detect).
+        self.lid_model = lid_model
+        self.lid_threshold = lid_threshold
+        self.lid_languages = lid_languages
         self.idle_unload_s = idle_unload_s
         # Language-specialised models used after language ID, when installed,
         # e.g. {"te": "te-small"}: multilingual Whisper small fails on Telugu.
@@ -89,24 +98,51 @@ class WhisperSTT:
     def unload_all(self) -> None:
         self._models.clear()
 
+    def _rank(self, model, audio: np.ndarray) -> tuple[str, float, dict]:
+        # Restrict language ID to the languages KOCHERLA supports, so Hindi is not
+        # reported as Urdu and Telugu not as Tamil/Kannada.
+        _, _, all_probs = model.detect_language(audio)
+        ranked = {lang: p for lang, p in all_probs if lang in self.allowed}
+        language = max(ranked, key=ranked.get) if ranked else "en"
+        total = sum(ranked.values()) or 1.0
+        return language, ranked.get(language, 0.0) / total, {k: round(v / total, 3) for k, v in ranked.items()}
+
+    def _detect(self, audio: np.ndarray, size: str, hint: str | None) -> tuple[str, float, dict, str]:
+        """Language of the audio, and the model that decided it.
+
+        The light model's answer is kept only if it is confident, in ``lid_languages``, and
+        matches ``hint`` (the language the conversation is in); a language switch or an unsure
+        answer is checked by the transcription model. In a conversation in another language
+        (Telugu) the light model is not asked at all.
+
+        Measured 2026-12-29 (i5-1340P on battery, synthetic TTS speech, not yet real voices):
+        * language ID, 9 en/te/hi commands: base wrong once (Telugu heard as English, p=0.73,
+          which this rule sends to the full check); small right 9/9.
+        * English sentence, whole STT, 8 threads: 5.62 s without base, 3.95 s with it.
+        * Telugu sentence: base was never sure (so small decided anyway), and asking it first
+          made STT slower, 6.29 s -> 7.44 s. Hence Telugu is not in ``lid_languages``.
+        """
+        lid = self.lid_model
+        if (lid and self.catalog_id(lid) != self.catalog_id(size) and self.available(lid)
+                and (hint is None or hint in self.lid_languages)):
+            lang, p, cands = self._rank(self._get(lid), audio)
+            if p >= self.lid_threshold and lang in self.lid_languages and (hint is None or hint == lang):
+                return lang, p, cands, self.catalog_id(lid)
+        lang, p, cands = self._rank(self._get(size), audio)
+        return lang, p, cands, self.catalog_id(size)
+
     def transcribe_sync(self, audio: np.ndarray, size: str, language: str | None = None,
                         beam_size: int = 1, initial_prompt: str | None = None,
-                        use_language_models: bool = True) -> Transcript:
+                        use_language_models: bool = True, hint: str | None = None) -> Transcript:
         dur = len(audio) / SR
         with self._lock:
             model = self._get(size)
             t0 = time.perf_counter()
             candidates = None
             prob = None
+            lid_used = None
             if language is None:
-                # Restrict language ID to the languages KOCHERLA supports, so Hindi is not
-                # reported as Urdu and Telugu not as Tamil/Kannada.
-                _, _, all_probs = model.detect_language(audio)
-                ranked = {lang: p for lang, p in all_probs if lang in self.allowed}
-                language = max(ranked, key=ranked.get) if ranked else "en"
-                total = sum(ranked.values()) or 1.0
-                prob = ranked.get(language, 0.0) / total
-                candidates = {k: round(v / total, 3) for k, v in ranked.items()}
+                language, prob, candidates, lid_used = self._detect(audio, size, hint)
             used = size
             special = self.language_models.get(language) if use_language_models else None
             if special and special != size and self.available(special):
@@ -130,7 +166,7 @@ class WhisperSTT:
                           language_probability=round(prob, 3) if prob is not None else None,
                           audio_s=round(dur, 3), processing_s=round(dt, 3),
                           rtf=round(dt / dur, 3) if dur else 0.0, model=self.catalog_id(used),
-                          language_candidates=candidates)
+                          language_candidates=candidates, language_model=lid_used)
 
     async def transcribe(self, audio: np.ndarray, size: str, language: str | None = None, **kw) -> Transcript:
         return await asyncio.to_thread(self.transcribe_sync, audio, size, language, **kw)

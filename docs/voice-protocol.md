@@ -40,6 +40,11 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 
 ## Turn metrics (`assistant_done.metrics`)
 
-`audio_s`, `stt_s`, `stt_rtf`, `stt_language`, `stt_language_p`, `provider`, `model`,
-`llm_ttft_s`, `tokens_per_s`, `completion_tokens`, `llm_wall_s`, `first_audio_s` (end of user
+`audio_s`, `stt_s`, `stt_rtf`, `stt_language`, `stt_language_p`, `stt_language_model` (the Whisper
+model that decided the language; absent when the language was fixed), `provider`, `model`,
+`llm_ttft_s`, `llm_load_s` (model loading inside this reply), `prompt_tokens` (prompt tokens the
+engine read), `tokens_per_s`, `completion_tokens`, `llm_wall_s`, `first_audio_s` (end of user
 speech → first synthesized audio ready), `tts_rtf`, `turn_s`. All measured; absent when not measured.
+
+A `notice` with `warm` is sent when the reply model was loaded while the user was speaking
+(see `voice-latency.md`).

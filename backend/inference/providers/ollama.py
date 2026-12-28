@@ -30,10 +30,17 @@ class OllamaProvider(InferenceProvider):
         notes="Native Ollama API. Reports engine-measured token counts and durations.",
     )
 
-    def __init__(self, base_url: str, keep_alive: str = "10m", timeout_s: float = 180.0) -> None:
+    def __init__(self, base_url: str, keep_alive: str = "10m", timeout_s: float = 180.0,
+                 num_ctx: int | None = None, num_threads: int | None = None) -> None:
         super().__init__()
         self.base_url = base_url.rstrip("/")
         self.keep_alive = keep_alive
+        # Runtime options used whenever a request does not set its own. Ollama reloads the
+        # model when num_ctx or num_thread differ from the loaded runner's (measured
+        # 2026-12-29, gemma3:4b: 6.5 s per reload), so every request and every preload
+        # must send the same values.
+        self.runtime: dict = {**({"num_ctx": num_ctx} if num_ctx else {}),
+                              **({"num_thread": num_threads} if num_threads else {})}
         self.timeout = httpx.Timeout(timeout_s, connect=3.0)
         self._model_caps: dict[str, list[str]] = {}
         # Models observed emitting reasoning even with think=false (orphan
@@ -86,7 +93,8 @@ class OllamaProvider(InferenceProvider):
     async def load_model(self, model: str) -> dict:
         t0 = time.perf_counter()
         async with self._client() as c:
-            r = await c.post("/api/generate", json={"model": model, "keep_alive": self.keep_alive})
+            r = await c.post("/api/generate", json={"model": model, "keep_alive": self.keep_alive,
+                                                    **({"options": self.runtime} if self.runtime else {})})
             if r.status_code >= 400:
                 raise InferenceError(self.name, f"load failed: {r.text[:300]}")
         return {"model": model, "load_time_s": round(time.perf_counter() - t0, 3)}
@@ -117,6 +125,7 @@ class OllamaProvider(InferenceProvider):
             "options": {
                 "temperature": options.temperature, "top_p": options.top_p,
                 "num_predict": options.max_tokens, "repeat_penalty": options.repeat_penalty,
+                **self.runtime,
                 **({"num_ctx": options.num_ctx} if options.num_ctx else {}),
                 **({"num_thread": options.num_threads} if options.num_threads else {}),
                 **({"stop": options.stop} if options.stop else {}),

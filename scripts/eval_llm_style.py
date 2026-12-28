@@ -49,6 +49,16 @@ def old_prompt(lang: str, style: str) -> str:
     return "\n\n".join([BASE_PROMPT, language_instruction(lang, style, True), VOICE_STYLE])
 
 
+def long_prompt(lang: str, style: str) -> str:
+    """The voice prompt with the full Telugu guide and two examples (in use 2026-12-20 to 12-29)."""
+    from backend.multilingual import policy as P
+
+    if lang != "te":
+        return build_system_prompt(lang, style, voice=True)
+    short = build_system_prompt(lang, style, voice=True)
+    return short.replace(P.TE_VOICE_STYLE, f"{P.TE_STYLE}\n\n{P.TE_EXAMPLES_SCRIPT}")
+
+
 def script_stats(text: str, lang: str) -> dict:
     letters = [c for c in text if c.isalpha() or 0x0900 <= ord(c) <= 0x0DFF]
     n = len(letters) or 1
@@ -76,7 +86,8 @@ async def run(model: str, variants: list[str], langs: list[str]) -> dict:
             det = detect_language(prompt)
             rlang, style = resolve_response_language(det)
             for v in variants:
-                system = old_prompt(rlang, style) if v == "old" else build_system_prompt(rlang, style, voice=True)
+                system = (old_prompt(rlang, style) if v == "old" else long_prompt(rlang, style) if v == "long"
+                          else build_system_prompt(rlang, style, voice=True))
                 opts = GenerationOptions(max_tokens=160, num_ctx=s.num_ctx, num_threads=s.num_threads,
                                          temperature=0.5)
                 text, metrics = [], {}

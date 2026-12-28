@@ -210,6 +210,24 @@ class InferenceRouter:
             self._active.pop(request_id, None)
             await gen.aclose()
 
+    async def warm(self, provider: str | None = None, model: str | None = None) -> dict:
+        """Load the model a reply would use, ahead of the reply (e.g. while the user speaks).
+
+        Goes through ``decide``, so the same health, installed-model and free-RAM checks
+        apply as for a real request. Does nothing for an already-loaded model beyond
+        renewing its keep-alive, or for providers that cannot load on demand.
+        """
+        decision = await self.decide(provider, model)
+        p = self.providers[decision.provider]
+        if not p.capabilities.load_unload:
+            return {"provider": decision.provider, "model": decision.model, "warmed": False}
+        info = next((m for m in await self.models(decision.provider) if m.id == decision.model), None)
+        if info is not None and info.loaded:
+            return {"provider": decision.provider, "model": decision.model, "warmed": False, "loaded": True}
+        res = await p.load_model(decision.model)
+        self._models.pop(decision.provider, None)  # "loaded" changed
+        return {"provider": decision.provider, **res, "warmed": True}
+
     def cancel(self, request_id: str) -> bool:
         name = self._active.get(request_id)
         return bool(name and self.providers[name].cancel_generation(request_id))

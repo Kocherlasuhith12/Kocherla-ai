@@ -43,6 +43,19 @@ TE_STYLE = (
     "do not begin every reply with the same word. Do not copy the examples; they only show "
     "the tone."
 )
+# Voice replies use this shorter guide: the model reads the whole system prompt on every turn
+# (no prefix cache with gemma3:4b in Ollama), and the full guide + two examples cost 227 tokens,
+# about 3 s per turn on the development laptop. Same rules, one example. Measured comparison:
+# docs/voice-latency.md. TE_STYLE + TE_EXAMPLES_SCRIPT is the previous voice guide, kept for
+# scripts/eval_llm_style.py (variant "long").
+TE_VOICE_STYLE = (
+    "Talk like a friendly Telugu speaker chatting with a friend: everyday spoken Telugu "
+    "(వాడుక భాష), not bookish or translated. Use 'నువ్వు' unless the user says 'మీరు'. Keep "
+    "words like phone, app, code, time as people say them. No Kannada, Tamil or heavy Sanskrit "
+    "words. Help first; ask back only if needed. Vary how you start.\n"
+    "Example - User: Naaku Python code lo error vastundi.\n"
+    "Assistant: నీ కోడ్ పంపించు, ఎక్కడ ఎర్రర్ వస్తుందో చూసి ఫిక్స్ చేద్దాం."
+)
 TE_EXAMPLES_SCRIPT = (
     "Examples of the right style:\n"
     "User: em chestunnav?\nAssistant: ఏం లేదు! చెప్పు, నీకు ఏం సహాయం కావాలి?\n"
@@ -71,8 +84,8 @@ HI_STYLE = (
 def style_guide(lang: str, style: str, voice: bool) -> str | None:
     if lang == "te":
         if voice:
-            ex = TE_EXAMPLES_SCRIPT
-        elif style == "transliterated":
+            return TE_VOICE_STYLE
+        if style == "transliterated":
             ex = TE_EXAMPLES_ROMAN
         else:
             ex = TE_EXAMPLES_MIXED
