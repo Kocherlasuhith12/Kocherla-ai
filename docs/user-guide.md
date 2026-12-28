@@ -83,9 +83,29 @@ Anything that opens apps or files, or moves files, asks first, e.g. *"Open Notep
   Mode. You can switch each on or off, run it now, edit its phrases and steps, create your
   own, or reset to the built-in ones. Edits are checked when you save. **Run now** runs the
   steps without speaking; say the routine's phrase to hear it.
-- A **player bar** appears at the bottom of every page while KOCHERLA is playing music from
-  your music folders, with previous, pause or resume, next and stop. It does not control
-  YouTube or Spotify in the browser.
+- A **player bar** appears at the bottom of every page (except Music) while KOCHERLA is playing
+  music from your music folders, with previous, pause or resume, next and stop. It does not
+  control YouTube or Spotify in the browser.
+
+## Music
+
+Open **Music** in the sidebar.
+- **Now playing** shows the song, its artwork and source, a seek bar, shuffle, repeat, favourite
+  and a music volume that does not change the Windows volume.
+- **Library** lists the songs in your Music folder (and approved folders). Search by title,
+  artist or movie in English, Telugu or Hindi; spelling doesn't need to be exact. Filter by
+  artist, album, genre, language or favourites. Press **Rescan** after adding songs, or wait:
+  the folders are checked every 2 minutes.
+- **Playlists**, **Recently played** and **Queue** (reorder, remove, jump to a song).
+- **Online & downloads** finds free, legally downloadable music on the Internet Archive and
+  shows each song's licence. It works only after you turn on **Online music** in **Music
+  settings**; downloading also needs **Downloads**. YouTube and Spotify only open in the browser.
+- Keyboard media keys control KOCHERLA's music while it is playing.
+
+By voice: *"play Telugu songs"*, *"play Anirudh songs"*, *"Naa favourite song play chey"*,
+*"Next song pettu"*, *"Music pause chey"*, *"music volume 40"*, *"create a gym playlist"*,
+*"add this to gym playlist"*, *"play my offline music"*, *"download this song if available"*.
+While music plays, say the wake word before each command.
 
 ## Personal Memory
 

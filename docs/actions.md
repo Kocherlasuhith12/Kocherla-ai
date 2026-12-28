@@ -177,10 +177,13 @@ conversation.
 
 **Customising:** `GET /api/routines` returns the routines as JSON. `PUT /api/routines` replaces
 them, after validation: 1-12 steps, known actions only, valid arguments, no routine calling
-another routine. Steps marked `"optional": true` are skipped quietly when they fail. The UI does
-not have a routine editor yet.
+another routine. Steps marked `"optional": true` are skipped quietly when they fail. The Routines
+page edits them with the same checks.
 
 ## Music
+
+The full Music Hub (library, playlists, queue, online and downloads) is described in
+[music-hub.md](music-hub.md). In short:
 
 * **Folders:** the Windows Music folder by default (here `C:\Users\<you>\Music`), plus any
   folders approved in Tools & Permissions. Change them with `PUT /api/tools/settings`
@@ -189,7 +192,13 @@ not have a routine editor yet.
 * **OneDrive** "online-only" files are skipped, so a search never starts a download.
 * While you talk to KOCHERLA and while it answers, the music is lowered to 20% ("ducking").
 * "stop" stops the music, as on a smart speaker.
-* The library is rescanned every 10 minutes when used, or with `POST /api/media/rescan`.
+* The library is indexed in SQLite and rescanned every 2 minutes in the background, or with
+  `POST /api/music/scan`. (The older `POST /api/media/rescan` refreshes only the legacy song
+  list, not the Music Hub index.)
+* "music volume 40" changes only the music; "volume konchem tagginchu" changes the Windows volume.
+* While music plays, KOCHERLA's answers are not interrupted by the microphone, and with the wake
+  word on there is no follow-up listening window, so lyrics are not taken as commands.
+* Online music and downloads are off by default (Music → Settings).
 
 ## Permissions
 
@@ -198,6 +207,9 @@ not have a routine editor yet.
 | Apps KOCHERLA may open/close | Notepad, Calculator | Tools & Permissions (the existing app list) |
 | YouTube / Spotify / Gmail links in your browser | on | `PUT /api/tools/settings {"youtube_enabled": false}` |
 | Live weather (internet) | off | Tools & Permissions |
+| Online music (Internet Archive search, streaming) | off | Music → Settings |
+| Music downloads (CC / public-domain only) | off | Music → Settings |
+| Music download folder | `Music\KOCHERLA Downloads` | Music → Settings |
 | Web search (internet) | off | Tools & Permissions |
 | News headlines (internet) | off | Tools & Permissions |
 | YouTube Data API key (for playing the top video) | none | Tools & Permissions. Stored only in the local database; the API never returns it |
@@ -274,9 +286,11 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 * Reading and sending Gmail by voice (Gmail API with the user's own Google sign-in; sending would
   always ask first). Today KOCHERLA only opens the Gmail page.
 * News in the Good Morning routine (a "flash briefing"); news by category feeds rather than search.
-* A UI editor for routines and music folders, and a switch for the LLM router (API only for now).
+* A UI editor for music folders, and a switch for the LLM router (API only for now).
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.
 * Home Assistant / smart home, and Android automation.
 * Known limit: music playing loudly near the microphone can trigger the wake-word check
   often, which uses CPU. Ducking lowers it only while KOCHERLA is listening or speaking.
+* Music: playlists can't be reordered, no Most played view, no gapless playback, and the Windows
+  media overlay doesn't show KOCHERLA's song (see music-hub.md).

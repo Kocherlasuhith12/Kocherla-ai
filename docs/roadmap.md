@@ -33,6 +33,11 @@ transcribes them. Expect them to get worse with real voices.
 - Offline voice turn, cold start: first reply audio after 15 s. A warm turn has not been
   measured yet.
 
+**Music Hub (2026-12-28):** offline-first music library, player, playlists, queue, Music page,
+licensed Internet Archive downloads (off by default), and music voice commands in English,
+Telugu and Hindi. Details and test results: `music-hub.md`. Still open: Spotify Web API control,
+trying it on a real music collection, and real spoken commands with music playing.
+
 ## Next steps (in order)
 
 1. **Tauri desktop shell.** Done on 28 December 2026 as a thin window over the local backend

@@ -202,7 +202,7 @@ class VoiceSession:
     async def _on_frame(self, frame: np.ndarray) -> None:
         prob = self.vad(frame)
         if self.state in ("thinking", "speaking"):
-            if self.state == "speaking" and self.cfg.barge_in:
+            if self.state == "speaking" and self.cfg.barge_in and not self._music_playing():
                 self.barge_run = self.barge_run + 1 if prob >= self.cfg.barge_in_threshold else 0
                 if self.barge_run * FRAME / SR * 1000 >= self.cfg.barge_in_ms:
                     self.barge_run = 0
@@ -567,7 +567,17 @@ class VoiceSession:
             return
         self.ep.cancel()
         self.vad.reset()
+        if self._music_playing() and not self.ptt and self.cfg.wake_enabled:
+            # KOCHERLA's own music is playing: an open follow-up window would hear the song's lyrics
+            # as a command. Go back to waiting for the wake phrase (or push-to-talk) instead.
+            await self.set_state("idle")
+            return
         await self.set_state("listening")  # follow-up window: no wake phrase needed
+
+    def _music_playing(self) -> bool:
+        """True while KOCHERLA's music player is playing (not paused): its audio is in the room."""
+        p = self.s.media.player if self.s.media else None
+        return bool(p and p.state == "playing")
 
     def _remember_turn(self, user: str, reply: str, lang: str, metrics: dict) -> None:
         if not self.cfg.save_history:

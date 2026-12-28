@@ -77,7 +77,18 @@ Telugu or Hindi, for India). The request names the app (KOCHERLA-AI) but carries
 voice or conversation. It reaches their servers from your internet address. Headline links in the
 chat open in your browser only if you click them; the publisher's site then applies its own policy.
 
-**Local actions** (music, volume, apps, timers, routines) use no network at all. This is
+**Online music (optional, off by default).** If you turn on "Online music" in Music → Settings,
+a song that is not in your own library is searched for on the Internet Archive (archive.org)
+through its public API. The request contains only the song words and names the app
+(KOCHERLA-AI); it carries no account, key, voice or conversation, and reaches their servers from
+your internet address. Only songs with a Creative Commons or public-domain licence are used. If
+"Downloads" is also on, the song file is downloaded from archive.org into your download folder,
+with its licence; otherwise it is kept in a small local cache (the last 5 songs). Each download
+is recorded in the local audit log. When nothing suitable is found there, YouTube opens in your
+browser as described above. Your library, playlists, favourites and listening history never
+leave the computer.
+
+**Local actions** (music from your own folders, volume, apps, timers, routines) use no network at all. This is
 checked by tests that block every non-local connection.
 
 **Live weather (optional, off by default).** If you turn on "Live weather" in Tools &
@@ -96,7 +107,8 @@ The optional Open WebUI workbench runs with its offline mode and telemetry turne
 - **Switch off memory:** use the checkbox on the Personal Memory page.
 - **Export:** *Settings → Export my data* downloads everything as JSON.
 - **Erase:** *Settings → Erase all my data* permanently deletes memories, conversations, notes,
-  reminders and the audit log. Uninstalling and deleting the data folder removes everything
+  reminders, the audit log, and music history, playlists, favourites, play counts and the saved
+  queue (not your music files). Uninstalling and deleting the data folder removes everything
   else.
 
 ## Security

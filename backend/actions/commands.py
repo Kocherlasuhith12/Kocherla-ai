@@ -534,6 +534,12 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
         return None
     low = t.lower()
 
+    # Music Hub: favourites, playlists, downloads, shuffle/repeat, music volume (backend/music/intents.py)
+    from ..music.intents import music_intent
+
+    if it := music_intent(t, player_active):
+        return it
+
     # media controls (short, whole-utterance commands)
     if PAUSE.match(t):
         return Intent("tool", "media_control", {"action": "pause"})

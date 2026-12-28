@@ -314,11 +314,32 @@ class Store:
             "tasks": self.list_tasks(include_done=True),
             "contacts": self.list_contacts(),
             "audit_log": self.audit_entries(10_000),
+            **self._music_export(),
         }
+
+    def _tables(self) -> set[str]:
+        return {r["name"] for r in self._q("SELECT name FROM sqlite_master WHERE type='table'")}
+
+    def _music_export(self) -> dict:
+        """Music Hub personal data (backend/music/library.py): playlists, favourites, listening history."""
+        if "music_playlists" not in self._tables():
+            return {}
+        return {"music_playlists": [{**p, "track_ids": [r["track_id"] for r in self._q(
+                    "SELECT track_id FROM music_playlist_items WHERE playlist_id=? ORDER BY pos", (p["id"],))]}
+                    for p in self._q("SELECT * FROM music_playlists")],
+                "music_favourites": self._q("SELECT id, path, title, artist FROM music_tracks WHERE favourite=1"),
+                "music_history": self._q("SELECT * FROM music_history ORDER BY id DESC LIMIT 10000")}
 
     def erase_all(self) -> None:
         with self._lock:
             for t in ("messages", "conversations", "memories", "notes", "reminders", "tasks", "contacts", "audit_log"):
                 self.db.execute(f"DELETE FROM {t}")  # noqa: S608 - fixed table names
+            if "music_playlists" in self._tables():
+                # Music Hub: playlists and history go; the index of the user's own files is kept
+                # (it is rebuilt from the folders anyway), but favourites and play counts are cleared.
+                for t in ("music_playlist_items", "music_playlists", "music_history"):
+                    self.db.execute(f"DELETE FROM {t}")  # noqa: S608 - fixed table names
+                self.db.execute("UPDATE music_tracks SET favourite=0, play_count=0, last_played=NULL")
+                self.db.execute("DELETE FROM settings WHERE key='music_queue'")
             self.db.commit()
             self.db.execute("VACUUM")

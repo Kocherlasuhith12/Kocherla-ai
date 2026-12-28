@@ -21,6 +21,8 @@ APP_NAMES = {
     "camera": ("Camera", "కెమెరా", "कैमरा"),
 }
 _LANG_I = {"en": 0, "te": 1, "hi": 2}
+LANG_NAMES = {"te": ("Telugu", "తెలుగు", "तेलुगु"), "hi": ("Hindi", "హిందీ", "हिंदी"),
+              "en": ("English", "ఇంగ్లీష్", "अंग्रेज़ी"), "ta": ("Tamil", "తమిళ్", "तमिल")}
 TE_DAYS = ["సోమవారం", "మంగళవారం", "బుధవారం", "గురువారం", "శుక్రవారం", "శనివారం", "ఆదివారం"]
 TE_MONTHS = ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జూలై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్",
              "నవంబర్", "డిసెంబర్"]
@@ -72,6 +74,43 @@ P: dict[str, dict[str, str]] = {
     "next": {"en": "Next: {track}.", "te": "తర్వాతి పాట: {track}.", "hi": "अगला गाना: {track}।"},
     "previous": {"en": "Previous: {track}.", "te": "ముందటి పాట: {track}.", "hi": "पिछला गाना: {track}।"},
     "queue_end": {"en": "That was the last song.", "te": "అదే చివరి పాట.", "hi": "वह आख़िरी गाना था।"},
+    # Music Hub
+    "playing_lang": {"en": "Playing {language} songs, starting with {track}.",
+                     "te": "{language} పాటలు ప్లే చేస్తున్నాను.", "hi": "{language} गाने चल रहे हैं।"},
+    "playing_favs": {"en": "Playing your favourite songs, starting with {track}.", "te": "నీకు ఇష్టమైన పాటలు ప్లే చేస్తున్నాను.",
+                     "hi": "आपके पसंदीदा गाने चल रहे हैं।"},
+    "playing_playlist": {"en": "Playing the {playlist} playlist.", "te": "{playlist} ప్లేలిస్ట్ ప్లే చేస్తున్నాను.",
+                         "hi": "{playlist} प्लेलिस्ट चल रही है।"},
+    "playing_stream": {"en": "{track} wasn't in your music, so I'm playing it from the Internet Archive. Its licence is "
+                             "{license}.", "te": "ఆ పాట నీ మ్యూజిక్‌లో లేదు. ఇంటర్నెట్ ఆర్కైవ్ నుంచి ప్లే చేస్తున్నాను.",
+                       "hi": "वह गाना आपकी म्यूज़िक में नहीं था, इसलिए इंटरनेट आर्काइव से चला रहा हूँ।"},
+    "playing_downloaded": {"en": "I downloaded {track} from the Internet Archive ({license}), saved it in your music and "
+                                 "started it.", "te": "ఆ పాట ఇంటర్నెట్ ఆర్కైవ్ నుంచి డౌన్‌లోడ్ చేసి, నీ మ్యూజిక్‌లో సేవ్ చేసి, ప్లే చేస్తున్నాను.",
+                           "hi": "वह गाना इंटरनेट आर्काइव से डाउनलोड करके आपकी म्यूज़िक में सेव किया और चला दिया।"},
+    "music_volume": {"en": "Music volume is {level} percent.", "te": "పాట వాల్యూమ్ {level} శాతం.",
+                     "hi": "गाने की आवाज़ {level} प्रतिशत है।"},
+    "shuffle_on": {"en": "Shuffle is on.", "te": "షఫుల్ ఆన్ చేశాను.", "hi": "शफ़ल चालू कर दिया।"},
+    "shuffle_off": {"en": "Shuffle is off.", "te": "షఫుల్ ఆపేశాను.", "hi": "शफ़ल बंद कर दिया।"},
+    "repeat_one": {"en": "I'll repeat this song.", "te": "ఈ పాటను మళ్ళీ మళ్ళీ ప్లే చేస్తాను.", "hi": "यही गाना दोहराता रहूँगा।"},
+    "repeat_all": {"en": "I'll repeat the whole queue.", "te": "అన్ని పాటలు మళ్ళీ మళ్ళీ ప్లే చేస్తాను.",
+                   "hi": "सारे गाने दोहराता रहूँगा।"},
+    "repeat_off": {"en": "Repeat is off.", "te": "రిపీట్ ఆపేశాను.", "hi": "रिपीट बंद कर दिया।"},
+    "fav_added": {"en": "Added {track} to your favourites.", "te": "ఈ పాటను నీ ఫేవరెట్స్‌లో పెట్టాను.",
+                  "hi": "यह गाना आपके पसंदीदा में जोड़ दिया।"},
+    "fav_removed": {"en": "Removed {track} from your favourites.", "te": "ఈ పాటను ఫేవరెట్స్ నుంచి తీసేశాను.",
+                    "hi": "यह गाना पसंदीदा से हटा दिया।"},
+    "playlist_created": {"en": "Created the {playlist} playlist. Say: add this song to the {playlist} playlist.",
+                         "te": "{playlist} ప్లేలిస్ట్ తయారు చేశాను.", "hi": "{playlist} प्लेलिस्ट बना दी।"},
+    "playlist_exists": {"en": "You already have a playlist called {playlist}.", "te": "{playlist} ప్లేలిస్ట్ ఇప్పటికే ఉంది.",
+                        "hi": "{playlist} प्लेलिस्ट पहले से है।"},
+    "playlist_added": {"en": "Added {track} to the {playlist} playlist.", "te": "ఈ పాటను {playlist} ప్లేలిస్ట్‌లో పెట్టాను.",
+                       "hi": "यह गाना {playlist} प्लेलिस्ट में जोड़ दिया।"},
+    "queued": {"en": "Added {track} to the queue.", "te": "ఆ పాటను క్యూలో పెట్టాను.", "hi": "वह गाना क्यू में जोड़ दिया।"},
+    "already_offline": {"en": "{track} is already saved on this computer.", "te": "ఈ పాట ఇప్పటికే ఈ కంప్యూటర్‌లో ఉంది.",
+                        "hi": "यह गाना पहले से इस कंप्यूटर पर है।"},
+    "downloaded": {"en": "Downloaded {track} and added it to your music. Its licence is {license}.",
+                   "te": "ఆ పాట డౌన్‌లోడ్ చేసి నీ మ్యూజిక్‌లో పెట్టాను.", "hi": "गाना डाउनलोड करके आपकी म्यूज़िक में जोड़ दिया।"},
+    "music_seek": {"en": "Moved to {pos}.", "te": "అక్కడికి జరిపాను.", "hi": "वहाँ पहुँचा दिया।"},
     "stopped": {"en": "Stopped the music.", "te": "పాట ఆపేశాను.", "hi": "गाना बंद कर दिया।"},
     "volume": {"en": "Volume is {level} percent.", "te": "వాల్యూమ్ {level} శాతం.", "hi": "वॉल्यूम {level} प्रतिशत है।"},
     "muted": {"en": "Muted.", "te": "మ్యూట్ చేశాను.", "hi": "म्यूट कर दिया।"},
@@ -169,7 +208,10 @@ _HI_NUM = ["एक", "दो", "तीन", "चार", "पाँच", "छह
 KEY_WORDS = {"play_pause": ("play/pause", "ప్లే లేదా పాజ్", "प्ले/पॉज़"), "next": ("next", "నెక్స్ట్", "अगला"),
              "previous": ("previous", "ముందటి", "पिछला"), "stop": ("stop", "స్టాప్", "स्टॉप")}
 
-ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "app_missing", "app_disabled", "app_not_running",
+ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "music_online_off", "music_online_offline",
+               "music_downloads_off", "music_not_downloadable", "music_no_favourites", "music_playlist_missing",
+               "music_playlist_empty", "music_not_local", "music_no_current", "music_queue_empty",
+               "music_download_failed", "music_download_too_big", "music_download_corrupt", "music_download_unsafe", "app_missing", "app_disabled", "app_not_running",
                "youtube_off", "bad_args", "routine_unknown", "unsupported", "brightness_unsupported", "websearch_off",
                "websearch_offline", "websearch_empty", "youtube_not_found", "task_empty", "task_not_found",
                "news_off", "news_offline", "news_empty", "sites_off", "contact_not_found", "contact_ambiguous",
@@ -230,8 +272,46 @@ def phrase(tool: str, res: dict, lang: str) -> str:
 
         return describe(r, lang)
     if tool == "media_play":
+        if r.get("source") == "youtube":
+            return phrase("youtube_play", {**res, "result": r}, lang)
+        if r.get("downloaded"):
+            return p("playing_downloaded", lang, track=r.get("track", ""), license=r.get("license", ""))
+        if r.get("streamed"):
+            return p("playing_stream", lang, track=r.get("track", ""), license=r.get("license", ""))
+        if r.get("playlist"):
+            return p("playing_playlist", lang, playlist=r["playlist"])
+        a = res.get("args") or {}
+        if a.get("favourites"):
+            return p("playing_favs", lang, track=r.get("track", ""))
+        if a.get("language") and not a.get("query"):
+            return p("playing_lang", lang, track=r.get("track", ""), language=LANG_NAMES.get(a["language"], ("",) * 3)[
+                _LANG_I.get(lang, 0)])
         more = r.get("queue_length", 1) - 1
         return p("playing_more" if more > 0 else "playing", lang, track=r.get("track", ""), more=more)
+    if tool == "music_volume":
+        return p("music_volume", lang, level=n(r.get("level", 0)))
+    if tool == "music_mode":
+        a = res.get("args") or {}
+        if "shuffle" in a:
+            return p("shuffle_on" if r.get("shuffle") else "shuffle_off", lang)
+        return p({"one": "repeat_one", "all": "repeat_all"}.get(r.get("repeat"), "repeat_off"), lang)
+    if tool == "music_seek":
+        pos = int(r.get("position_s", 0))
+        return p("music_seek", lang, pos=f"{pos // 60}:{pos % 60:02d}")
+    if tool == "music_favourite":
+        return p("fav_added" if r.get("favourite") else "fav_removed", lang, track=r.get("track", ""))
+    if tool == "playlist_create":
+        return p("playlist_exists" if r.get("existed") else "playlist_created", lang, playlist=r.get("playlist", ""))
+    if tool == "playlist_add":
+        return p("playlist_added", lang, track=r.get("track", ""), playlist=r.get("playlist", ""))
+    if tool == "music_queue_add":
+        if not r.get("queued"):
+            return p("playing", lang, track=r.get("track", ""))
+        return p("queued", lang, track=r.get("track", ""))
+    if tool == "music_download":
+        if r.get("already_offline"):
+            return p("already_offline", lang, track=r.get("track", ""))
+        return p("downloaded", lang, track=r.get("track", ""), license=r.get("license", ""))
     if tool == "media_control":
         a = r.get("action")
         if a in ("next", "previous") and not r.get("track"):

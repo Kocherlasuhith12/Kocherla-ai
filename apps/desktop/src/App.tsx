@@ -10,11 +10,13 @@ import { ContactsPage } from './pages/Contacts'
 import { RemindersPage } from './pages/Reminders'
 import { NotesPage } from './pages/Notes'
 import { RoutinesPage } from './pages/Routines'
+import { MusicPage } from './pages/Music'
 import { PlayerBar } from './components/PlayerBar'
 import { ReminderAlert } from './components/ReminderAlert'
 
 const NAV = [
   { id: 'assistant', label: 'Voice Assistant', icon: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3' },
+  { id: 'music', label: 'Music', icon: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' },
   { id: 'conversations', label: 'Conversations', icon: 'M4 5h16v11H8l-4 4V5Z' },
   { id: 'tasks', label: 'Tasks', icon: 'M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' },
   { id: 'reminders', label: 'Reminders & Alarms', icon: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 9v4l2.5 2M5 3 2 6M19 3l3 3' },
@@ -145,6 +147,7 @@ export default function App() {
         ) : (
           <div className="mx-auto max-w-6xl px-6 py-8">
             <h1 className="indic font-display mb-6 text-[28px] font-light tracking-tight">{L(NAV.find((n) => n.id === page)?.label ?? '')}</h1>
+            {page === 'music' && <MusicPage />}
             {page === 'conversations' && <Conversations />}
             {page === 'tasks' && <TasksPage />}
             {page === 'reminders' && <RemindersPage />}
@@ -160,7 +163,7 @@ export default function App() {
           </div>
         )}
       </main>
-      <PlayerBar />
+      {page !== 'music' && <PlayerBar />}
       </div>
       {/* The Voice Assistant page speaks alarms itself; elsewhere a chime draws attention to the alert. */}
       <ReminderAlert chime={page !== 'assistant'} />

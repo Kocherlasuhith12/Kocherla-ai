@@ -56,11 +56,16 @@ def default_music_folders() -> list[Path]:
 
 @dataclass
 class Track:
-    path: str
+    path: str  # a local file, or an https URL for authorised online streaming
     title: str
     artist: str = ""
     album: str = ""
     duration_s: float | None = None
+    id: str = ""  # library id (music_tracks.id); "" for tracks not in the index
+    source: str = "local"  # local | download | internet_archive (stream) ...
+    language: str = ""
+    has_art: bool = False
+    license: str = ""
 
     def label(self) -> str:
         return f"{self.title} – {self.artist}" if self.artist else self.title
@@ -145,7 +150,15 @@ class MusicLibrary:
 
 
 class LocalPlayer:
-    """Single background playback thread; every public method is thread-safe."""
+    """Single background playback thread; every public method is thread-safe.
+
+    Besides play/pause/resume/next/previous/stop and its own volume it supports seeking,
+    shuffle, repeat (off / one / all), editing the queue while playing, and ducking with a
+    short gain ramp so the music fades down while the assistant listens or speaks and fades
+    back to the same level afterwards.
+    """
+
+    REPEAT_MODES = ("off", "one", "all")
 
     def __init__(self) -> None:
         self.queue: list[Track] = []
@@ -154,10 +167,18 @@ class LocalPlayer:
         self.ducked = False
         self.state = "stopped"  # stopped | playing | paused | error
         self.last_error = ""
+        self.shuffle = False
+        self.repeat = "off"
+        self.on_track: Callable[[Track], None] | None = None  # called when a track starts (history)
+        self.on_change: Callable[[], None] | None = None  # queue or index changed (persistence)
+        self._unshuffled: list[Track] | None = None
         self._frames = 0
         self._gen = 0
         self._cmd: str | None = None
+        self._jump_to: int | None = None
+        self._seek_to: float | None = None
         self._paused = False
+        self._gain = None  # gain applied to the last chunk (for the ducking ramp)
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
 
@@ -166,9 +187,13 @@ class LocalPlayer:
         self.stop(wait=True)
         with self._lock:
             self.queue, self.index, self._paused, self._cmd = list(tracks), start, False, None
+            self._unshuffled = None
+            if self.shuffle and len(self.queue) > 1:
+                self._shuffle_after_current()
             self._gen += 1
             gen = self._gen
-            self.state, self.last_error, self._frames = "playing", "", 0
+            self.state, self.last_error, self._frames, self._seek_to = "playing", "", 0, None
+        self._changed()
         self._thread = threading.Thread(target=self._run, args=(gen,), daemon=True, name="kocherla-player")
         self._thread.start()
 
@@ -194,6 +219,25 @@ class LocalPlayer:
             if self.state == "paused":
                 self.state = "playing"
 
+    def jump(self, i: int) -> None:
+        """Play queue entry i now."""
+        with self._lock:
+            if not 0 <= i < len(self.queue):
+                raise IndexError(i)
+            self._jump_to, self._cmd, self._paused = i, "jump", False
+            if self.state == "paused":
+                self.state = "playing"
+
+    def seek(self, seconds: float) -> None:
+        with self._lock:
+            if self.state not in ("playing", "paused"):
+                raise RuntimeError("nothing is playing")
+            dur = self.queue[self.index].duration_s if 0 <= self.index < len(self.queue) else None
+            s = max(0.0, float(seconds))
+            if dur:
+                s = min(s, max(0.0, dur - 0.5))
+            self._seek_to = s
+
     def stop(self, wait: bool = False) -> None:
         with self._lock:
             self._gen += 1
@@ -208,6 +252,87 @@ class LocalPlayer:
 
     def duck(self, on: bool) -> None:
         self.ducked = on
+
+    def set_shuffle(self, on: bool) -> None:
+        with self._lock:
+            if on == self.shuffle:
+                return
+            self.shuffle = on
+            if on:
+                self._shuffle_after_current()
+            elif self._unshuffled is not None:
+                cur = self.queue[self.index] if 0 <= self.index < len(self.queue) else None
+                self.queue, self._unshuffled = self._unshuffled, None
+                self.index = next((i for i, t in enumerate(self.queue) if t is cur), 0)
+        self._changed()
+
+    def set_repeat(self, mode: str) -> None:
+        if mode not in self.REPEAT_MODES:
+            raise ValueError(mode)
+        self.repeat = mode
+
+    def _shuffle_after_current(self) -> None:
+        """Shuffle what is still to come; the current track keeps playing (lock held)."""
+        self._unshuffled = list(self.queue)
+        rest = self.queue[self.index + 1:]
+        random.shuffle(rest)
+        self.queue = self.queue[:self.index + 1] + rest
+
+    # -- queue editing ---------------------------------------------------------------
+    def enqueue(self, tracks: list[Track], play_next: bool = False) -> None:
+        with self._lock:
+            at = self.index + 1 if play_next and self.queue else len(self.queue)
+            self.queue[at:at] = list(tracks)
+            if self._unshuffled is not None:
+                self._unshuffled.extend(tracks)
+        self._changed()
+
+    def remove(self, i: int) -> None:
+        with self._lock:
+            if not 0 <= i < len(self.queue):
+                raise IndexError(i)
+            if i == self.index and self.state in ("playing", "paused"):
+                raise ValueError("the track that is playing cannot be removed; skip it first")
+            t = self.queue.pop(i)
+            if self._unshuffled is not None and t in self._unshuffled:
+                self._unshuffled.remove(t)
+            if i < self.index:
+                self.index -= 1
+        self._changed()
+
+    def move(self, i: int, j: int) -> None:
+        with self._lock:
+            n = len(self.queue)
+            if not (0 <= i < n and 0 <= j < n):
+                raise IndexError((i, j))
+            cur = self.queue[self.index] if 0 <= self.index < n else None
+            t = self.queue.pop(i)
+            self.queue.insert(j, t)
+            if cur is not None:
+                self.index = next(k for k, x in enumerate(self.queue) if x is cur)
+        self._changed()
+
+    def clear_upcoming(self) -> None:
+        with self._lock:
+            self.queue = self.queue[:self.index + 1] if self.state in ("playing", "paused") else []
+            if self.state not in ("playing", "paused"):
+                self.index = 0
+            self._unshuffled = None
+        self._changed()
+
+    def load_queue(self, tracks: list[Track], index: int) -> None:
+        """Restore a saved queue without playing it."""
+        with self._lock:
+            if self.state in ("playing", "paused"):
+                return
+            self.queue, self.index = list(tracks), max(0, min(index, len(tracks) - 1)) if tracks else 0
+
+    def _changed(self) -> None:
+        if self.on_change:
+            try:
+                self.on_change()
+            except Exception:  # noqa: BLE001 - persistence must never stop playback
+                pass
 
     # -- status --------------------------------------------------------------------
     @property
@@ -227,13 +352,29 @@ class LocalPlayer:
         cur = self.current
         return {"state": self.state, "track": asdict(cur) if cur else None, "index": self.index,
                 "queue_length": len(self.queue), "position_s": round(self.position_s, 2),
-                "volume": round(self.volume, 2), "ducked": self.ducked, "error": self.last_error}
+                "volume": round(self.volume, 2), "ducked": self.ducked, "error": self.last_error,
+                "shuffle": self.shuffle, "repeat": self.repeat}
 
     # -- playback thread -----------------------------------------------------------
     def _take_cmd(self) -> str | None:
         with self._lock:
             c, self._cmd = self._cmd, None
             return c
+
+    def _next_index(self, result: str) -> int | None:
+        """Where the queue goes after a track (lock held); None = stop."""
+        n = len(self.queue)
+        if result == "jump" and self._jump_to is not None:
+            i, self._jump_to = self._jump_to, None
+            return i
+        if result == "prev":
+            return max(0, self.index - 1)
+        if result == "ended" and self.repeat == "one":
+            return self.index
+        i = self.index + 1
+        if i >= n:
+            return 0 if self.repeat == "all" and n else None
+        return i
 
     def _run(self, gen: int) -> None:
         try:
@@ -246,11 +387,21 @@ class LocalPlayer:
                             break
                         track = self.queue[self.index]
                     self._frames = 0
+                    if self.on_track:
+                        try:
+                            self.on_track(track)
+                        except Exception:  # noqa: BLE001 - history must never stop playback
+                            pass
                     result = self._play_track(track, stream, gen)
                     if result == "stop" or gen != self._gen:
                         break
                     with self._lock:
-                        self.index = max(0, self.index - 1) if result == "prev" else self.index + 1
+                        nxt = self._next_index(result)
+                        if nxt is None:
+                            self.index = len(self.queue)  # past the end: the loop ends
+                        else:
+                            self.index = nxt
+                    self._changed()
         except Exception as e:  # noqa: BLE001 - no audio device, driver error
             with self._lock:
                 if gen == self._gen:
@@ -259,44 +410,61 @@ class LocalPlayer:
         with self._lock:
             if gen == self._gen:
                 self.state = "stopped"
+                if self.index >= len(self.queue):
+                    self.index = max(0, len(self.queue) - 1)
 
     def _play_track(self, track: Track, stream, gen: int) -> str:
         import av
         import numpy as np
 
         try:
-            container = av.open(track.path)
+            container = av.open(track.path)  # local files only: online audio is fetched by the guarded downloader
         except Exception as e:  # noqa: BLE001
-            self.last_error = f"cannot open {Path(track.path).name}: {e}"
+            self.last_error = f"cannot open {Path(track.path).name}: {type(e).__name__}"
             return "next"
         with container:
             audio = next((s for s in container.streams if s.type == "audio"), None)
             if audio is None:
+                self.last_error = f"{Path(track.path).name} has no audio"
                 return "next"
-            rs = av.AudioResampler(format="flt", layout="stereo", rate=SR)
-            try:
-                for packet in container.demux(audio):
-                    for frame in packet.decode():
-                        for out in rs.resample(frame):
-                            pcm = out.to_ndarray().reshape(-1, 2)
-                            r = self._write(pcm, stream, gen, np)
-                            if r:
-                                return r
-                for out in rs.resample(None):
+            while True:
+                rs = av.AudioResampler(format="flt", layout="stereo", rate=SR)
+                try:
+                    r = self._decode(container, audio, rs, stream, gen, np)
+                except Exception as e:  # noqa: BLE001 - corrupt file: skip it
+                    self.last_error = f"error in {Path(track.path).name}: {type(e).__name__}"
+                    return "next"
+                if r != "seek":
+                    return r
+                with self._lock:
+                    target, self._seek_to = self._seek_to or 0.0, None
+                try:
+                    container.seek(int(target * 1_000_000), backward=True, any_frame=False)
+                except Exception as e:  # noqa: BLE001 - not seekable (some streams)
+                    self.last_error = f"cannot seek: {type(e).__name__}"
+                self._frames = int(target * SR)
+
+    def _decode(self, container, audio, rs, stream, gen: int, np) -> str:
+        for packet in container.demux(audio):
+            for frame in packet.decode():
+                for out in rs.resample(frame):
                     r = self._write(out.to_ndarray().reshape(-1, 2), stream, gen, np)
                     if r:
                         return r
-            except Exception as e:  # noqa: BLE001 - corrupt file: skip it
-                self.last_error = f"error in {Path(track.path).name}: {type(e).__name__}"
-                return "next"
+        for out in rs.resample(None):
+            r = self._write(out.to_ndarray().reshape(-1, 2), stream, gen, np)
+            if r:
+                return r
         return "ended"
 
     def _write(self, pcm, stream, gen: int, np) -> str | None:
         while True:
             if gen != self._gen:
                 return "stop"
+            if self._seek_to is not None:
+                return "seek"
             cmd = self._take_cmd()
-            if cmd in ("next", "prev", "stop"):
+            if cmd in ("next", "prev", "stop", "jump"):
                 return cmd
             if not self._paused:
                 break
@@ -305,10 +473,21 @@ class LocalPlayer:
             time.sleep(0.05)
         if not stream.active:
             stream.start()
-        gain = self.volume * (DUCK_GAIN if self.ducked else 1.0)
-        stream.write(np.ascontiguousarray(pcm * gain, dtype=np.float32))
+        stream.write(np.ascontiguousarray(pcm * self._gain_ramp(len(pcm), np), dtype=np.float32))
         self._frames += len(pcm)
         return None
+
+    def _gain_ramp(self, n: int, np):
+        """Per-sample gain: moves from the last chunk's gain to the target within ~150 ms."""
+        target = self.volume * (DUCK_GAIN if self.ducked else 1.0)
+        start = target if self._gain is None else self._gain
+        if abs(target - start) < 1e-4:
+            self._gain = target
+            return np.float32(target)
+        step = 1.0 / (0.15 * SR)  # full scale in 150 ms: a 0.8 -> 0.16 duck takes about 100 ms
+        end = start + max(-step * n, min(step * n, target - start))
+        self._gain = end
+        return np.linspace(start, end, n, dtype=np.float32)[:, None]
 
 
 # -- verified actions --------------------------------------------------------------------------

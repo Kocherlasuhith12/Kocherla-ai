@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .actions.catalog import DeviceActions, register_device_actions
-from .actions.media import LocalPlayer, MediaActions, MusicLibrary, default_music_folders
+from .actions.media import LocalPlayer, MediaActions, default_music_folders
 from .actions.router import LLMRouter
 from .config import Settings
 from .inference.providers.ollama import OllamaProvider
@@ -13,6 +13,8 @@ from .inference.providers.openai_compat import build_openai_compat_providers
 from .inference.providers.openvino import OpenVINOProvider
 from .inference.router import InferenceRouter
 from .memory.store import Store
+from .music.hub import MusicHub
+from .music.library import MusicIndex
 from .monitoring.system import Monitor
 from .speech.catalog import DownloadManager
 from .speech.stt.whisper_stt import WhisperSTT
@@ -34,6 +36,7 @@ class Services:
     media: MediaActions | None = None
     devices: DeviceActions | None = None
     llm_router: LLMRouter | None = None
+    music: MusicHub | None = None
     sessions: set = field(default_factory=set)
 
     @property
@@ -74,8 +77,27 @@ def build_services(settings: Settings) -> Services:
     voices = {"en": settings.tts_voice_en, "te": settings.tts_voice_te, "hi": settings.tts_voice_hi}
     voices.update(store.get_setting("voices", {}))
     tools = ToolRegistry(store)
-    media = MediaActions(MusicLibrary(lambda: music_folders(store)), LocalPlayer())
+
+    def download_default() -> Path:
+        music = default_music_folders()
+        return music[0] / "KOCHERLA Downloads" if music else settings.data_dir / "music"
+
+    def library_roots() -> list[Path]:
+        roots = music_folders(store)
+        dl = Path(store.get_setting("music_download_folder", "") or download_default())
+        return roots + [dl] if dl.is_dir() and dl not in roots else roots
+
+    index = MusicIndex(store, library_roots)
+    media = MediaActions(index, LocalPlayer())
     devices = register_device_actions(tools, media)
+    from .tools import online
+
+    music = MusicHub(store, media, index, lambda: online._client(), download_default,
+                     youtube_key=lambda: tools.youtube_api_key, youtube_play=devices.youtube_play,
+                     youtube_allowed=lambda: tools.youtube_enabled,
+                     cache_folder=lambda: settings.data_dir / "cache" / "music")
+    devices.hub = music
+    music.restore_queue()
     llm_router = LLMRouter(settings.ollama_url, lambda: router.default_model,
                            lambda: tools.function_specs(routable_only=True),
                            num_ctx=settings.num_ctx, keep_alive=settings.keep_alive)
@@ -84,5 +106,5 @@ def build_services(settings: Settings) -> Services:
         stt=WhisperSTT(settings.models_dir, settings.stt_threads, settings.stt_languages),
         tts=PiperTTS(settings.models_dir, voices),
         tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
-        media=media, devices=devices, llm_router=llm_router,
+        media=media, devices=devices, llm_router=llm_router, music=music,
     )

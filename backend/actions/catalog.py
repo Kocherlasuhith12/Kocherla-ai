@@ -19,6 +19,7 @@ class DeviceActions:
     def __init__(self, reg: ToolRegistry, media: MediaActions) -> None:
         self.reg = reg
         self.media = media
+        self.hub = None  # MusicHub (backend/music/hub.py), attached by services.build_services
 
     # -- routines (stored in settings) ----------------------------------------------
     def routines(self) -> list[dict]:
@@ -81,8 +82,16 @@ class DeviceActions:
                 "verification": f"{done} step(s) verified" + ("" if ok else "; some steps failed")}
 
     # -- media ------------------------------------------------------------------------
-    def media_play(self, query: str = "", shuffle: bool = False) -> dict:
+    def media_play(self, query: str = "", shuffle: bool = False, favourites: bool = False, playlist: str = "",
+                   language: str = "") -> dict:
+        if self.hub is not None:
+            return self.hub.play_request(query, shuffle, favourites, playlist, language)
         return self.media.play(query, shuffle)
+
+    def _hub(self):
+        if self.hub is None:
+            raise ToolError("The music library is not available.", "unsupported")
+        return self.hub
 
     def media_control(self, action: str) -> dict:
         if self.media.player.active:
@@ -324,9 +333,44 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
     app_enum = sorted(system.APPS)
     query = {"type": "string", "maxLength": 200}
     tools = [
-        Tool("media_play", "Play music from the user's local music folders (song, artist, album or folder name; "
-             "empty = everything)", {"query": query, "shuffle": {"type": "boolean"}}, d.media_play,
+        Tool("media_play", "Play music: the user's local music library first (song, artist, movie/album, composer "
+             "or folder; empty = everything); online sources only if the user allowed online music. "
+             "favourites=true plays favourite songs; playlist plays a saved playlist; language is te, hi, en or ta",
+             {"query": query, "shuffle": {"type": "boolean"}, "favourites": {"type": "boolean"},
+              "playlist": {"type": "string", "maxLength": 80},
+              "language": {"type": "string", "enum": ["", "te", "hi", "en", "ta"]}}, d.media_play,
              verifies=True, category="media"),
+        Tool("music_volume", "Set or change the music player's own volume (not the system volume)",
+             {"level": {"type": "integer", "minimum": 0, "maximum": 100},
+              "delta": {"type": "integer", "minimum": -100, "maximum": 100}},
+             lambda level=None, delta=None: d._hub().set_volume(level, delta), verifies=True, category="media"),
+        Tool("music_mode", "Turn shuffle on or off, or set repeat to off, one (this song) or all",
+             {"shuffle": {"type": "boolean"}, "repeat": {"type": "string", "enum": ["off", "one", "all"]}},
+             lambda shuffle=None, repeat=None: d._hub().set_mode(shuffle, repeat), verifies=True, category="media"),
+        Tool("music_seek", "Jump to a position (seconds) in the song that is playing",
+             {"position_s": {"type": "number", "minimum": 0, "maximum": 36000}},
+             lambda position_s: d._hub().seek(position_s), verifies=True, category="media", routable=False),
+        Tool("music_favourite", "Add the song that is playing to favourites, or remove it (on=false)",
+             {"on": {"type": "boolean"}}, lambda on=True: d._hub().favourite_current(on), verifies=True,
+             category="media"),
+        Tool("playlist_create", "Create a music playlist with a name",
+             {"name": {"type": "string", "minLength": 1, "maxLength": 80}},
+             lambda name: d._hub().playlist_create(name), verifies=True, category="media"),
+        Tool("playlist_add", "Add the song that is playing to a playlist (created if it does not exist)",
+             {"name": {"type": "string", "minLength": 1, "maxLength": 80}},
+             lambda name: d._hub().playlist_add_current(name), verifies=True, category="media"),
+        Tool("music_queue_add", "Add a song from the local library to the play queue",
+             {"query": {"type": "string", "minLength": 1, "maxLength": 200}, "play_next": {"type": "boolean"}},
+             lambda query, play_next=False: d._hub().queue_add(query, play_next), verifies=True, category="media"),
+        Tool("music_download", "Download a song for offline use, only from a source whose licence allows it "
+             "(empty query = the song just found online). Needs online music and downloads turned on",
+             {"query": {"type": "string", "maxLength": 200}}, lambda query="": d._hub().download_request(query),
+             verifies=True, online=True, category="media"),
+        Tool("music_play_tracks", "Play library tracks by id (Music page)",
+             {"track_ids": {"type": "array", "items": {"type": "string", "maxLength": 40}, "maxItems": 5000},
+              "start": {"type": "integer", "minimum": 0}, "shuffle": {"type": "boolean"}},
+             lambda track_ids, start=0, shuffle=False: d._hub().play_tracks(track_ids, start, shuffle),
+             verifies=True, category="media", routable=False),
         Tool("media_control", "Pause, resume, skip, go back or stop music. Controls KOCHERLA's player; otherwise "
              "sends a media key to the active player (Spotify, browser)",
              {"action": {"type": "string", "enum": MEDIA_ACTIONS}}, d.media_control, verifies=True, category="media"),

@@ -23,6 +23,7 @@ flowchart TB
         MEM["Memory store<br/>SQLite + FTS5"]
         T["Tool registry<br/>allow-list · confirmations · audit"]
         MON["Monitor<br/>measured metrics only"]
+        MH["Music Hub<br/>library index · player · licensed providers"]
     end
     subgraph Engines["Local inference engines (loopback only)"]
         O[Ollama]
@@ -39,7 +40,8 @@ flowchart TB
     OW -- direct --> O
     G --> VS & API
     VS --> ST & WW & ML & R & MEM & T & MON
-    API --> ML & R & MEM & T & ST & MON
+    API --> ML & R & MEM & T & ST & MON & MH
+    T --> MH
     R --> O & L & LM & J & GA & LA & OV
 ```
 
@@ -118,6 +120,7 @@ States: `idle → listening → thinking → speaking → listening (follow-up) 
 | `backend/voice` | voice session state machine, intents, spoken templates |
 | `backend/memory` | SQLite store |
 | `backend/tools` | permission-controlled tools |
+| `backend/music` | Music Hub: library index, text matching, providers, licensed downloads, music intents, media keys ([music-hub.md](music-hub.md)) |
 | `backend/api` | REST, OpenAI-compatible API, tool server, WebSocket |
 | `apps/desktop` | React UI |
 | `integrations/openwebui` | workbench launcher + guide |

@@ -45,6 +45,38 @@ Requests with a non-loopback `Host`, or a foreign `Origin`, get `403`.
 | GET | `/api/privacy/export` | all local data as JSON |
 | POST | `/api/privacy/erase?confirm=ERASE` | delete conversations, memories, notes, reminders, audit log |
 
+## Music Hub (`/api/music`)
+
+Same protection as the rest of `/api`. Details in [music-hub.md](music-hub.md).
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/music/status` | player state, current track, position, volume, shuffle, repeat, library stats |
+| GET | `/api/music/library?q=&artist=&album=&genre=&language=&favourites=&limit=&offset=` | browse / fuzzy search the library |
+| GET | `/api/music/facets` | artists, albums, genres, languages (for filters) |
+| GET | `/api/music/duplicates` | groups of duplicate files |
+| GET | `/api/music/recent` | recently played |
+| POST | `/api/music/scan` | rescan the music folders now |
+| GET | `/api/music/tracks/{id}`, `/api/music/art/{id}` | one track; its artwork |
+| POST | `/api/music/tracks/{id}/favourite` | `{favourite}` |
+| POST | `/api/music/play` | `{query?, language?, favourites?, playlist?, shuffle?}` (local first, then online if enabled), or `{track_ids, start?, shuffle?}`; `verified` says whether audio started |
+| POST | `/api/music/control` | `{action: pause|resume|stop|next|previous|play_queue}` |
+| POST | `/api/music/seek`, `/volume`, `/mode` | `{position_s}`, `{level}` (0-100, music only), `{shuffle?, repeat?: off|all|one}` |
+| GET/POST | `/api/music/queue` | the queue; add `{track_ids, play_next?}` |
+| POST | `/api/music/queue/move`, `/queue/jump/{pos}`, `/queue/clear` | reorder `{from_pos, to_pos}`; play from a position; clear upcoming |
+| DELETE | `/api/music/queue/{pos}` | remove one |
+| GET/POST | `/api/music/playlists` | list; create `{name}` |
+| GET/PATCH/DELETE | `/api/music/playlists/{id}` | tracks; rename `{name}`; delete |
+| POST/DELETE | `/api/music/playlists/{id}/tracks[/{pos}]` | add `{track_ids}`; remove one |
+| GET/PUT | `/api/music/settings` | online, downloads, download folder, size limit, monitor, media keys (changes are audited) |
+| GET | `/api/music/online/search?q=` | Internet Archive + YouTube candidates with licence; 409 if Online music is off |
+| POST | `/api/music/downloads` | `{provider, item_id}` from an earlier search; 409 if Downloads is off, 400 if the licence or source forbids it |
+| GET/DELETE | `/api/music/downloads[/{id}]` | download jobs; cancel |
+| GET | `/api/music/providers` | providers and what each may do |
+
+**WebSocket `/ws/music`:** sends `{"type":"status", ...}` when the player changes and
+`{"type":"downloads", ...}` when a download progresses. Same host and origin checks as `/ws/voice`.
+
 ## OpenAI-compatible (`/v1`)
 
 | Path | Notes |

@@ -177,7 +177,17 @@ export const runTool = (tool: string, args: Record<string, unknown> = {}) => api
 
 export interface MediaStatus {
   state: 'stopped' | 'playing' | 'paused' | 'error'
-  track: { path: string; title: string; artist: string; album: string; duration_s: number | null } | null
+  track: {
+    path?: string
+    title: string
+    artist: string
+    album: string
+    duration_s: number | null
+    id?: string
+    source?: string
+    license?: string
+    offline?: boolean
+  } | null
   index: number
   queue_length: number
   position_s: number

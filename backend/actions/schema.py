@@ -1,7 +1,7 @@
 """Tool parameter schemas: a small JSON-Schema subset, validated before any action runs.
 
-Supported keywords: type (string | integer | number | boolean), enum, minimum, maximum,
-maxLength. Requiredness comes from the tool function's signature (no default = required).
+Supported keywords: type (string | integer | number | boolean | array), enum, minimum, maximum,
+minLength, maxLength, items and maxItems (arrays). Requiredness comes from the tool function's signature (no default = required).
 Schemas are exported in the OpenAI / MCP function format by ``function_spec``.
 """
 from __future__ import annotations
@@ -39,6 +39,14 @@ def _coerce(name: str, value: Any, spec: dict) -> Any:
         value = value.strip()
         if len(value) > spec.get("maxLength", 2000):
             raise SchemaError(f"'{name}' is too long (max {spec.get('maxLength', 2000)} characters)")
+        if len(value) < spec.get("minLength", 0):
+            raise SchemaError(f"'{name}' must not be empty")
+    elif t == "array":
+        if not isinstance(value, list):
+            raise SchemaError(f"'{name}' must be a list")
+        if len(value) > spec.get("maxItems", 1000):
+            raise SchemaError(f"'{name}' has too many items (max {spec.get('maxItems', 1000)})")
+        value = [_coerce(f"{name}[{i}]", v, spec.get("items", {"type": "string"})) for i, v in enumerate(value)]
     elif t in ("integer", "number"):
         if isinstance(value, bool):
             raise SchemaError(f"'{name}' must be a number")

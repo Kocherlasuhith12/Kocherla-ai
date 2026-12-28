@@ -44,6 +44,7 @@ Apache-2.0) is not a runtime dependency.
 | DuckDuckGo Instant Answer API (api.duckduckgo.com) | the "Web search" tool, only when turned on | free, no key; answers name the source DuckDuckGo gives |
 | Google News RSS (news.google.com) | the "News headlines" tool, only when turned on | public feed, free, no key, for **personal, non-commercial** use. Headlines are shown with their publisher and a link, never republished or stored. A commercial release would need a licensed news API. |
 | BBC News RSS (feeds.bbci.co.uk) | fallback for "News headlines" top stories | public feeds, free, no key, for personal, non-commercial use under the BBC's terms; headlines are credited to BBC News / BBC Telugu / BBC Hindi and linked |
+| Internet Archive (archive.org) | "Online music" in the Music Hub, only when turned on in Music → Settings | public search and metadata APIs, free, no key, under the Internet Archive's Terms of Use. Only items marked Creative Commons or public domain are used. Each downloaded song keeps its own licence, source page and licence link (shown in the Music page and saved next to the file); KOCHERLA does not redistribute them. CC BY songs need the artist credited if the user shares them. |
 | YouTube Data API v3 (Google) | "play … on YouTube", only with the user's own API key | free quota (10,000 units a day) under the YouTube API Services Terms of Service; the video is opened on youtube.com, never downloaded or embedded |
 
 ## Runtime software (installed separately, not bundled)

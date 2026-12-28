@@ -31,6 +31,12 @@ APIs and no account. Your conversations and memories stay on the machine.
   and set reminders. It can open apps from an allow-list and search, open or move files
   inside folders you approve. Anything sensitive asks for confirmation first, and every
   action is logged. It has no shell access.
+- **Music Hub.** Plays the songs on your computer by voice or from the Music page: search in
+  English, Telugu or Hindi (spelling needn't be exact), playlists, favourites, queue, shuffle,
+  repeat, a separate music volume and media keys. The music fades while you talk to it.
+  If you turn it on, it can also find free, Creative Commons music on the Internet Archive and
+  download it with its licence. It never downloads from YouTube or Spotify, which only open in
+  your browser. See [docs/music-hub.md](docs/music-hub.md).
 - **Open WebUI workbench (optional).** For text chat, RAG over documents and model
   experiments, an unmodified [Open WebUI](https://github.com/open-webui/open-webui) can run
   alongside it, using KOCHERLA's models, speech and tools. See
@@ -103,6 +109,8 @@ For development with hot reload, run `.\scripts\dev.ps1`. It starts the API with
 .\.venv\Scripts\python.exe -m pytest                     # unit tests, no models needed
 .\.venv\Scripts\python.exe -m pytest -m integration      # real gemma3:4b via Ollama
 .\.venv\Scripts\python.exe -m pytest tests/offline -m offline -v -s   # network blocked, real models
+.\.venv\Scripts\python.exe -m pytest tests/integration/test_music_hub_real.py -m "device or online"  # real speakers; real Internet Archive
+cd apps/desktop; npm test                                  # frontend helper tests
 ```
 
 Integration and offline tests use the real models, never mocked responses. They are skipped

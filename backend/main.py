@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .api import music as music_api
 from .api import openai_api, rest, tool_server, voice_ws
 from .config import get_settings
 from .multilingual.detect import detect_language
@@ -50,6 +52,25 @@ async def _idle_unload_loop(app: FastAPI) -> None:
                 log.info("unloaded idle speech models: %s", gone)
 
 
+async def _first_music_scan(s) -> None:
+    try:
+        n = await asyncio.to_thread(s.music.index.scan)
+        log.info("music library: %d tracks (%s)", n, s.music.index.last_scan)
+        s.music.restore_queue()
+    except Exception as e:  # noqa: BLE001
+        s.monitor.record_error("music_scan", str(e))
+
+
+def _media_key(s, key: str) -> None:
+    """A keyboard media key while KOCHERLA's own player is active."""
+    p = s.media.player
+    if key == "play_pause":
+        action = "pause" if p.state == "playing" else "resume"
+    else:
+        action = key
+    s.tools.request("media_control", {"action": action}, "media_key")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     settings = get_settings()
@@ -57,7 +78,22 @@ async def lifespan(app: FastAPI):
     app.state.services = services
     tool_server.app.state.services = services
     tasks = [asyncio.create_task(_reminder_loop(app)), asyncio.create_task(_idle_unload_loop(app))]
+    app.state.media_keys = None
+    if services.music and not os.environ.get("PYTEST_CURRENT_TEST"):
+        # Music Hub background work (never during tests, which must not read the real Music folder):
+        # an incremental library scan now, folder monitoring, and keyboard media keys.
+        tasks.append(asyncio.create_task(_first_music_scan(services)))
+        services.music.start_monitor()
+        from .music.mediakeys import MediaKeys
+
+        app.state.media_keys = MediaKeys(services.media.player, lambda k: _media_key(services, k),
+                                         lambda: bool(services.store.get_setting("music_media_keys", True)))
+        app.state.media_keys.start()
     yield
+    if app.state.media_keys:
+        app.state.media_keys.stop()
+    if services.music:
+        services.music.close()
     if services.media:
         services.media.player.stop(wait=True)
     for t in tasks:
@@ -73,6 +109,8 @@ def create_app() -> FastAPI:
     app.include_router(rest.router)
     app.include_router(openai_api.router)
     app.include_router(voice_ws.router)
+    app.include_router(music_api.router)
+    app.include_router(music_api.ws_router)
     app.mount("/tools-api", tool_server.app)
 
     @app.get("/health")
