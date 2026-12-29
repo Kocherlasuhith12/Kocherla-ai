@@ -93,10 +93,15 @@ enum Launch {
     Project(PathBuf),
 }
 
+/// True only for the installer build (scripts/build_installer.ps1 sets KOCHERLA_INSTALLER while
+/// compiling). A development build must run the project's current code: the build folder can still
+/// hold a frozen backend from an earlier installer build, which has an older interface and API.
+const INSTALLER_BUILD: bool = option_env!("KOCHERLA_INSTALLER").is_some();
+
 /// KOCHERLA_HOME (a project folder) wins, so a developer can point an installed app at their
-/// checkout. Otherwise the bundled backend if this is an installed build, else the project folder.
+/// checkout. Otherwise the bundled backend if this is an installer build, else the project folder.
 fn choose_launch(resource_dir: Option<PathBuf>) -> Launch {
-    if std::env::var_os("KOCHERLA_HOME").is_none() {
+    if INSTALLER_BUILD && std::env::var_os("KOCHERLA_HOME").is_none() {
         if let Some(exe) = resource_dir.map(|d| d.join("backend").join("kocherla-backend.exe")) {
             if exe.exists() {
                 return Launch::Bundled(exe);
@@ -279,6 +284,24 @@ fn set_background(app: AppHandle, on: bool) {
     }
 }
 
+/// The hidden overlay window (see overlay_layout), loading the page's #overlay view.
+fn build_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    WebviewWindowBuilder::new(app, "overlay", WebviewUrl::External(OVERLAY_URL.parse().expect("valid url")))
+        .title("KOCHERLA AI overlay")
+        .inner_size(200.0, 38.0)
+        .position(0.0, 0.0)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .visible(false)
+        .focused(false)
+        .additional_browser_args(BROWSER_ARGS)
+        .build()
+}
+
 fn show_error(win: &WebviewWindow, text: &str) {
     let msg = serde_json::to_string(text).unwrap_or_else(|_| "\"KOCHERLA could not start.\"".into());
     let _ = win.eval(&format!("window.showError && window.showError({msg})"));
@@ -293,20 +316,6 @@ fn main() {
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(900.0, 600.0)
                 .center()
-                .additional_browser_args(BROWSER_ARGS)
-                .build()?;
-            let overlay = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("index.html".into()))
-                .title("KOCHERLA AI overlay")
-                .inner_size(200.0, 38.0)
-                .position(0.0, 0.0)
-                .decorations(false)
-                .transparent(true)
-                .shadow(false)
-                .always_on_top(true)
-                .skip_taskbar(true)
-                .resizable(false)
-                .visible(false)
-                .focused(false)
                 .additional_browser_args(BROWSER_ARGS)
                 .build()?;
 
@@ -368,7 +377,11 @@ fn main() {
                     std::thread::sleep(Duration::from_millis(500));
                 }
                 let _ = win.navigate(UI_URL.parse().expect("valid url"));
-                let _ = overlay.navigate(OVERLAY_URL.parse().expect("valid url"));
+                // The overlay is created only now, straight at its page: navigating a hidden
+                // window that had loaded the splash screen did not always load the page.
+                if let Err(e) = build_overlay(&handle) {
+                    eprintln!("the overlay window could not be created: {e}");
+                }
             });
             Ok(())
         })

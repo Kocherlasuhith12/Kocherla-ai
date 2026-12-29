@@ -48,6 +48,7 @@ def _ui_dist() -> Path:
 
 
 UI_DIST = _ui_dist()
+NO_CACHE = {"Cache-Control": "no-cache"}
 
 
 async def _reminder_loop(app: FastAPI) -> None:
@@ -155,8 +156,12 @@ def create_app() -> FastAPI:
         async def spa(path: str):
             f = UI_DIST / path
             if path and f.is_file() and UI_DIST in f.resolve().parents:
-                return FileResponse(f)
-            return FileResponse(UI_DIST / "index.html")
+                return FileResponse(f, headers=NO_CACHE)
+            # The page names its scripts by content hash, so a cached copy of index.html would keep
+            # loading the previous build after an update (seen in the desktop app's WebView2 cache).
+            # "no-cache" makes the browser check with the server every time; the hashed files under
+            # /assets can still be cached.
+            return FileResponse(UI_DIST / "index.html", headers=NO_CACHE)
     else:
         @app.get("/", include_in_schema=False)
         async def no_ui():

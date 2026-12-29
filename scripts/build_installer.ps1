@@ -43,11 +43,12 @@ $conf.bundle | Add-Member -NotePropertyName resources -NotePropertyValue $res -F
 $confPath = Join-Path $BuildDir 'tauri.installer.conf.json'
 [IO.File]::WriteAllText($confPath, ($conf | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding $false))
 $env:CARGO_TARGET_DIR = Join-Path $BuildDir 'tauri-target'
+$env:KOCHERLA_INSTALLER = '1'  # the app then starts its bundled backend (main.rs: INSTALLER_BUILD)
 Push-Location (Join-Path $root 'apps\desktop')
 try {
     npm run tauri build -- --config $confPath
     if ($LASTEXITCODE) { throw 'tauri build failed' }
-} finally { Pop-Location; Remove-Item Env:CARGO_TARGET_DIR }
+} finally { Pop-Location; Remove-Item Env:CARGO_TARGET_DIR; Remove-Item Env:KOCHERLA_INSTALLER }
 
 $setup = Get-ChildItem (Join-Path $BuildDir 'tauri-target\release\bundle\nsis\*-setup.exe') |
     Sort-Object LastWriteTime | Select-Object -Last 1

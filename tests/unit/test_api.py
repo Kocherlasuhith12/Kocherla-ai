@@ -88,3 +88,13 @@ def test_voice_ws_handshake_and_text_turn_without_models(app_client):
         assert next(e for e in events if e["type"] == "assistant_done")["text"] == "12 * 12 equals 144."
         # no voice installed in the temp dir -> honest text-only notice, no fake audio
         assert any(e["type"] == "notice" for e in events)
+
+
+def test_the_page_is_never_served_from_a_stale_cache(app_client):
+    from backend.main import UI_DIST
+
+    if not (UI_DIST / "index.html").exists():
+        return  # no built interface in this checkout
+    for path in ("/", "/#overlay", "/tools"):
+        r = app_client.get(path)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
