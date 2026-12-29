@@ -214,7 +214,7 @@ def test_routine_validation_rejects_bad_steps(reg):
             validate_routine({**base, "steps": steps}, reg.tools)
 
 
-def test_routine_asks_once_and_runs_steps(reg, monkeypatch):
+def test_routine_opens_apps_without_asking(reg, monkeypatch):
     from backend.actions import system
 
     calls = []
@@ -223,15 +223,30 @@ def test_routine_asks_once_and_runs_steps(reg, monkeypatch):
     monkeypatch.setattr(system, "open_app", lambda app: calls.append(("open", app)) or
                         {"opened": app, "verified": True, "verification": "process seen"})
     reg.store.set_setting("enabled_apps", ["vscode"])
-    r = reg.request("run_routine", {"routine": "coding_mode"})
-    assert r["status"] == "needs_confirmation" and "open app vscode" in r["summary"]
-    assert calls == []  # nothing runs before the user says yes
-    out = reg.confirm(r["action_id"])
+    out = reg.request("run_routine", {"routine": "coding_mode"})
+    assert out["status"] == "ok"  # opening an approved app does not ask
     assert ("open", "vscode") in calls and ("vol", 30) in calls
     steps = out["result"]["steps"]
     assert any(s.get("skipped") for s in steps)  # music: library empty -> optional step skipped
-    assert out["status"] == "ok"
     assert "Coding mode on." in phrases.phrase("run_routine", out, "en")
+
+
+def test_routine_with_a_step_that_asks_asks_once(reg, monkeypatch):
+    from backend.actions import system
+
+    calls = []
+    monkeypatch.setattr(system, "set_volume", lambda level: calls.append(("vol", level)) or
+                        {"level": level, "verified": True, "verification": "read back"})
+    monkeypatch.setattr(system, "close_app", lambda app: calls.append(("close", app)) or
+                        {"closed": app, "verified": True, "verification": "process gone"})
+    reg.store.set_setting("enabled_apps", ["vscode"])
+    reg.tools["run_routine"].fn.__self__.save_routines([{"id": "wrap_up", "name": "Wrap Up", "triggers": ["wrap up"],
+        "steps": [{"tool": "close_app", "args": {"app": "vscode"}}, {"tool": "volume_set", "args": {"level": 20}}]}])
+    r = reg.request("run_routine", {"routine": "wrap_up"})
+    assert r["status"] == "needs_confirmation" and "close app vscode" in r["summary"]
+    assert calls == []  # nothing runs before the user says yes
+    out = reg.confirm(r["action_id"])
+    assert out["status"] == "ok" and ("close", "vscode") in calls and ("vol", 20) in calls
 
 
 def test_routine_without_sensitive_steps_runs_directly(reg, monkeypatch):

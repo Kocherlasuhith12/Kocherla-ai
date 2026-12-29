@@ -57,12 +57,18 @@ def reg(tmp_path):
 
 
 def test_sensitive_tool_requires_confirmation_and_is_audited(reg):
-    r = reg.request("open_app", {"app": "not_allowed_app"})
+    r = reg.request("move_file", {"src": "a.txt", "dst": "b.txt"})
     assert r["status"] == "needs_confirmation"
     out = reg.confirm(r["action_id"], approve=True)
-    assert out["status"] == "error" and out["code"] in ("app_missing", "app_disabled")
+    assert out["status"] == "error"  # outside the approved folders
     statuses = [e["status"] for e in reg.store.audit_entries()]
     assert statuses == ["error", "pending_confirmation"]
+
+
+def test_opening_an_app_does_not_ask_but_only_approved_apps_open(reg):
+    r = reg.request("open_app", {"app": "not_allowed_app"})
+    assert r["status"] == "error" and r["code"] in ("app_missing", "app_disabled")
+    assert [e["status"] for e in reg.store.audit_entries()] == ["error"]
 
 
 def test_decline_and_unknown(reg):

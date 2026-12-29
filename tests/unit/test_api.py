@@ -38,7 +38,7 @@ def test_memory_crud_and_toggle(app_client):
 def test_tool_confirmation_flow_and_audit(app_client):
     r = app_client.post("/api/tools/request", json={"tool": "calculate", "args": {"expression": "6*7"}}).json()
     assert r["result"]["result"] == 42
-    p = app_client.post("/api/tools/request", json={"tool": "open_app", "args": {"app": "notepad"}}).json()
+    p = app_client.post("/api/tools/request", json={"tool": "move_file", "args": {"src": "a.txt", "dst": "b.txt"}}).json()
     assert p["status"] == "needs_confirmation"
     d = app_client.post("/api/tools/confirm", json={"action_id": p["action_id"], "approve": False}).json()
     assert d["status"] == "declined"

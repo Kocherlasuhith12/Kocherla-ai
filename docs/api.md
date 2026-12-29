@@ -91,7 +91,7 @@ Same protection as the rest of `/api`. Details in [music-hub.md](music-hub.md).
 ## Tool server (`/tools-api`)
 
 OpenAPI spec at `/tools-api/openapi.json`. Operations: `get_time`, `calculate`, `system_info`,
-`create_note`, `set_reminder`, `open_app` (confirmation required), `remember`, `recall`.
+`create_note`, `set_reminder`, `open_app` (approved apps only; opens without asking), `remember`, `recall`.
 
 ## Voice WebSocket (`/ws/voice`)
 

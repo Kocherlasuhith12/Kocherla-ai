@@ -240,9 +240,11 @@ class ToolRegistry:
                  lambda: {"reminders": [{"id": r["id"], "text": r["text"], "kind": r.get("kind") or "reminder",
                                          "due_at": r["due_at"]} for r in self.store.list_reminders()]},
                  category="productivity", routable=False),
+            # Opens without asking (the user's choice, 2026-12-29): only apps on the approved list,
+            # and opening changes nothing. Closing an app and sending messages still ask.
             Tool("open_app", "Open an approved application",
                  {"app": {"type": "string", "maxLength": 40}}, self._open_app,
-                 confirm=True, risk="sensitive", verifies=True, category="apps",
+                 risk="safe", verifies=True, category="apps",
                  summarize=lambda a: f"open {a.get('app', '')}"),
             Tool("get_weather", "Live weather for a city (uses the internet: sends only the city name to "
                  "Open-Meteo; off unless enabled)",
