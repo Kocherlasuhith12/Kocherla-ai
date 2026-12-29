@@ -54,7 +54,8 @@ class WhisperSTT:
                  lid_model: str | None = None, lid_threshold: float = 0.9,
                  lid_languages: tuple[str, ...] = ("en", "hi"),
                  lid_trusted: tuple[str, ...] = ("te",), lid_unsure: str = "model",
-                 cpp: WhisperCpp | None = None) -> None:
+                 cpp: WhisperCpp | None = None, lid_leave_threshold: float = 0.98,
+                 lid_sticky: tuple[str, ...] = ("te", "hi")) -> None:
         self.models_root = models_root
         self.threads = threads
         self.allowed = allowed_languages or ["en", "te", "hi"]
@@ -69,6 +70,11 @@ class WhisperSTT:
         # When the light model is unsure: "model" asks the transcription model (about 1.7 s more for
         # whisper-small on an i5-1340P), "hint" keeps the conversation's language (see _detect).
         self.lid_unsure = lid_unsure
+        # Leaving a sticky language (Telugu, Hindi) needs a surer answer: their commands are full of
+        # English names ("नोटपैड खोलो"), which whisper-base heard as English with p up to 0.97 on
+        # 8 takes of the same phrase (2026-12-29); real English commands mostly scored >= 0.98.
+        self.lid_leave_threshold = lid_leave_threshold
+        self.lid_sticky = tuple(lid_sticky)
         self.cpp = cpp  # whisper.cpp transcriber, or None for faster-whisper only
         self._pool = cf.ThreadPoolExecutor(max_workers=1, thread_name_prefix="whispercpp")
         self.speculate = True
@@ -148,7 +154,8 @@ class WhisperSTT:
             if p >= self.lid_threshold and lang in self.lid_languages and (hint is None or hint == lang):
                 return lang, p, cands, self.catalog_id(lid)
             if self.lid_unsure == "hint":
-                if p >= self.lid_threshold and lang in self.lid_languages:
+                bar = self.lid_leave_threshold if hint in self.lid_sticky else self.lid_threshold
+                if p >= bar and lang in self.lid_languages:
                     return lang, p, cands, self.catalog_id(lid)  # a sure switch to English / Hindi
                 if hint in self.allowed:
                     return hint, cands.get(hint, 0.0), cands, "hint"

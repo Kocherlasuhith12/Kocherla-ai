@@ -10,6 +10,7 @@ def stt_with(answers: dict, unsure: str) -> tuple[WhisperSTT, list]:
     s = WhisperSTT.__new__(WhisperSTT)
     s.allowed, s.lid_model, s.lid_threshold = ["en", "te", "hi"], "base", 0.9
     s.lid_languages, s.lid_trusted, s.lid_unsure = ("en", "hi"), ("te",), unsure
+    s.lid_leave_threshold, s.lid_sticky = 0.98, ("te", "hi")
     s.available = lambda size: True
     s._get = lambda size: size
     s.catalog_id = WhisperSTT.catalog_id
@@ -30,9 +31,24 @@ def test_unsure_keeps_the_conversation_language_without_the_slow_check():
 
 
 def test_a_sure_switch_to_english_or_hindi_still_wins():
-    s, asked = stt_with({"base": ("en", 0.97)}, "hint")
+    s, asked = stt_with({"base": ("en", 0.99)}, "hint")
     assert s._detect(None, "small", hint="te")[0] == "en" and asked == ["base"]
     s, _ = stt_with({"base": ("hi", 0.95)}, "hint")
+    assert s._detect(None, "small", hint="en")[0] == "hi"
+
+
+def test_hindi_with_english_names_stays_hindi():
+    # "नोटपैड खोलो": whisper-base said English with p 0.19-0.97 over 8 takes of the same phrase.
+    for p in (0.76, 0.9, 0.966):
+        s, asked = stt_with({"base": ("en", p)}, "hint")
+        assert s._detect(None, "small", hint="hi")[0] == "hi" and asked == ["base"]
+        s, _ = stt_with({"base": ("en", p)}, "hint")
+        assert s._detect(None, "small", hint="te")[0] == "te"
+    # Telugu heard as Hindi (p 0.944 on one command) stays Telugu too.
+    s, _ = stt_with({"base": ("hi", 0.944)}, "hint")
+    assert s._detect(None, "small", hint="te")[0] == "te"
+    # From English, a switch into Hindi keeps the usual 0.9 bar.
+    s, _ = stt_with({"base": ("hi", 0.92)}, "hint")
     assert s._detect(None, "small", hint="en")[0] == "hi"
 
 

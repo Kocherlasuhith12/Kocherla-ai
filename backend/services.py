@@ -119,6 +119,7 @@ def build_services(settings: Settings) -> Services:
         stt=WhisperSTT(settings.models_dir, settings.stt_threads, settings.stt_languages,
                        lid_model=settings.stt_lid_model or None, lid_threshold=settings.stt_lid_threshold,
                        lid_trusted=tuple(settings.stt_lid_trusted), lid_unsure=settings.stt_lid_unsure,
+                       lid_leave_threshold=settings.stt_lid_leave_threshold,
                        cpp=(WhisperCpp.discover(settings.models_dir, settings.stt_threads, settings.stt_cpp_min_ctx)
                             if settings.stt_engine == "auto" else None)),
         tts=PiperTTS(settings.models_dir, {}, profiles=voice_profiles, gender=voice_gender),

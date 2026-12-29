@@ -42,6 +42,44 @@ function FireDot({ size = 18, busy = false, active = false }: { size?: number; b
     animation: `${anim} ${fast ? secs / 2.5 : secs}s ease-in-out infinite`,
   })
   return (
+    <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+      {/* The aura outside the orb: a slowly turning ring of the same fire colours, and ripples
+          that spread out while KOCHERLA is listening, thinking or speaking. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute rounded-full"
+        style={{
+          inset: -size * 0.7,
+          background: 'conic-gradient(from 0deg, #ff7a1a00, #ff7a1a, #e11d2a, #ffb15c33, #ffd27a, #e11d2a, #ff7a1a00)',
+          WebkitMask: 'radial-gradient(circle, transparent 40%, #000 47%, #000 60%, transparent 70%)',
+          mask: 'radial-gradient(circle, transparent 40%, #000 47%, #000 60%, transparent 70%)',
+          filter: `blur(${Math.max(1, size / 9)}px)`,
+          opacity: fast ? 1 : 0.85,
+          animation: `orb-spin ${fast ? 1.4 : 4.5}s linear infinite, aura-breathe ${fast ? 0.9 : 3.2}s ease-in-out infinite`,
+          transition: 'opacity 400ms ease',
+        }}
+      />
+      <span
+        aria-hidden
+        className="pointer-events-none absolute rounded-full"
+        style={{
+          inset: -size * 0.35,
+          background: 'radial-gradient(circle, rgb(255 122 26 / 0.45) 0%, rgb(225 29 42 / 0.18) 45%, transparent 70%)',
+          animation: `aura-breathe ${fast ? 0.9 : 3.2}s ease-in-out infinite`,
+        }}
+      />
+      {fast &&
+        [0, 0.6, 1.2].map((d) => (
+          <span
+            key={d}
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-full"
+            style={{
+              border: `${Math.max(1, size / 14)}px solid rgb(255 140 50 / 0.8)`,
+              animation: `aura-ripple 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) ${d}s infinite`,
+            }}
+          />
+        ))}
     <span
       className="relative inline-block shrink-0 overflow-hidden rounded-full"
       style={{
@@ -68,6 +106,7 @@ function FireDot({ size = 18, busy = false, active = false }: { size?: number; b
           background: 'radial-gradient(circle at 32% 26%, rgb(255 255 255 / 0.35) 0%, transparent 28%)',
         }}
       />
+    </span>
     </span>
   )
 }
@@ -115,13 +154,23 @@ export function Overlay() {
     hideTimer.current = null
   }
 
+  // Closing plays the card's fold-back into the pill (ov-close, 280 ms) before it goes.
+  const [closing, setClosing] = useState(false)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const collapse = useCallback(() => {
     cancelHide()
-    if (!tauri) return
-    setOpen(false)
-    setConfirm(null)
-    setTyped('')
-    setDraft(null)
+    if (!tauri || closeTimer.current) return
+    const done = () => {
+      closeTimer.current = null
+      setClosing(false)
+      setOpen(false)
+      setConfirm(null)
+      setTyped('')
+      setDraft(null)
+    }
+    if (!openRef.current) return done()
+    setClosing(true)
+    closeTimer.current = setTimeout(done, 280)
   }, [])
 
   const scheduleHide = useCallback(() => {
@@ -136,6 +185,11 @@ export function Overlay() {
 
   const expand = () => {
     cancelHide()
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current)
+      closeTimer.current = null
+      setClosing(false)
+    }
     setOpen(true)
   }
 
@@ -291,8 +345,8 @@ export function Overlay() {
     const el = box.current
     if (!el) return
     const send = () => {
-      const r = el.getBoundingClientRect()
-      void invoke('overlay_layout', { width: Math.ceil(r.width), height: Math.ceil(r.height), visible: mode !== 'hidden' })
+      // Layout size, not getBoundingClientRect: the open/close animation scales the card.
+      void invoke('overlay_layout', { width: el.offsetWidth, height: el.offsetHeight, visible: mode !== 'hidden' })
     }
     send()
     const ro = new ResizeObserver(send)
@@ -346,7 +400,7 @@ export function Overlay() {
               setTimeout(() => input.current?.focus(), 50)
             }}
             title="KOCHERLA is listening for “Hey Kocherla”"
-            className="flex h-[38px] w-[200px] items-center justify-center gap-3 rounded-b-2xl border border-t-0 border-line bg-canvas"
+            className="ov-pill flex h-[38px] w-[200px] items-center justify-center gap-3 rounded-b-2xl border border-t-0 border-line bg-canvas transition-transform duration-200 ease-out hover:scale-[1.04] active:scale-95"
           >
             <FireDot size={14} active={state === 'listening' || state === 'speaking'} />
             <span className="flex h-4 items-center gap-[3px]">
@@ -362,9 +416,9 @@ export function Overlay() {
 
   return (
     <div ref={box} className="inline-block">
-      <div className="w-[600px] rounded-b-[28px] border border-t-0 border-line bg-canvas px-5 pb-5 pt-3 text-fg shadow-2xl">
+      <div className={`${closing ? 'ov-close' : 'ov-open'} w-[600px] origin-top rounded-b-[28px] border border-t-0 border-line bg-canvas px-5 pb-5 pt-3 text-fg shadow-2xl`}>
         <div className="flex items-center justify-between">
-          <button onClick={openApp} title="Open KOCHERLA" className="grid size-8 place-items-center rounded-full hover:bg-contrast/10">
+          <button onClick={openApp} title="Open KOCHERLA" className="grid size-8 place-items-center rounded-full transition-transform duration-200 hover:scale-110 active:scale-90">
             <FireDot size={20} busy={state === 'thinking'} active={state === 'listening' || state === 'speaking'} />
           </button>
           <span className="flex h-4 items-center gap-[3px]">
@@ -372,13 +426,13 @@ export function Overlay() {
               <span key={i} ref={(el) => { bars.current[i] = el }} className="w-[3px] rounded-full bg-saffron" style={{ height: 4 }} />
             ))}
           </span>
-          <button onClick={stop} title="Stop (Esc)" aria-label="Stop" className="grid size-8 place-items-center rounded-full hover:bg-contrast/10">
+          <button onClick={stop} title="Stop (Esc)" aria-label="Stop" className="grid size-8 place-items-center rounded-full transition-transform duration-200 hover:bg-contrast/10 active:scale-90">
             <span className="size-3 rounded-[3px] bg-fg/80" />
           </button>
         </div>
 
         {heard && (
-          <p className="mt-3 rounded-2xl bg-contrast/[0.07] px-4 py-3 text-[15px] font-medium leading-snug">{heard}</p>
+          <p key={heard} className="fade-up mt-3 rounded-2xl bg-contrast/[0.07] px-4 py-3 text-[15px] font-medium leading-snug">{heard}</p>
         )}
         {draft && (
           <div className="mt-4">
@@ -386,7 +440,7 @@ export function Overlay() {
           </div>
         )}
         {(reply || (busy && heard)) && (
-          <p className="mt-4 max-h-[340px] overflow-y-auto whitespace-pre-wrap px-1 text-[15px] leading-relaxed">
+          <p className="fade-up mt-4 max-h-[340px] overflow-y-auto whitespace-pre-wrap px-1 text-[15px] leading-relaxed" style={{ animationDelay: '80ms' }}>
             {reply || <span className="text-muted">…</span>}
           </p>
         )}

@@ -43,6 +43,7 @@ installer: the ggml models are MIT, and the vasista22 fine-tunes are Apache-2.0.
 | `stt_cpp_min_ctx` | `384` | smallest whisper.cpp window in encoder frames (50 per second); `0` = full 30 s |
 | `stt_threads` | `4` | threads for both engines (4 was fastest on an i5-1340P) |
 | `stt_lid_unsure` | `hint` | when the language check is unsure, keep the conversation's language |
+| `stt_lid_leave_threshold` | `0.98` | confidence needed to switch away from Telugu or Hindi; their commands are full of English names ("नोटपैड खोलो" scored up to 0.97 English) |
 
 ## Measured (2026-12-29, i5-1340P, synthetic commands)
 
