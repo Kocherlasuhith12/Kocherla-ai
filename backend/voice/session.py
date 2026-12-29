@@ -40,12 +40,12 @@ from ..speech.stt.whisper_stt import STTUnavailable
 from ..speech.tts.piper_tts import TTSUnavailable, script_language
 from ..speech.vad import FRAME, SR, EndpointConfig, Endpointer, StreamingVAD, pcm16_to_float
 from ..speech.wakeword import WAKE_PROMPT, match_wake
-from ..actions.autosearch import auto_search_query
+from ..actions.autosearch import auto_search_query, followup_query, is_search_followup
 from ..actions.phrases import confirm_summary, native_search_result, search_phrase, spoken_source
 from ..actions.phrases import phrase as action_phrase
 from ..actions.router import RouteContext, route
 from ..tools.registry import ToolError
-from .intents import parse_intent
+from .intents import Intent, parse_intent
 from .templates import say
 
 MAX_HISTORY_TURNS = 6
@@ -355,7 +355,15 @@ class VoiceSession:
 
     async def _handle_intent(self, text: str, lang: str, turn: Turn) -> bool:
         llm = self.s.llm_router if self.s.llm_router_enabled else None
-        intent, how = await route(text, self._route_ctx(), llm)
+        asked = text  # the question a search answers (the earlier one for "help from Google")
+        # "Help from Google" / "google it": search the question asked just before. Checked before
+        # the command rules, which would otherwise search for the word "it".
+        prev = next((m.content for m in reversed(self.history) if m.role == "user"), "")
+        q = followup_query(prev) if is_search_followup(text) else None
+        if q:
+            intent, how, asked = Intent("tool", "web_search", {"query": q}), "search_followup", prev
+        else:
+            intent, how = await route(text, self._route_ctx(), llm)
         turn.metrics["router"] = how
         if how == "llm" and self.s.llm_router:
             turn.metrics["router_s"] = self.s.llm_router.last.get("latency_s")
@@ -419,7 +427,7 @@ class VoiceSession:
                 await self._reply_fixed(search_phrase(res["result"], lang), lang, turn, text)
                 return True
             # English, or no result in the user's script: the local model summarises in the reply language
-            await self._llm_reply(text, lang, getattr(self, "style", "native"), turn, search=res["result"])
+            await self._llm_reply(asked, lang, getattr(self, "style", "native"), turn, search=res["result"])
             return True
         await self._reply_fixed(self._tool_phrase(intent.tool, res, lang), lang, turn, text)
         return True

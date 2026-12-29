@@ -7,7 +7,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from backend.actions.autosearch import auto_search_query
+from backend.actions.autosearch import auto_search_query, followup_query, is_search_followup
 from backend.actions.commands import parse_command
 from backend.tools import online
 
@@ -184,6 +184,74 @@ def test_auto_search_takes_current_fact_questions(text):
 ])
 def test_auto_search_leaves_personal_and_chat_alone(text):
     assert auto_search_query(text) is None
+
+
+@pytest.mark.parametrize("text,query", [
+    ("I need to see the crime rate of India.", "the crime rate of India"),
+    ("I want to know the gold price today", "the gold price today"),
+    ("I need to know who won the IPL 2026", "who won the IPL 2026"),
+])
+def test_auto_search_takes_requests_worded_as_statements(text, query):
+    assert auto_search_query(text) == query
+
+
+@pytest.mark.parametrize("text", ["I need to see my bank balance", "I want to sleep now", "I want to know about you",
+                                  "I need to see my notes"])
+def test_statement_requests_about_the_user_stay_local(text):
+    assert auto_search_query(text) is None
+
+
+@pytest.mark.parametrize("text", ["Help from Google.", "google it", "take help from Google", "search it on google",
+                                  "look it up", "search online", "గూగుల్ లో వెతుకు", "गूगल पर देखो", "Google lo vetuku"])
+def test_search_followups(text):
+    assert is_search_followup(text)
+
+
+@pytest.mark.parametrize("text", ["search google for cricket", "I love google", "what is google", "open google",
+                                  "who founded google"])
+def test_not_search_followups(text):
+    assert not is_search_followup(text)
+
+
+def test_followup_query_uses_the_earlier_question():
+    assert followup_query("I need to see the crime rate of India.") == "the crime rate of India"
+    assert followup_query("tell me the population of Hyderabad") == "the population of Hyderabad"
+    assert followup_query("google it") is None
+    assert followup_query("") is None
+
+
+def test_voice_followup_searches_the_previous_question_not_the_word_it():
+    import asyncio
+    import types
+
+    from backend.inference.base import ChatMessage
+    from backend.voice.session import Turn, VoiceSession
+
+    calls, replies = [], []
+
+    class Tools:
+        def request(self, tool, args, source):
+            calls.append((tool, args))
+            return {"status": "ok", "result": {"query": args["query"], "provider": "serpapi", "results": []}}
+
+    vs = VoiceSession.__new__(VoiceSession)
+    vs.s = types.SimpleNamespace(tools=Tools(), llm_router=None, llm_router_enabled=False, media=None, devices=None)
+    vs.history = [ChatMessage("user", "I need to see the crime rate of India."),
+                  ChatMessage("assistant", "I do not have real-time access.")]
+
+    async def emit(*a, **k):
+        pass
+
+    async def llm_reply(text, lang, style, turn, search=None):
+        replies.append((text, search["query"]))
+
+    vs.emit, vs._llm_reply, vs._route_ctx = emit, llm_reply, lambda: None
+    turn = Turn.__new__(Turn)
+    turn.metrics = {}
+    assert asyncio.run(vs._handle_intent("google it", "en", turn)) is True
+    assert calls == [("web_search", {"query": "the crime rate of India"})]
+    assert replies == [("I need to see the crime rate of India.", "the crime rate of India")]
+    assert turn.metrics["router"] == "search_followup"
 
 
 def test_auto_search_never_takes_the_benchmark_conversation_sentences():

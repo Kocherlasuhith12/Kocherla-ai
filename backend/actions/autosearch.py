@@ -45,6 +45,12 @@ _IN_TOPIC = (_w("ధర", "ధరలు", "రేటు", "రేట్", "జ�
              + r"|\b(?:dhara|janabha|prastutham|thaja|gelich\w*|keemat|kimat|daam|jansankhya|aabadi|taaza|jeeta|"
                r"chunav|rate|price|score|result\w*|election\w*)\b")
 
+# "I need to see the crime rate of India": a request for facts, worded as a statement.
+_WANT_RE = (r"^(?:hey kocherla\s*,?\s*)?(?:please\s+)?(?:i\s+(?:need|want|would like|wanna)(?:\s+to)?\s+"
+            r"(?:see|know|find|find out|check|get|look up)|i'?d like to (?:see|know|find out)|"
+            r"let me (?:see|know)|i (?:wonder|wanna know))\b")
+_WANT = re.compile(_WANT_RE, re.I)
+
 # The user's own things: never sent to a search service.
 _PERSONAL = re.compile(
     r"\b(?:i|me|my|mine|myself|we|our|naa|naaku|nenu|maa|mera|meri|mere|mujhe|hamara|hamari)\b|"
@@ -57,6 +63,7 @@ _ABOUT_YOU = re.compile(r"\b(?:you|your|yours|yourself|nuvvu|neeku|nee|meeru|tum
 # Request wrappers are not about the user: "tell me the gold rate", "मुझे बताओ ...", "naaku cheppu ..."
 _ASK = re.compile(r"\b(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:tell|show|give|find)\s+me\b|\bdo you know\b|"
                   r"\b(?:please\s+)?(?:tell|show|give)\s+me\b|\bnaaku\s+cheppu\b|\bmujhe\s+batao\b|"
+                  + _WANT_RE + "|"
                   + _w("నాకు చెప్పు", "నాకు చెప్పండి", "मुझे बताओ", "मुझे बताइए", "मुझे बताइये"), re.I)
 # Answered on the device or by another feature: time, date, weather, news, maths.
 _LOCAL = re.compile(r"\b(?:time|date|day is it|weather|temperature|rain|raining|forecast|news|headlines|calculate|"
@@ -72,8 +79,43 @@ def auto_search_query(text: str) -> str | None:
     core = _ASK.sub(" ", t)
     if _PERSONAL.search(core) or _ABOUT_YOU.search(core) or _LOCAL.search(t):
         return None
-    question = re.search(_EN_Q, t, re.I) or t.endswith("?") or re.search(_IN_Q, t, re.I)
+    question = re.search(_EN_Q, t, re.I) or t.endswith("?") or re.search(_IN_Q, t, re.I) or _WANT.search(t)
     if not question or not (re.search(_EN_TOPIC, t, re.I) or re.search(_IN_TOPIC, t, re.I)):
         return None
-    q = re.sub(r"^(?:hey kocherla\s*,?\s*)", "", t, flags=re.I).strip(" ?.!।")
+    return _clean(t)
+
+
+def _clean(t: str) -> str | None:
+    q = re.sub(r"^(?:hey kocherla\s*,?\s*)", "", t.strip(), flags=re.I)
+    q = _WANT.sub("", q).strip(" ?.!।,")
     return q or None
+
+
+# "Help from Google", "google it", "search it online", "గూగుల్ లో వెతుకు", "गूगल पर देखो": the user asks
+# for the question they just asked to be searched. The whole utterance must be only that;
+# "search google for X" is a search command and never gets here.
+_FOLLOWUP = re.compile(
+    r"^(?:hey kocherla\s*,?\s*)?(?:please\s+|ok\s+|okay\s+|then\s+|so\s+)*(?:"
+    r"(?:take |get |use )?help (?:from|of|with) google|ask google|use google|try google|check google|"
+    r"google (?:it|that|this)|"
+    r"(?:search|check|look|find)(?: (?:it|that|this))?(?: up)? (?:on|in|with|using|from|via) "
+    r"(?:google|the internet|internet|the web|web|online)|"
+    r"(?:search|look) (?:it|that|this) (?:up|online)|look it up|search online|search the (?:web|internet)|"
+    r"google lo (?:vetuku|chudu|search cheyyi|chuudu)|google pe (?:dekho|search karo|khojo)|google par (?:dekho|khojo)"
+    r")(?: please)?$"
+    r"|^(?:గూగుల్|గూగుల్‌)\s*(?:లో|ద్వారా)?\s*(?:వెతుకు|వెతకండి|చూడు|చూడండి|సెర్చ్ చేయి|సెర్చ్ చెయ్యి)$"
+    r"|^(?:गूगल|गुगल)\s*(?:पर|पे|में|से)?\s*(?:देखो|देखिए|खोजो|खोजिए|सर्च करो|सर्च कीजिए)$",
+    re.I)
+
+
+def is_search_followup(text: str) -> bool:
+    return bool(_FOLLOWUP.search(text.strip().strip(" ?.!।,")))
+
+
+def followup_query(previous_user_text: str) -> str | None:
+    """Search words for the question asked just before "help from Google". The user asked for
+    the search, so no topic is needed; the question's own words are sent as asked."""
+    t = (previous_user_text or "").strip()
+    if not t or len(t) > 200 or is_search_followup(t):
+        return None
+    return _clean(_ASK.sub(" ", t))
