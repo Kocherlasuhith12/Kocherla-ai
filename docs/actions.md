@@ -52,6 +52,19 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `set_timer`, `set_alarm` | Timers and alarms, announced by voice when due | no | saved in the local reminder list |
 | `run_routine` | Runs a routine | **yes** if any step needs it, asked once | each step is verified on its own |
 | `get_weather` | Live weather (internet, off by default) | no | (data) |
+| `window_focus` | Brings an open app's window to the front ("switch to Chrome") | no | it is read back as the front window |
+| `window_action` | Minimise, maximise, restore, or snap to the left / right half of the screen. No app named = the window you were using (the front one, or the one behind KOCHERLA) | no | Windows reports it minimised / maximised / restored, or its position is read back |
+| `show_desktop` | Minimises every window (like Win+D), or brings them back | no | the windows are read back as minimised (or back) |
+| `window_list` | Names the open windows | no | (read-only) |
+| `lock_pc` | Locks the computer | no | Windows' lock screen (LogonUI.exe) is seen running |
+| `screenshot` | All screens as a PNG in `%LOCALAPPDATA%\KocherlaAI\data\screenshots` (on this computer only, never uploaded or synced) | no | the file is on disk with the screen's size |
+| `dark_mode` | Windows dark or light mode (the Settings → Colours switch) | no | the setting is read back from the registry |
+| `open_settings` | Opens a Settings page: Wi-Fi, Bluetooth, display, sound, battery, Windows Update, notifications, night light, Focus and others. Windows has no public switch for Wi-Fi, Bluetooth or Focus, so "turn on Wi-Fi" opens its page and the reply says so | no | the Settings window is seen |
+| `power` | Shut down or restart after a delay (1 minute unless you say "in 10 minutes"), using Windows' own `shutdown.exe` timer; or sleep after 10 seconds. Rules only: never chosen by the LLM router | **yes, always** | Windows accepted the timer. Sleep is reported as starting in 10 seconds, never as done |
+| `power_cancel` | Cancels a scheduled shutdown, restart or sleep ("cancel shutdown") | no | Windows' `shutdown /a` succeeded; "nothing is scheduled" is said as that |
+| `type_text` | Types text, in any language, into an app you name or the window you were using. Rules only | no | the text is read back from the focused box with UI Automation. Apps that don't expose their text are reported as "typed, but not checked" |
+| `press_keys` | Presses a key or shortcut from a fixed list: Enter, Tab, Escape, arrows, copy, paste, cut, select all, undo, redo, save, find, new tab, close tab, refresh, zoom... Rules only | no | copy and cut: the clipboard changed. Other keys: reported as pressed, because Windows can't tell what an app did with them |
+| `system_info` | "Battery entha?": battery level and charging | no | (read-only) |
 
 All schemas are available in the OpenAI / MCP function format at `GET /api/actions`.
 
@@ -190,6 +203,37 @@ rates returned an article about money). Results are treated as untrusted data.
 
 Numbers can be digits or words in all three languages ("యాభై", "पचास", "fifty").
 
+### Desktop control safety rules
+
+* **No terminals.** Typing and key presses never go to Command Prompt, PowerShell, Windows
+  Terminal, WSL, regedit, mmc or the Run box: text typed there could run commands.
+* **No passwords.** Typing stops if the focused box is a password field.
+* **Typing never presses Enter.** Line breaks become spaces; Enter is a separate key you ask for.
+* **A fixed key list.** No Windows-key shortcuts, Alt+F4, Ctrl+Alt+Del or Task Manager keys.
+* **The right window, or nothing.** KOCHERLA first brings the window to the front and checks that
+  it is still in front before sending any key. If Windows doesn't allow it, nothing is typed.
+  KOCHERLA's own window is never typed into: "type hello" goes to the window you used before it.
+* **Power asks first**, waits (1 minute for shutdown and restart, 10 seconds for sleep) and can be
+  cancelled. Both typing and power can be turned off in Tools & Permissions.
+* Characters are sent one at a time, 12 ms apart. Windows 11 Notepad lost most of a 36-character
+  burst in testing and none at this pace.
+* Known limits: apps running as administrator don't accept keys from KOCHERLA (Windows blocks it;
+  the reply says so). The terminal inside VS Code can't be told apart from its editor, so "press
+  Enter" there goes to whichever part has focus.
+
+Checked live on Windows 11 (2026-12-29), in a Notepad window opened for the test:
+* typing in English, Telugu and Hindi, read back from the box;
+* Enter and Ctrl+S, with the saved file holding exactly the typed text;
+* snapping left and right, maximise, restore, minimise and bring to front;
+* dark mode;
+* a screenshot;
+* the Bluetooth Settings page;
+* "cancel shutdown" with nothing scheduled;
+* the terminal block, against a Windows Terminal window: nothing was typed.
+
+Lock, shutdown, restart, sleep and show desktop were not run in that check, because they would
+interrupt the screen.
+
 ## Routines
 
 Five routines are built in. Each step goes through the action engine on its own.
@@ -248,6 +292,8 @@ The full Music Hub (library, playlists, queue, online and downloads) is describe
 | YouTube Data API key (for playing the top video) | none | Tools & Permissions. Stored only in the local database; the API never returns it |
 | LLM command router | off | `PUT /api/tools/settings {"llm_router_enabled": true}` |
 | Music folders | Windows Music folder | `PUT /api/tools/settings {"music_folders": [...]}` |
+| Typing and key presses in other apps | on | Tools & Permissions → Desktop control |
+| Shutdown, restart and sleep (always ask first) | on | Tools & Permissions → Desktop control |
 
 KOCHERLA cannot run shell commands. Apps come from a fixed list (`backend/actions/system.py`),
 launched without arguments. Links are built from fixed https templates. Every request,

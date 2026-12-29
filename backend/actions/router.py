@@ -50,7 +50,7 @@ class RouteContext:
 
 # Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
 QUERY_TOOLS = {"media_play", "youtube_open", "youtube_play", "spotify_open", "web_search", "task_add", "news",
-               "whatsapp_send"}
+               "whatsapp_send", "type_text"}
 
 
 def _multi(text: str, ctx: RouteContext) -> Intent | None:
@@ -73,6 +73,10 @@ def _multi(text: str, ctx: RouteContext) -> Intent | None:
 
             merged[-1] = {"tool": "youtube_play", "args": {"query": st["args"].get("query") or _default_song_query(text)}}
             continue
+        # "open notepad and type hello", "switch to chrome and press ctrl t": into that app
+        if (prev and prev["tool"] in ("open_app", "window_focus") and st["tool"] in ("type_text", "press_keys")
+                and not st["args"].get("app")):
+            st = {"tool": st["tool"], "args": {**st["args"], "app": prev["args"].get("app", "")}}
         merged.append(st)
     return Intent("multi", args={"steps": merged})
 

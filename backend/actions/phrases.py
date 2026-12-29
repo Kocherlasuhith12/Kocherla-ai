@@ -196,6 +196,55 @@ P: dict[str, dict[str, str]] = {
     "news_topic": {"en": "Here's the latest news about {topic}, from {provider}. {items}",
                    "te": "{topic} గురించి తాజా వార్తలు, {provider} నుండి. {items}",
                    "hi": "{topic} की ताज़ा खबरें, {provider} से। {items}"},
+    # desktop control
+    "win_focus": {"en": "Switched to {w}.", "te": "{w}కి మారాను.", "hi": "{w} पर आ गया।"},
+    "win_minimize": {"en": "Minimised {w}.", "te": "{w} మినిమైజ్ చేశాను.", "hi": "{w} मिनिमाइज़ कर दिया।"},
+    "win_maximize": {"en": "Maximised {w}.", "te": "{w} పెద్దగా చేశాను.", "hi": "{w} बड़ा कर दिया।"},
+    "win_restore": {"en": "Restored {w}.", "te": "{w} మామూలు సైజుకి తెచ్చాను.", "hi": "{w} पहले जैसा कर दिया।"},
+    "win_left": {"en": "Moved {w} to the left half of the screen.", "te": "{w} స్క్రీన్ ఎడమ వైపు పెట్టాను.",
+                 "hi": "{w} को स्क्रीन की बाईं तरफ़ कर दिया।"},
+    "win_right": {"en": "Moved {w} to the right half of the screen.", "te": "{w} స్క్రీన్ కుడి వైపు పెట్టాను.",
+                  "hi": "{w} को स्क्रीन की दाईं तरफ़ कर दिया।"},
+    "desktop_shown": {"en": "Here's your desktop. Say “bring back my windows” to undo.", "te": "డెస్క్‌టాప్ చూపిస్తున్నాను.",
+                      "hi": "डेस्कटॉप दिखा दिया।"},
+    "desktop_undone": {"en": "Your windows are back.", "te": "విండోస్ మళ్ళీ తెచ్చాను.", "hi": "विंडो वापस आ गईं।"},
+    "win_list": {"en": "Open windows: {names}.", "te": "{n} విండోస్ తెరిచి ఉన్నాయి: {names}.",
+                 "hi": "{n} विंडो खुली हैं: {names}।"},
+    "win_list_none": {"en": "No other windows are open.", "te": "వేరే విండోస్ ఏవీ తెరిచి లేవు.",
+                      "hi": "कोई और विंडो खुली नहीं है।"},
+    "locked": {"en": "Locked.", "te": "కంప్యూటర్ లాక్ చేశాను.", "hi": "कंप्यूटर लॉक कर दिया।"},
+    "screenshot": {"en": "Screenshot saved in KOCHERLA's screenshots folder, on this computer only.",
+                   "te": "స్క్రీన్‌షాట్ తీసి ఈ కంప్యూటర్‌లోనే సేవ్ చేశాను.", "hi": "स्क्रीनशॉट लेकर इसी कंप्यूटर पर सेव कर लिया।"},
+    "dark_on": {"en": "Dark mode is on.", "te": "డార్క్ మోడ్ ఆన్ చేశాను.", "hi": "डार्क मोड चालू कर दिया।"},
+    "dark_off": {"en": "Light mode is on.", "te": "లైట్ మోడ్ పెట్టాను.", "hi": "लाइट मोड चालू कर दिया।"},
+    "settings_page": {"en": "Opened {page} settings.", "te": "{page} సెట్టింగ్స్ తెరిచాను.", "hi": "{page} सेटिंग्स खोल दीं।"},
+    "settings_toggle": {"en": "Opened {page} settings. Windows doesn't let apps switch it on or off, so use the switch "
+                              "there.", "te": "{page} సెట్టింగ్స్ తెరిచాను. ఆన్ లేదా ఆఫ్ చేయడానికి అక్కడ స్విచ్ నొక్కు.",
+                        "hi": "{page} सेटिंग्स खोल दीं। चालू या बंद करने के लिए वहाँ स्विच दबाइए।"},
+    "power_shutdown": {"en": "The computer will shut down in {dur}. Say “cancel shutdown” to stop it.",
+                       "te": "కంప్యూటర్ {dur}లో షట్‌డౌన్ అవుతుంది. ఆపాలంటే షట్‌డౌన్ క్యాన్సల్ అని చెప్పు.",
+                       "hi": "कंप्यूटर {dur} में बंद हो जाएगा। रोकने के लिए शटडाउन कैंसल कहिए।"},
+    "power_restart": {"en": "The computer will restart in {dur}. Say “cancel restart” to stop it.",
+                      "te": "కంప్యూటర్ {dur}లో రీస్టార్ట్ అవుతుంది. ఆపాలంటే రీస్టార్ట్ క్యాన్సల్ అని చెప్పు.",
+                      "hi": "कंप्यूटर {dur} में रीस्टार्ट होगा। रोकने के लिए रीस्टार्ट कैंसल कहिए।"},
+    "power_sleep": {"en": "The computer will sleep in {secs} seconds.", "te": "కంప్యూటర్ {secs} సెకన్లలో స్లీప్ అవుతుంది.",
+                    "hi": "कंप्यूटर {secs} सेकंड में स्लीप हो जाएगा।"},
+    "power_cancelled": {"en": "Cancelled. The computer stays on.", "te": "రద్దు చేశాను. కంప్యూటర్ ఆన్‌లోనే ఉంటుంది.",
+                        "hi": "रद्द कर दिया। कंप्यूटर चालू रहेगा।"},
+    "typed": {"en": "Typed it into {w}.", "te": "{w}లో టైప్ చేశాను.", "hi": "{w} में टाइप कर दिया।"},
+    "typed_unchecked": {"en": "I typed it into {w}, but that app doesn't let me read it back to check.",
+                        "te": "{w}లో టైప్ చేశాను, కానీ సరిగ్గా పడిందో చూడలేకపోయాను.",
+                        "hi": "{w} में टाइप किया, पर जाँच नहीं पाया कि ठीक से आया या नहीं।"},
+    "key_sent": {"en": "I pressed {key} in {w}.", "te": "{w}లో {key} నొక్కాను.", "hi": "{w} में {key} दबाया।"},
+    "copied": {"en": "Copied.", "te": "కాపీ చేశాను.", "hi": "कॉपी कर लिया।"},
+    "cut_done": {"en": "Cut.", "te": "కట్ చేశాను.", "hi": "कट कर दिया।"},
+    "copy_nothing": {"en": "I pressed {key}, but nothing was copied. Is anything selected?",
+                     "te": "కాపీ నొక్కాను, కానీ ఏమీ కాపీ కాలేదు. ఏదైనా సెలెక్ట్ చేశావా?",
+                     "hi": "कॉपी दबाया, पर कुछ कॉपी नहीं हुआ। क्या कुछ सेलेक्ट किया है?"},
+    "battery": {"en": "The battery is at {pct} percent{charging}.", "te": "బ్యాటరీ {pct} శాతం ఉంది{charging}.",
+                "hi": "बैटरी {pct} प्रतिशत है{charging}।"},
+    "no_battery": {"en": "This computer has no battery. The processor is at {cpu} percent and memory at {ram} percent.",
+                   "te": "ఈ కంప్యూటర్‌కి బ్యాటరీ లేదు.", "hi": "इस कंप्यूटर में बैटरी नहीं है।"},
 }
 # the Telugu / Hindi voices cannot read Latin script
 _PROVIDER = {"te": {"Google News": "గూగుల్ న్యూస్", "BBC Telugu": "బీబీసీ తెలుగు", "BBC Hindi": "బీబీసీ హిందీ",
@@ -207,6 +256,21 @@ _BROWSER_NAME = {"Chrome": ("Chrome", "క్రోమ్", "क्रोम"), 
                  "Firefox": ("Firefox", "ఫైర్‌ఫాక్స్", "फ़ायरफ़ॉक्स"), "Brave": ("Brave", "బ్రేవ్", "ब्रेव"),
                  "your browser": ("your browser", "బ్రౌజర్", "ब्राउज़र")}
 _HI_NUM = ["एक", "दो", "तीन", "चार", "पाँच", "छह", "सात", "आठ", "नौ", "दस"]
+SETTINGS_NAMES = {"wifi": ("Wi-Fi", "వైఫై", "वाई-फ़ाई"), "bluetooth": ("Bluetooth", "బ్లూటూత్", "ब्लूटूथ"),
+                  "display": ("display", "డిస్‌ప్లే", "डिस्प्ले"), "sound": ("sound", "సౌండ్", "साउंड"),
+                  "battery": ("battery", "బ్యాటరీ", "बैटरी"), "update": ("Windows Update", "విండోస్ అప్‌డేట్", "विंडोज़ अपडेट"),
+                  "notifications": ("notification", "నోటిఫికేషన్", "नोटिफ़िकेशन"),
+                  "night_light": ("night light", "నైట్ లైట్", "नाइट लाइट"), "apps": ("apps", "యాప్స్", "ऐप्स"),
+                  "personalization": ("personalisation", "పర్సనలైజేషన్", "पर्सनलाइज़ेशन"), "privacy": ("privacy", "ప్రైవసీ", "प्राइवेसी"),
+                  "network": ("network", "నెట్‌వర్క్", "नेटवर्क"), "focus": ("Focus", "ఫోకస్", "फ़ोकस"),
+                  "storage": ("storage", "స్టోరేజ్", "स्टोरेज"), "mouse": ("mouse", "మౌస్", "माउस"),
+                  "keyboard": ("typing", "టైపింగ్", "टाइपिंग")}
+# keys spoken in Telugu / Hindi (their voices cannot read "Ctrl+C")
+KEY_SPOKEN = {"enter": ("ఎంటర్", "एंटर"), "tab": ("ట్యాబ్", "टैब"), "escape": ("ఎస్కేప్", "एस्केप"),
+              "backspace": ("బ్యాక్‌స్పేస్", "बैकस्पेस"), "delete": ("డిలీట్", "डिलीट"), "space": ("స్పేస్", "स्पेस"),
+              "copy": ("కాపీ", "कॉपी"), "paste": ("పేస్ట్", "पेस्ट"), "cut": ("కట్", "कट"), "select_all": ("సెలెక్ట్ ఆల్", "सेलेक्ट ऑल"),
+              "undo": ("అన్‌డూ", "अनडू"), "redo": ("రీడూ", "रीडू"), "save": ("సేవ్", "सेव"), "new_tab": ("కొత్త ట్యాబ్", "नया टैब"),
+              "close_tab": ("ట్యాబ్ క్లోజ్", "टैब बंद"), "refresh": ("రిఫ్రెష్", "रिफ़्रेश")}
 KEY_WORDS = {"play_pause": ("play/pause", "ప్లే లేదా పాజ్", "प्ले/पॉज़"), "next": ("next", "నెక్స్ట్", "अगला"),
              "previous": ("previous", "ముందటి", "पिछला"), "stop": ("stop", "స్టాప్", "स्टॉप")}
 
@@ -217,7 +281,31 @@ ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "music_online_off"
                "youtube_off", "bad_args", "routine_unknown", "unsupported", "brightness_unsupported", "websearch_off",
                "websearch_offline", "websearch_empty", "youtube_not_found", "task_empty", "task_not_found",
                "news_off", "news_offline", "news_empty", "sites_off", "contact_not_found", "contact_ambiguous",
-               "bad_phone", "whatsapp_missing", "whatsapp_not_ready", "wa_no_message", "wa_no_contact"}
+               "bad_phone", "whatsapp_missing", "whatsapp_not_ready", "wa_no_message", "wa_no_contact",
+               "window_not_found", "window_none", "window_focus_failed", "typing_blocked", "typing_password",
+               "typing_self", "typing_refused", "typing_off", "power_off", "power_nothing", "power_scheduled",
+               "power_cancel_failed", "lock_failed", "screenshot_failed", "bad_key"}
+
+
+def _win(res: dict, lang: str) -> str:
+    """The window's spoken name: in the reply language for apps KOCHERLA knows."""
+    a = (res.get("args") or {}).get("app", "")
+    if a in APP_NAMES:
+        return app_name(a, lang)
+    w = (res.get("result") or {}).get("window", "")
+    if not w:
+        return {"en": "that window", "te": "ఆ విండో", "hi": "उस विंडो"}.get(lang, "that window")
+    if lang != "en":  # a known app's English label ("Chrome") read in Telugu / Hindi script
+        for key, names in APP_NAMES.items():
+            if names[0].lower() == w.lower():
+                return app_name(key, lang)
+    return w
+
+
+def _key_name(key: str, label: str, lang: str) -> str:
+    if lang in ("te", "hi"):
+        return KEY_SPOKEN.get(key, ("ఆ కీ", "वह की"))[0 if lang == "te" else 1]
+    return label or key
 
 
 _SCRIPT = {"te": r"[\u0C00-\u0C7F]", "hi": r"[\u0900-\u097F]", "en": r"[A-Za-z]"}
@@ -256,12 +344,19 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return say("tool_error", lang, error=res.get("error", ""))
     r = res.get("result") or {}
     if status == "unverified":
-        if "key" in r:
+        if "key" in r and tool != "press_keys":
             return p("media_key", lang, key=KEY_WORDS.get(r["key"], (r["key"],) * 3)[_LANG_I.get(lang, 0)])
         if tool == "close_app":
             return p("close_pending", lang, app=app_name(r.get("closed", ""), lang))
         if tool == "whatsapp_send":
             return p("wa_unsent", lang)
+        if tool == "press_keys":
+            k = _key_name(r.get("key", ""), r.get("label", ""), lang)
+            if r.get("key") in ("copy", "cut"):
+                return p("copy_nothing", lang, key=k)
+            return p("key_sent", lang, key=k, w=_win(res, lang))
+        if tool == "type_text":
+            return p("typed_unchecked", lang, w=_win(res, lang))
         return p("unverified", lang, note=res.get("verification", ""))
     n = te_number if lang == "te" else (lambda x: x)
     if tool == "get_time":
@@ -381,6 +476,44 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return p("routines", lang, names=", ".join(x["name"] for x in r.get("routines", [])))
     if tool == "run_routine":
         return routine_phrase(r, lang)
+    if tool == "window_focus":
+        return p("win_focus", lang, w=_win(res, lang))
+    if tool == "window_action":
+        return p("win_" + r.get("action", "restore"), lang, w=_win(res, lang))
+    if tool == "show_desktop":
+        return p("desktop_shown" if r.get("show", True) else "desktop_undone", lang)
+    if tool == "window_list":
+        names = r.get("windows", [])
+        return p("win_list", lang, names=", ".join(names), n=n(len(names))) if names else p("win_list_none", lang)
+    if tool == "lock_pc":
+        return p("locked", lang)
+    if tool == "screenshot":
+        return p("screenshot", lang)
+    if tool == "dark_mode":
+        return p("dark_on" if r.get("dark") else "dark_off", lang)
+    if tool == "open_settings":
+        page = r.get("page", "")
+        name = SETTINGS_NAMES.get(page, (page,) * 3)[_LANG_I.get(lang, 0)]
+        return p("settings_toggle" if page in ("wifi", "bluetooth", "focus", "night_light") else "settings_page", lang,
+                 page=name)
+    if tool == "power":
+        if r.get("action") == "sleep":
+            return p("power_sleep", lang, secs=n(r.get("seconds", 10)))
+        return p("power_" + r.get("action", "shutdown"), lang, dur=duration(r.get("seconds", 60) / 60, lang))
+    if tool == "power_cancel":
+        return p("power_cancelled", lang)
+    if tool == "type_text":
+        return p("typed", lang, w=_win(res, lang))
+    if tool == "press_keys":
+        return p("copied" if r.get("key") == "copy" else "cut_done", lang)
+    if tool == "system_info":
+        pct = r.get("battery_percent")
+        if pct is None:
+            return p("no_battery", lang, cpu=n(round(r.get("cpu_percent") or 0)),
+                     ram=n(round(r.get("ram_used_percent") or 0)))
+        charging = {"en": ", and charging", "te": ", ఛార్జ్ అవుతోంది", "hi": ", और चार्ज हो रही है"}.get(lang, "") \
+            if r.get("plugged_in") else ""
+        return p("battery", lang, pct=n(round(pct)), charging=charging)
     if tool == "calculate":
         return say("calc", lang, **r)
     if tool == "create_note":
@@ -468,6 +601,14 @@ def confirm_summary(tool: str, args: dict, lang: str, routine_name: str = "") ->
     if tool == "task_remove":
         x = args.get("task", "")
         return {"en": f"delete the task {x}", "te": f"{x} టాస్క్ డిలీట్", "hi": f"{x} टास्क को डिलीट"}.get(lang, x)
+    if tool == "power":
+        act = args.get("action", "shutdown")
+        when = "" if act == "sleep" else f" in {duration(float(args.get('minutes', 1)), 'en')}"
+        return {"en": {"shutdown": "shut down", "restart": "restart"}.get(act, "") + f" the computer{when}"
+                if act != "sleep" else "put the computer to sleep",
+                "te": {"shutdown": "కంప్యూటర్ షట్‌డౌన్", "restart": "కంప్యూటర్ రీస్టార్ట్", "sleep": "కంప్యూటర్ స్లీప్"}.get(act, ""),
+                "hi": {"shutdown": "कंप्यूटर को बंद", "restart": "कंप्यूटर को रीस्टार्ट", "sleep": "कंप्यूटर को स्लीप"}.get(act, "")
+                }.get(lang, act)
     if tool == "run_routine":
         return {"en": f"run the {routine_name or args.get('routine', '')} routine", "te": "ఈ రొటీన్ రన్",
                 "hi": "यह रूटीन शुरू"}.get(lang, "run the routine")

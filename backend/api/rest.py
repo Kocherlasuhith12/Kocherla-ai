@@ -306,6 +306,7 @@ async def tools(request: Request):
             "youtube_api_key_set": bool(t.youtube_api_key),
             "serpapi_api_key_set": bool(t.serpapi_api_key), "brave_api_key_set": bool(t.brave_api_key),
             "auto_web_search": t.auto_web_search,
+            "typing_enabled": t.typing_enabled, "power_control_enabled": t.power_control_enabled,
             "search_usage": {**t.search_usage(), "limits": {"serpapi": s.settings.serpapi_monthly_limit,
                                                             "brave": s.settings.brave_monthly_limit}}}
 
@@ -355,6 +356,8 @@ class ToolSettings(BaseModel):
     serpapi_api_key: str | None = None  # "" removes the saved key
     brave_api_key: str | None = None  # "" removes the saved key
     auto_web_search: bool | None = None
+    typing_enabled: bool | None = None
+    power_control_enabled: bool | None = None
 
 
 @router.put("/tools/settings")
@@ -409,6 +412,11 @@ async def tool_settings(request: Request, body: ToolSettings):
     if body.auto_web_search is not None:
         s.store.set_setting("auto_web_search", body.auto_web_search)
         s.store.audit("web_search", {}, "setting", f"auto_web_search={body.auto_web_search}", True, "ui")
+    for field, tool in (("typing_enabled", "type_text"), ("power_control_enabled", "power")):
+        val = getattr(body, field)
+        if val is not None:
+            s.store.set_setting(field, val)
+            s.store.audit(tool, {}, "setting", f"{field}={val}", True, "ui")
     if body.music_folders is not None:
         folders = []
         for f in body.music_folders:

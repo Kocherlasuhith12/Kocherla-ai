@@ -158,6 +158,16 @@ class ToolRegistry:
         return bool(self.store.get_setting("news_enabled", False))
 
     @property
+    def typing_enabled(self) -> bool:
+        """Typing and key presses in other apps (never in terminals or password boxes). On by default."""
+        return bool(self.store.get_setting("typing_enabled", True))
+
+    @property
+    def power_control_enabled(self) -> bool:
+        """Shutdown, restart and sleep (each always asks first). On by default."""
+        return bool(self.store.get_setting("power_control_enabled", True))
+
+    @property
     def youtube_api_key(self) -> str:
         """The user's own YouTube Data API key (optional). Stored locally, never returned by the API."""
         return str(self.store.get_setting("youtube_api_key", "") or "")

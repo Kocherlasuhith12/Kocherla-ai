@@ -114,6 +114,8 @@ interface ToolsInfo {
   serpapi_api_key_set: boolean
   brave_api_key_set: boolean
   auto_web_search: boolean
+  typing_enabled: boolean
+  power_control_enabled: boolean
   search_usage: { month: string; serpapi: number; brave: number; limits: { serpapi: number; brave: number } }
 }
 type ToolsPatch = Partial<Omit<ToolsInfo, 'youtube_api_key_set' | 'serpapi_api_key_set' | 'brave_api_key_set' | 'search_usage'>> & {
@@ -318,6 +320,26 @@ export function ToolsPage() {
             <p className="indic mt-1 text-xs text-muted">
               {L('Only when you ask: “what’s the news”, “cricket news”, “తాజా వార్తలు చెప్పు”, “आज की खबरें सुनाओ”. Reads the top headlines as published, from the public Google News feed (BBC News if it cannot be reached), with links in the chat. Only the topic words and the language are sent. Free, no account; for personal, non-commercial use.')}
             </p>
+          </div>
+        )}
+        {info && (
+          <div className="mt-3 rounded-xl border border-line bg-contrast/[0.02] p-3">
+            <p className="text-sm">{L('Desktop control')}</p>
+            <p className="indic mt-1 text-xs text-muted">
+              {L('Switching, minimising and snapping windows, locking the PC, screenshots (saved on this computer only), dark mode and Settings pages are always available. These two can be turned off:')}
+            </p>
+            <label className="mt-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" className="accent-teal" checked={info.typing_enabled} onChange={(e) => save({ typing_enabled: e.target.checked })} />
+              {L('Type and press keys in other apps')}
+            </label>
+            <p className="indic mt-1 text-xs text-muted">
+              {L('“Type hello in Notepad”, “press Ctrl S”, “copy that”. Never in terminals, the Run box or password boxes; typing never presses Enter.')}
+            </p>
+            <label className="mt-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" className="accent-teal" checked={info.power_control_enabled} onChange={(e) => save({ power_control_enabled: e.target.checked })} />
+              {L('Shut down, restart and sleep')}
+            </label>
+            <p className="indic mt-1 text-xs text-muted">{L('Always asks first, and waits a minute; say “cancel shutdown” to stop it.')}</p>
           </div>
         )}
         {info && (

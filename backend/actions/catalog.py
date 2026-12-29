@@ -7,7 +7,7 @@ import re
 import time
 
 from ..tools.registry import Tool, ToolError, ToolRegistry
-from . import contacts, system
+from . import contacts, desktop, system
 from .media import MediaActions
 from .routines import DEFAULT_ROUTINES, validate_routine
 
@@ -200,6 +200,54 @@ class DeviceActions:
 
     def brightness_change(self, delta: int) -> dict:
         return system.change_brightness(delta)
+
+    # -- desktop: windows, system, power, keyboard (backend/actions/desktop.py) ------------------
+    def window_focus(self, app: str) -> dict:
+        return desktop.focus_window(app)
+
+    def window_action(self, action: str, app: str = "") -> dict:
+        return desktop.window_action(app, action)
+
+    def show_desktop(self, show: bool = True) -> dict:
+        return desktop.show_desktop(show)
+
+    def window_list(self) -> dict:
+        return desktop.list_windows()
+
+    def lock_pc(self) -> dict:
+        return desktop.lock_pc()
+
+    def screenshot(self) -> dict:
+        return desktop.screenshot()
+
+    def dark_mode(self, on: bool) -> dict:
+        return desktop.set_dark_mode(on)
+
+    def open_settings(self, page: str) -> dict:
+        return desktop.open_settings_page(page)
+
+    def _power_allowed(self) -> None:
+        if not self.reg.power_control_enabled:
+            raise ToolError("Shutdown, restart and sleep are turned off in Tools & Permissions.", "power_off")
+
+    def power(self, action: str, minutes: float = 1) -> dict:
+        self._power_allowed()
+        return desktop.power(action, minutes)
+
+    def power_cancel(self) -> dict:
+        return desktop.power_cancel()
+
+    def _typing_allowed(self) -> None:
+        if not self.reg.typing_enabled:
+            raise ToolError("Typing in other apps is turned off in Tools & Permissions.", "typing_off")
+
+    def type_text(self, text: str, app: str = "") -> dict:
+        self._typing_allowed()
+        return desktop.type_text(text, app)
+
+    def press_keys(self, key: str, app: str = "", times: int = 1) -> dict:
+        self._typing_allowed()
+        return desktop.press_keys(key, app, times)
 
     # -- YouTube: play the first video for a search ---------------------------------------
     def youtube_play(self, query: str) -> dict:
@@ -443,6 +491,41 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
         Tool("set_alarm", "Set an alarm for a time of day (HH:MM, 24-hour)",
              {"at": {"type": "string", "maxLength": 5}, "label": {"type": "string", "maxLength": 60}},
              d.set_alarm, verifies=True, category="productivity"),
+        # desktop control (backend/actions/desktop.py)
+        Tool("window_focus", "Bring an open app's window to the front (switch to it)",
+             {"app": {"type": "string", "maxLength": 80}}, d.window_focus, verifies=True, category="desktop"),
+        Tool("window_action", "Minimise, maximise or restore a window, or snap it to the left or right half of the "
+             "screen (app empty = the window the user was using)",
+             {"action": {"type": "string", "enum": list(desktop.WINDOW_ACTIONS)},
+              "app": {"type": "string", "maxLength": 80}}, d.window_action, verifies=True, category="desktop"),
+        Tool("show_desktop", "Minimise all windows to show the desktop (show=false brings them back)",
+             {"show": {"type": "boolean"}}, d.show_desktop, verifies=True, category="desktop"),
+        Tool("window_list", "List the open windows", {}, d.window_list, category="desktop"),
+        Tool("lock_pc", "Lock the computer (the Windows lock screen)", {}, d.lock_pc, verifies=True,
+             category="desktop"),
+        Tool("screenshot", "Take a screenshot of all screens, saved on this computer only", {}, d.screenshot,
+             verifies=True, category="desktop"),
+        Tool("dark_mode", "Turn Windows dark mode on (on=true) or light mode (on=false)", {"on": {"type": "boolean"}},
+             d.dark_mode, verifies=True, category="desktop"),
+        Tool("open_settings", "Open a Windows Settings page (Wi-Fi, Bluetooth, display, sound, battery...)",
+             {"page": {"type": "string", "enum": sorted(desktop.SETTINGS_PAGES)}}, d.open_settings, verifies=True,
+             category="desktop"),
+        Tool("power", "Shut down or restart the computer after some minutes, or put it to sleep (always asks first)",
+             {"action": {"type": "string", "enum": list(desktop.POWER_ACTIONS)},
+              "minutes": {"type": "number", "minimum": 0.5, "maximum": 1440}}, d.power, confirm=True,
+             risk="destructive", verifies=True, category="desktop", routable=False,
+             summarize=lambda a: f"{a.get('action', '')} the computer"
+             + (f" in {a.get('minutes', 1):g} minute(s)" if a.get("action") != "sleep" else "")),
+        Tool("power_cancel", "Cancel a scheduled shutdown, restart or sleep", {}, d.power_cancel, verifies=True,
+             category="desktop"),
+        Tool("type_text", "Type text into an app (app empty = the window the user was using). Never into terminals "
+             "or password boxes, and never presses Enter", {"text": {"type": "string", "minLength": 1, "maxLength": 500},
+                                                            "app": {"type": "string", "maxLength": 80}},
+             d.type_text, verifies=True, category="desktop", routable=False),
+        Tool("press_keys", "Press a key or shortcut from a fixed list (enter, copy, paste, undo, save, new tab...)",
+             {"key": {"type": "string", "enum": sorted(desktop.KEYS)}, "app": {"type": "string", "maxLength": 80},
+              "times": {"type": "integer", "minimum": 1, "maximum": 20}}, d.press_keys, verifies=True,
+             category="desktop", routable=False),
         Tool("run_routine", "Run a named routine (Good Morning, Good Night, Coding Mode, Study Mode, "
              "Entertainment Mode, or a custom one)", {"routine": {"type": "string", "maxLength": 60}},
              d.run_routine, verifies=True, category="routines", confirm_if=d._routine_needs_confirm,

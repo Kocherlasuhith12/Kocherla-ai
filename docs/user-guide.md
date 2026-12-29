@@ -59,6 +59,19 @@ names of tools and models stay in English.
 | "Remind me at 9 pm to take medicine" / "సాయంత్రం 6 గంటలకి మందులు అని గుర్తు చేయి" / "शाम छह बजे दवाई याद दिलाना" | a reminder at a clock time (tomorrow if that time has passed today) |
 | "What are my reminders?" / "నా అలారాలు ఏమున్నాయి" / "mere notes dikhao" | reads out what is coming up, or your latest notes |
 | "Open Notepad" / "Calculator kholo" | opens an allowed app, after you confirm |
+| "Switch to Chrome" / "chrome ki switch avvu" / "क्रोम पर जाओ" | brings that window to the front |
+| "Minimise Chrome", "maximise this", "snap Notepad to the left" / "notepad ni minimize cheyyi" / "क्रोम को दाएँ करो" | minimises, maximises or snaps the window |
+| "Show desktop" / "డెస్క్‌టాప్ చూపించు" / "डेस्कटॉप दिखाओ"; "bring back my windows" | minimises everything, and back |
+| "What windows are open?" | names the open windows |
+| "Lock the PC" / "pc lock cheyyi" / "कंप्यूटर लॉक करो" | locks the computer |
+| "Take a screenshot" / "స్క్రీన్‌షాట్ తీయి" / "स्क्रीनशॉट लो" | saves a screenshot on this computer only |
+| "Turn on dark mode" / "light mode" / "డార్క్ మోడ్ ఆన్ చేయి" | Windows dark or light mode |
+| "Open Bluetooth settings", "turn on Wi-Fi" | opens that Settings page (Windows doesn't let apps flip the Wi-Fi or Bluetooth switch) |
+| "Battery entha?" / "బ్యాటరీ ఎంత" / "बैटरी कितनी है" | battery level and charging |
+| "Shut down the computer", "restart in 10 minutes", "put the laptop to sleep" | asks first, then waits; say "cancel shutdown" to stop it |
+| "Type hello in Notepad" / "notepad lo hello ani type cheyyi" / "नोटपैड में नमस्ते टाइप करो" | types the text into that app (or the window you were using) |
+| "Press Enter", "press Ctrl S", "copy that", "paste", "undo", "new tab" / "enter nokku" / "पेस्ट करो" | presses that key |
+| "Open Notepad and type hello" | opens Notepad (after you confirm) and types into it |
 | "Stop" / "ఆపు" / "रुको" | stops speaking |
 | anything else | answered by the local LLM |
 
@@ -126,6 +139,10 @@ Music folder.
 - Choose which apps may be opened. Only Notepad and Calculator are allowed by default.
 - Approve the folders that file search may use. Whole drives are not allowed.
 - The **audit log** lists every action, with its time, the tool and the result.
+- **Desktop control**: typing and key presses in other apps, and shutdown / restart / sleep,
+  can each be turned off. KOCHERLA never types into terminals, the Run box or password boxes,
+  and typing never presses Enter. Screenshots are saved in KOCHERLA's own data folder
+  (`%LOCALAPPDATA%\KocherlaAI\data\screenshots`), not in OneDrive.
 
 ### Web search with Google
 

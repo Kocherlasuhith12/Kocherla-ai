@@ -70,6 +70,11 @@ def parse_intent(text: str) -> Intent | None:
         return Intent("confirm")
     if NO.match(t):
         return Intent("deny")
+    from ..actions.desktop_intents import desktop_intent
+
+    # desktop control: first, because text to type can hold any words ("type remind me at 5")
+    if it := desktop_intent(text):
+        return it
     if m := REMEMBER.match(t):
         return Intent("remember", args={"fact": m.group("fact").strip()})
     if m := REMEMBER_SUFFIX.match(t):
