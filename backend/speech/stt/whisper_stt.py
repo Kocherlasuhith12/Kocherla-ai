@@ -46,7 +46,7 @@ class WhisperSTT:
                  idle_unload_s: float = 600.0, language_models: dict[str, str] | None = None,
                  lid_model: str | None = None, lid_threshold: float = 0.9,
                  lid_languages: tuple[str, ...] = ("en", "hi"),
-                 lid_trusted: tuple[str, ...] = ("te",)) -> None:
+                 lid_trusted: tuple[str, ...] = ("te",), lid_unsure: str = "model") -> None:
         self.models_root = models_root
         self.threads = threads
         self.allowed = allowed_languages or ["en", "te", "hi"]
@@ -58,6 +58,9 @@ class WhisperSTT:
         self.lid_languages = lid_languages
         # Accepted whenever the light model ranks them first, sure or not (see _detect).
         self.lid_trusted = tuple(lid_trusted)
+        # When the light model is unsure: "model" asks the transcription model (about 1.7 s more for
+        # whisper-small on an i5-1340P), "hint" keeps the conversation's language (see _detect).
+        self.lid_unsure = lid_unsure
         self.idle_unload_s = idle_unload_s
         # Language-specialised models used after language ID, when installed,
         # e.g. {"te": "te-small"}: multilingual Whisper small fails on Telugu.
@@ -133,6 +136,11 @@ class WhisperSTT:
                 return lang, p, cands, self.catalog_id(lid)
             if p >= self.lid_threshold and lang in self.lid_languages and (hint is None or hint == lang):
                 return lang, p, cands, self.catalog_id(lid)
+            if self.lid_unsure == "hint":
+                if p >= self.lid_threshold and lang in self.lid_languages:
+                    return lang, p, cands, self.catalog_id(lid)  # a sure switch to English / Hindi
+                if hint in self.allowed:
+                    return hint, cands.get(hint, 0.0), cands, "hint"
         lang, p, cands = self._rank(self._get(size), audio)
         return lang, p, cands, self.catalog_id(size)
 

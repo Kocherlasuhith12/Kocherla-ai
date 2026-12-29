@@ -105,7 +105,11 @@ class VoiceSession:
         self.state = "idle"
         self.pcm_buf = np.zeros(0, dtype=np.float32)
         self.history: list[ChatMessage] = []
-        self.language = "en"  # conversation language for continuity
+        # Conversation language for continuity. A new session starts in the language spoken last
+        # time, not always English: speech recognition uses it as the hint when a short command's
+        # language is unclear (measured: Telugu commands after an English start were misheard).
+        last = services.store.get_setting("last_language", "en") if getattr(services, "store", None) else "en"
+        self.language = last if last in ("en", "te", "hi") else "en"
         self.turn_task: asyncio.Task | None = None
         self.wake_task: asyncio.Task | None = None
         self.request_id: str | None = None
@@ -326,6 +330,8 @@ class VoiceSession:
             if stt_lang and det.script == "latin" and not det.transliterated and stt_lang != "en":
                 det.language = stt_lang  # Whisper heard Telugu/Hindi; trust the acoustic decision
             lang, style = resolve_response_language(det, self.cfg.language)
+            if lang != self.language and lang in ("en", "te", "hi"):
+                self.s.store.set_setting("last_language", lang)
             self.language = lang
             self.style = style
             await self.emit("transcript", text=text, language=det.to_dict(), response_language=lang,

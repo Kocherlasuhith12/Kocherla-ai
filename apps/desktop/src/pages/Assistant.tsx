@@ -1,4 +1,5 @@
 import { EmailCard, type EmailDraft } from '../components/EmailCard'
+import { playWakeChime } from '../lib/chime'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Orb } from '../components/Orb'
 import { api, type ModelInfo, type Status } from '../lib/api'
@@ -127,6 +128,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         break
       }
       case 'wake':
+        playWakeChime()
         push({ role: 'system', text: Lr.current('Wake phrase detected (“{heard}”)', { heard: String(e.heard) }) })
         break
       case 'email_draft':

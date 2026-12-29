@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { playWakeChime } from '../lib/chime'
 import { api } from '../lib/api'
 import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
 import { EmailCard, type EmailDraft } from '../components/EmailCard'
@@ -27,19 +28,47 @@ declare global {
   }
 }
 
-/** The small orange, red and black orb. */
-function FireDot({ size = 18, busy = false }: { size?: number; busy?: boolean }) {
+/** The small orange, red and black orb. It always drifts and breathes; while KOCHERLA is
+ * listening, thinking or speaking it swirls faster and glows brighter. */
+function FireDot({ size = 18, busy = false, active = false }: { size?: number; busy?: boolean; active?: boolean }) {
+  const fast = busy || active
+  const blob = (bg: string, anim: string, secs: number): CSSProperties => ({
+    position: 'absolute',
+    inset: '-20%',
+    borderRadius: '9999px',
+    background: bg,
+    filter: `blur(${Math.max(1, size / 7)}px)`,
+    mixBlendMode: 'screen',
+    animation: `${anim} ${fast ? secs / 2.5 : secs}s ease-in-out infinite`,
+  })
   return (
     <span
-      className={`inline-block shrink-0 rounded-full ${busy ? 'animate-pulse' : ''}`}
+      className="relative inline-block shrink-0 overflow-hidden rounded-full"
       style={{
         width: size,
         height: size,
-        background:
-          'radial-gradient(circle at 35% 30%, #ffb15c 0%, #ff7a1a 22%, #e11d2a 52%, #2a0505 82%, #000 100%)',
-        boxShadow: '0 0 10px rgb(255 122 26 / 0.55)',
+        background: 'radial-gradient(circle at 50% 55%, #3a0606 0%, #120202 70%, #000 100%)',
+        boxShadow: fast
+          ? '0 0 16px rgb(255 122 26 / 0.85), 0 0 4px rgb(225 29 42 / 0.9)'
+          : '0 0 10px rgb(255 122 26 / 0.5)',
+        animation: `orb-breathe ${fast ? 0.9 : 3.2}s ease-in-out infinite`,
+        transition: 'box-shadow 300ms ease',
       }}
-    />
+    >
+      <span style={{ position: 'absolute', inset: 0, animation: `orb-spin ${fast ? 1.6 : 6}s linear infinite` }}>
+        <span style={blob('radial-gradient(circle at 35% 35%, #ffb15c 0%, #ff7a1a 35%, transparent 65%)', 'blob-a', 4)} />
+        <span style={blob('radial-gradient(circle at 65% 60%, #e11d2a 0%, #b3121c 35%, transparent 65%)', 'blob-b', 5)} />
+        <span style={blob('radial-gradient(circle at 50% 30%, #ffd27a 0%, transparent 45%)', 'blob-c', 3.4)} />
+      </span>
+      <span
+        style={{
+          position: 'absolute',
+          inset: 0,
+          borderRadius: '9999px',
+          background: 'radial-gradient(circle at 32% 26%, rgb(255 255 255 / 0.35) 0%, transparent 28%)',
+        }}
+      />
+    </span>
   )
 }
 
@@ -124,6 +153,7 @@ export function Overlay() {
         case 'wake':
           // Only open the card: what it shows (an email draft above all) stays until a new
           // request replaces it, so a stray wake (a TV, a word that sounds alike) wipes nothing.
+          playWakeChime()
           expand()
           break
         case 'transcript':
@@ -318,7 +348,7 @@ export function Overlay() {
             title="KOCHERLA is listening for “Hey Kocherla”"
             className="flex h-[38px] w-[200px] items-center justify-center gap-3 rounded-b-2xl border border-t-0 border-line bg-canvas"
           >
-            <FireDot size={14} />
+            <FireDot size={14} active={state === 'listening' || state === 'speaking'} />
             <span className="flex h-4 items-center gap-[3px]">
               {BARS.map((_, i) => (
                 <span key={i} ref={(el) => { bars.current[i] = el }} className="w-[3px] rounded-full bg-saffron" style={{ height: 4 }} />
@@ -335,7 +365,7 @@ export function Overlay() {
       <div className="w-[600px] rounded-b-[28px] border border-t-0 border-line bg-canvas px-5 pb-5 pt-3 text-fg shadow-2xl">
         <div className="flex items-center justify-between">
           <button onClick={openApp} title="Open KOCHERLA" className="grid size-8 place-items-center rounded-full hover:bg-contrast/10">
-            <FireDot size={20} busy={state === 'thinking'} />
+            <FireDot size={20} busy={state === 'thinking'} active={state === 'listening' || state === 'speaking'} />
           </button>
           <span className="flex h-4 items-center gap-[3px]">
             {BARS.map((_, i) => (

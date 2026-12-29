@@ -209,6 +209,10 @@ html:not(.dark) .orb-glass {
   0%, 100% { transform: translate(10%, -16%) scale(0.95); }
   50% { transform: translate(-12%, 16%) scale(1.1); }
 }
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
 @keyframes orb-spin {
   to { transform: rotate(360deg); }
 }

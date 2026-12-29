@@ -79,13 +79,14 @@ class Settings(BaseSettings):
     # STT does not run at the same time as LLM generation in a voice turn. Measured 2026-12-29
     # (i5-1340P on battery, runs alternated): whole STT, 4 -> 8 threads, English 6.60 -> 5.62 s,
     # Telugu 7.08 -> 6.29 s.
-    stt_threads: int = 8
+    stt_threads: int = 4  # measured 2026-12-29: 4 is fastest on the i5-1340P (P-cores); 8 was ~25% slower
     stt_languages: list[str] = ["en", "te", "hi"]  # restrict language ID
     stt_lid_model: str = "base"  # quick language check; "" = always use the transcription model
     stt_lid_threshold: float = 0.9  # below this, or on a language switch, the transcription model decides
     # Languages accepted whenever the quick check ranks them first (measured: base never ranked
     # Telugu first for English/Hindi speech); saves ~2.1 s per Telugu turn. [] = off.
     stt_lid_trusted: list[str] = ["te"]
+    stt_lid_unsure: str = "hint"  # light model unsure: "model" = ask the transcription model, "hint" = keep the conversation's language
     wake_phrase: str = "hey kocherla"
     wake_stt_model: str = "base"  # light model used only for wake-word checks
     # Two voice sets; the Voice Assistant page switches between them (saved in the database).
