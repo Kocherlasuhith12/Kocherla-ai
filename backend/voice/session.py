@@ -450,6 +450,14 @@ class VoiceSession:
             await self.set_state("idle")
             return None, None
         forced = self.cfg.language if self.cfg.language in ("en", "te", "hi") else self.pinned
+        store = getattr(self.s, "store", None)
+        if store is not None and hasattr(self.s.stt, "vocab"):
+            try:  # saved contact names, so "Amma" is not written "Aama" (see WhisperSTT._prompt)
+                self.s.stt.vocab = [n.title() if n.isupper() else n for c in store.list_contacts()
+                                    for n in [c["name"]] + [a.strip() for a in (c.get("aliases") or "").split(",")]
+                                    if n and n.isascii()]
+            except Exception:  # noqa: BLE001 - a missing table must not stop speech recognition
+                pass
         tr = await self.s.stt.transcribe(audio, self.cfg.stt_model, language=forced, hint=self.language)
         turn.metrics.update(stt_s=tr.processing_s, stt_rtf=tr.rtf, audio_s=tr.audio_s, stt_language=tr.language,
                             stt_language_p=tr.language_probability, stt_language_model=tr.language_model)
@@ -472,6 +480,11 @@ class VoiceSession:
             intent, how, asked = Intent("tool", "web_search", {"query": q}), "search_followup", prev
         else:
             intent, how = await route(text, self._route_ctx(), llm)
+        # "What should the message say?" was just asked: unless this is another command, the
+        # words said now are the message. Sending still asks "Shall I send ...?" first.
+        wa, self.pending_wa = getattr(self, "pending_wa", None), None
+        if wa and time.monotonic() < wa["until"] and (intent is None or how == "llm"):
+            intent, how = Intent("tool", "whatsapp_send", {"contact": wa["contact"], "message": text}), "wa_followup"
         turn.metrics["router"] = how
         if how == "llm" and self.s.llm_router:
             turn.metrics["router_s"] = self.s.llm_router.last.get("latency_s")
@@ -522,6 +535,8 @@ class VoiceSession:
         # in a thread: some tools (weather) wait on the network and must not block the event loop
         res = await asyncio.to_thread(self.s.tools.request, intent.tool, intent.args, "voice")
         await self.emit("tool", request={"tool": intent.tool, "args": intent.args}, result=res)
+        if res.get("code") == "wa_no_message" and (intent.args.get("contact") or "").strip():
+            self.pending_wa = {"contact": intent.args["contact"], "until": time.monotonic() + 45}
         if res["status"] == "needs_confirmation":
             self.pending_action = res["action_id"]
             await self.emit("confirm_required", action_id=res["action_id"], summary=res["summary"], risk=res["risk"])
@@ -647,6 +662,8 @@ class VoiceSession:
         for st in steps:
             res = await asyncio.to_thread(self.s.tools.run_step, st["tool"], st["args"], "voice:multi", confirmed)
             await self.emit("tool", request=st, result=res)
+            if res.get("code") == "wa_no_message" and (st["args"].get("contact") or "").strip():
+                self.pending_wa = {"contact": st["args"]["contact"], "until": time.monotonic() + 45}
             phrases.append(self._tool_phrase(st["tool"], res, lang))
         reply = " ".join(phrases)
         if turn is not None:

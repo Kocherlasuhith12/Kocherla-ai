@@ -151,10 +151,8 @@ T: dict[str, dict[str, str]] = {
                   "hi": "यह फ़ोन नंबर जैसा नहीं लगता। दस अंक बताइए।"},
     "whatsapp_missing": {"en": "WhatsApp isn't installed on this computer.",
                          "te": "ఈ కంప్యూటర్‌లో వాట్సాప్ లేదు.", "hi": "इस कंप्यूटर में व्हाट्सएप नहीं है।"},
-    "wa_no_message": {"en": "What should the message say? Say it all together, like: send a WhatsApp to Amma: "
-                            "I'll be late.",
-                      "te": "మెసేజ్‌లో ఏం రాయాలి? మొత్తం ఒకేసారి చెప్పు, ఉదాహరణకు: అమ్మకి వాట్సాప్‌లో నేను లేట్ అవుతాను అని పంపు.",
-                      "hi": "मैसेज में क्या लिखना है? पूरा एक साथ बोलिए, जैसे: मम्मी को व्हाट्सएप पर भेजो कि मैं लेट हो जाऊँगा।"},
+    "wa_no_message": {"en": "What should the message say?", "te": "మెసేజ్‌లో ఏం రాయాలి?",
+                      "hi": "मैसेज में क्या लिखना है?"},
     "wa_no_phone": {"en": "There is no WhatsApp number saved for that contact, so nothing was sent. Add it on the Contacts page.",
                     "te": "ఆ కాంటాక్ట్‌కి వాట్సాప్ నంబర్ సేవ్ చేయలేదు, అందుకే ఏమీ పంపలేదు. కాంటాక్ట్స్ పేజీలో జోడించండి.",
                     "hi": "उस संपर्क का WhatsApp नंबर सहेजा नहीं है, इसलिए कुछ नहीं भेजा। Contacts पेज पर जोड़िए।"},

@@ -79,6 +79,7 @@ class WhisperSTT:
         self.lid_leave_threshold = lid_leave_threshold
         self.lid_sticky = tuple(lid_sticky)
         self.cpp = cpp  # whisper.cpp transcriber, or None for faster-whisper only
+        self.vocab: list[str] = []  # names to spell right (the saved contacts), set by the voice session
         self._pool = cf.ThreadPoolExecutor(max_workers=1, thread_name_prefix="whispercpp")
         self.speculate = True
         self.idle_unload_s = idle_unload_s
@@ -222,7 +223,7 @@ class WhisperSTT:
             segments, _info = model.transcribe(
                 audio, language=language, beam_size=beam_size, vad_filter=False,
                 condition_on_previous_text=False, without_timestamps=True,
-                initial_prompt=(initial_prompt if initial_prompt is not None else PROMPTS.get(language)) or None,
+                initial_prompt=(initial_prompt if initial_prompt is not None else self._prompt(language)) or None,
                 # Guards against Whisper's repetition loops, which otherwise turn a 3 s
                 # utterance into 20 s of decoding on CPU.
                 temperature=[0.0, 0.4], compression_ratio_threshold=2.2, no_repeat_ngram_size=4,
@@ -239,6 +240,15 @@ class WhisperSTT:
     def _name(self, language: str, size: str, use_language_models: bool) -> str:
         return (self.language_models.get(language) if use_language_models else None) or size
 
+    def _prompt(self, language: str | None) -> str | None:
+        """The prompt for a language; English also lists the contact names, so Whisper writes
+        "Amma" instead of "Aama" or "mama" (Telugu / Hindi use their fine-tunes, which take no prompt)."""
+        base = PROMPTS.get(language)
+        names = [n for n in self.vocab if n][:20]
+        if language == "en" and base and names:
+            return f"{base} Contacts: {', '.join(names)}."
+        return base
+
     def _cpp(self, audio: np.ndarray, language: str, name: str, initial_prompt: str | None) -> str | None:
         """Transcribe with whisper.cpp when it and the model are installed; None means use
         faster-whisper (not installed, or it failed: the failure is logged, never hidden)."""
@@ -248,7 +258,7 @@ class WhisperSTT:
         if path is None:
             return None
         # Fine-tunes learned their own output style; a generic prompt can hurt them.
-        prompt = initial_prompt if initial_prompt is not None else ("" if "-" in name else PROMPTS.get(language))
+        prompt = initial_prompt if initial_prompt is not None else ("" if "-" in name else self._prompt(language))
         try:
             return self.cpp.transcribe(audio, language, path, prompt or None)
         except WhisperCppError as e:

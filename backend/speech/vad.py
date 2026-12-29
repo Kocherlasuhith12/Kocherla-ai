@@ -49,7 +49,7 @@ class EndpointConfig:
     end_threshold: float = 0.35
     start_frames: int = 3  # ~96 ms of speech to open an utterance
     end_silence_ms: int = 700  # silence that closes an utterance
-    preroll_ms: int = 300
+    preroll_ms: int = 600  # speech just before VAD is sure (and words said as a reply ends) is kept
     max_utterance_s: float = 20.0
     min_utterance_ms: int = 250
 

@@ -55,6 +55,16 @@ def _key(s: str) -> str:
     return " ".join(_WORDS.findall(s))
 
 
+def sounds_like(s: str) -> str:
+    """A rough sound key for romanised Indian names: doubled letters and long vowels count once,
+    aspirates as plain consonants ("Aama", "Amma" -> "ama"; "Radhika" -> "radika")."""
+    s = s.lower()
+    for a, b in (("aa", "a"), ("ee", "i"), ("oo", "u"), ("th", "t"), ("dh", "d"), ("bh", "b"), ("kh", "k"),
+                 ("gh", "g"), ("ph", "p"), ("w", "v"), ("y", "i")):
+        s = s.replace(a, b)
+    return re.sub(r"(.)\1+", r"\1", s)
+
+
 def find_contact(contacts: list[dict], spoken: str) -> tuple[dict | None, list[dict]]:
     """The contact the user means: (exact or near match, other candidates when unsure)."""
     want = _key(spoken)
@@ -74,7 +84,10 @@ def find_contact(contacts: list[dict], spoken: str) -> tuple[dict | None, list[d
         return None, first
     scored = []
     for c in contacts:
-        best = max(difflib.SequenceMatcher(None, want, _key(n)).ratio() for n in names_of(c))
+        best = max(max(difflib.SequenceMatcher(None, want, _key(n)).ratio(),
+                       # how it sounds: speech recognition writes "Amma" as "Aama" or "Mama"
+                       difflib.SequenceMatcher(None, sounds_like(want), sounds_like(_key(n))).ratio() - 0.05)
+                   for n in names_of(c))
         if best >= 0.8:
             scored.append((best, c))
     scored.sort(key=lambda x: -x[0])
