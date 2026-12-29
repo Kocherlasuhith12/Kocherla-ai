@@ -66,6 +66,26 @@ reused from the cache (Ollama's gemma3 never reuses it). First questions alone: 
   reuses Ollama's gemma3 file.
 - OpenVINO: keep experimental until there is a good Telugu model in OpenVINO format.
 
+## Whole voice turns (29 December 2026, on battery)
+
+Push-to-talk turns with the real models: synthetic speech streamed in real time, one untimed warm-up
+turn per engine, and 2 English + 2 Telugu questions, all different. Runs alternated:
+llama.cpp, Ollama, llama.cpp. "First audio" is the time from the end of speech to the first reply sound.
+
+| | Ollama | llama.cpp Vulkan (iGPU) |
+|---|---|---|
+| First audio, English | 12.4–13.3 s | 9.2–10.5 s |
+| First audio, Telugu | 20.5–24.1 s | 13.1–20.9 s |
+| Model first token, English | 4.9–5.4 s | 3.2–3.5 s |
+| Model first token, Telugu | 7.4–10.4 s | 4.3–5.1 s |
+| First question after idle (first audio) | 22.1 s (model load) | 12.0–14.5 s (already loaded) |
+
+The voice turn is about 3 s faster in English and about 5 s faster in Telugu. Telugu
+speech-to-text (6–9 s, against ~4 s in English) is now the largest part of a Telugu turn. Both
+engines got the same mishearings ("ఒక" heard as "జోక"), and Telugu answer quality was weak on both.
+From 29 December 2026, this laptop's `.env` runs llama.cpp managed, with `llamacpp/gemma3:4b` as
+the default.
+
 ## How to use
 
 ### llama.cpp on the iGPU
@@ -112,5 +132,3 @@ folder. It appeared once in testing, and generation still finished correctly. Gi
 - llama.cpp's SYCL build (Intel's other GPU back-end, 178 MB) was not tried. Vulkan already
   uses the iGPU.
 - The installer does not bundle llama.cpp or OpenVINO.
-- Voice end-to-end with llama.cpp as the default engine has not been timed. The numbers above are
-  the LLM step alone.
