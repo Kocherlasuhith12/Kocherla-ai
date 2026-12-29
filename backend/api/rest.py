@@ -303,7 +303,11 @@ async def tools(request: Request):
             "music_folders": [str(p) for p in music_folders(s.store)], "llm_router_enabled": s.llm_router_enabled,
             "web_search_enabled": t.web_search_enabled, "news_enabled": t.news_enabled,
             # the key itself is never sent back to the page, only whether one is saved
-            "youtube_api_key_set": bool(t.youtube_api_key)}
+            "youtube_api_key_set": bool(t.youtube_api_key),
+            "serpapi_api_key_set": bool(t.serpapi_api_key), "brave_api_key_set": bool(t.brave_api_key),
+            "auto_web_search": t.auto_web_search,
+            "search_usage": {**t.search_usage(), "limits": {"serpapi": s.settings.serpapi_monthly_limit,
+                                                            "brave": s.settings.brave_monthly_limit}}}
 
 
 @router.get("/actions")
@@ -348,6 +352,9 @@ class ToolSettings(BaseModel):
     web_search_enabled: bool | None = None
     news_enabled: bool | None = None
     youtube_api_key: str | None = None  # "" removes the saved key
+    serpapi_api_key: str | None = None  # "" removes the saved key
+    brave_api_key: str | None = None  # "" removes the saved key
+    auto_web_search: bool | None = None
 
 
 @router.put("/tools/settings")
@@ -390,6 +397,18 @@ async def tool_settings(request: Request, body: ToolSettings):
             raise HTTPException(400, "that does not look like a YouTube Data API key")
         s.store.set_setting("youtube_api_key", key)
         s.store.audit("youtube_play", {}, "setting", "youtube_api_key " + ("saved" if key else "removed"), True, "ui")
+    for field, label in (("serpapi_api_key", "SerpApi"), ("brave_api_key", "Brave Search")):
+        val = getattr(body, field)
+        if val is None:
+            continue
+        key = val.strip()
+        if key and not re.fullmatch(r"[A-Za-z0-9_-]{20,100}", key):
+            raise HTTPException(400, f"that does not look like a {label} API key")
+        s.store.set_setting(field, key)
+        s.store.audit("web_search", {}, "setting", f"{field} " + ("saved" if key else "removed"), True, "ui")
+    if body.auto_web_search is not None:
+        s.store.set_setting("auto_web_search", body.auto_web_search)
+        s.store.audit("web_search", {}, "setting", f"auto_web_search={body.auto_web_search}", True, "ui")
     if body.music_folders is not None:
         folders = []
         for f in body.music_folders:

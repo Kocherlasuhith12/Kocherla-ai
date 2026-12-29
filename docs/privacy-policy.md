@@ -64,10 +64,16 @@ to the audit log. Without a key, nothing is sent by KOCHERLA; the search page op
 
 **Web search (optional, off by default).** If you turn on "Web search" in Tools & Permissions,
 asking KOCHERLA to search ("search the web for …", "… గురించి వెతుకు", "… खोजो") sends only the
-search words to Wikipedia (your language first, then English) and to DuckDuckGo's Instant Answer
-API. The request names the app (KOCHERLA-AI) but carries no account, key, voice or conversation.
-It reaches their servers from your internet address. Ordinary questions are never searched.
-The results are used once to answer and recorded in the local audit log.
+search words. They go to **SerpApi** (which runs the search on Google) if you saved a SerpApi
+key, then to **Brave Search** if you saved a Brave key, and to Wikipedia and DuckDuckGo's Instant
+Answer API only when neither answers. SerpApi and Brave receive your own API key with the
+search words, so they can link the searches to your account with them; see the privacy
+policies on serpapi.com and brave.com. No voice, conversation or
+other data is sent. With **Search automatically for current facts** on (the default while web
+search is on), questions that clearly need current facts, such as rates, prices or results, are
+sent the same way without the word "search". Questions about you or your own things (my,
+నా, मेरा, notes, contacts) are never sent. Other questions stay on this computer. The results are
+used once to answer and recorded in the local audit log. Turn off either switch at any time.
 
 **News headlines (optional, off by default).** If you turn on "News headlines" in Tools &
 Permissions, asking for the news ("what's the news", "cricket news", "తాజా వార్తలు", "आज की खबरें")

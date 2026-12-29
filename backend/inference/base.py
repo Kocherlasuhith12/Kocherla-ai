@@ -53,6 +53,15 @@ class ChatMessage:
     content: str
 
 
+def merge_system(messages: list[ChatMessage]) -> list[ChatMessage]:
+    """All system messages joined into one, first. Gemma's chat template (llama.cpp --jinja,
+    OpenVINO) rejects a system message anywhere but first and a second one ("Unable to generate
+    parser for this template"); KOCHERLA adds web results as a second one."""
+    system = [m.content for m in messages if m.role == "system" and m.content]
+    rest = [m for m in messages if m.role != "system"]
+    return ([ChatMessage("system", "\n\n".join(system))] if system else []) + rest
+
+
 @dataclass
 class GenerationOptions:
     temperature: float = 0.6

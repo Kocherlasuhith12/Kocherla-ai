@@ -216,6 +216,11 @@ SEARCH = [
     re.compile(r"^(?:hey kocherla\s*,?\s*)?(?:please\s+)?search\s+(?:for\s+|about\s+)?(?P<q>.+?)\s+(?:on|in)\s+"
                r"(?:the\s+)?(?:web|internet|google|online)[\s.!?]*$", re.I),
     re.compile(r"^(?:hey kocherla\s*,?\s*)?(?:please\s+)?search\s+(?:for|about)\s+(?P<q>.+?)[\s.!?]*$", re.I),
+    # "search crime rate in india" (no "for"), but not searches of the user's own things or apps
+    re.compile(r"^(?:hey kocherla\s*,?\s*)?(?:please\s+)?search\s+(?!for\b|about\b|(?:my|the|in|on)\b|"
+               r"(?:files?|folders?|documents?|notes?|music|songs?|contacts?|e?mails?|gmail|youtube|spotify|"
+               r"downloads?|pc|computer|laptop|drive|desktop|photos?|videos?|playlists?)\b)(?P<q>\S.+?)[\s.!?]*$",
+               re.I),
     re.compile(r"^(?P<q>.+?)\s+(?:gurinchi\s+)?(?:internet\s*lo|online\s*lo|google\s*lo|web\s*lo)\s+"
                r"(?:vetuku|vetiki cheppu|search cheyyi|search chey|chudu|chusi cheppu)[\s.!?]*$", re.I),
     re.compile(r"^(?P<q>.+?)\s+gurinchi\s+(?:vetuku|vetiki cheppu|search cheyyi|search chey)[\s.!?]*$", re.I),

@@ -18,6 +18,7 @@ from typing import AsyncIterator
 from ..base import (
     Capabilities,
     ChatMessage,
+    merge_system,
     GenerationOptions,
     HealthStatus,
     InferenceError,
@@ -129,7 +130,7 @@ class OpenVINOProvider(InferenceProvider):
                 cfg.repetition_penalty = options.repeat_penalty
                 if options.stop:
                     cfg.stop_strings = set(options.stop)
-                history = mod.ChatHistory([{"role": m.role, "content": m.content} for m in messages])
+                history = mod.ChatHistory([{"role": m.role, "content": m.content} for m in merge_system(messages)])
                 # Chat templates with a thinking switch (Qwen3) read this; others ignore it.
                 history.set_extra_context({"enable_thinking": bool(options.think)})
                 with lock:  # one generation at a time per loaded model

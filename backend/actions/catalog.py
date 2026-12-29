@@ -237,8 +237,14 @@ class DeviceActions:
         if not q:
             raise ToolError("what should I search for?", "bad_args")
         lang = "te" if re.search(r"[\u0C00-\u0C7F]", q) else "hi" if re.search(r"[\u0900-\u097F]", q) else "en"
+        from ..config import get_settings
+
+        st = get_settings()
+        limits = {"serpapi": st.serpapi_monthly_limit, "brave": st.brave_monthly_limit}
         try:
-            return online.web_search(q, lang)
+            return online.web_search(q, lang, serpapi_key=self.reg.serpapi_api_key, brave_key=self.reg.brave_api_key,
+                                     allow=lambda p: self.reg.search_usage().get(p, 0) < limits[p],
+                                     used=self.reg.count_search)
         except online.OnlineError as e:
             raise ToolError(str(e), e.code) from None
 
@@ -415,7 +421,8 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
         Tool("youtube_play", "Play the first YouTube video for a search in the user's browser (needs the "
              "user's own YouTube API key; otherwise opens the search results)", {"query": query}, d.youtube_play,
              verifies=True, online=True, category="online"),
-        Tool("web_search", "Search the web (Wikipedia and DuckDuckGo instant answers) and answer from the results "
+        Tool("web_search", "Search the web (Google via SerpApi, then Brave Search; Wikipedia when neither "
+             "is set up) and answer from the results "
              "(uses the internet: sends only the search words; off unless enabled)", {"query": query},
              d.web_search, online=True, category="online"),
         Tool("news", "Read the latest news headlines, top stories or about a topic, in English, Telugu or "

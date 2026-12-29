@@ -43,7 +43,7 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `brightness_set`, `brightness_change` | Screen brightness (built-in laptop screens; external monitors usually do not support it) | no | the new level is read back from Windows (WMI) |
 | `task_add`, `task_list`, `task_done` | Local to-do list, also shown on the **Tasks** page (add, tick off, edit, delete; numbers match "task 2 done") | no | saved in / read from the local database |
 | `task_remove` | Deletes a task | **yes** | removed from the local database |
-| `web_search` | Looks something up on Wikipedia (your language first, then English) and DuckDuckGo Instant Answers. Internet, off by default | no | (data) |
+| `web_search` | Looks something up: Google through SerpApi (your key), then Brave Search (your key), then Wikipedia + DuckDuckGo Instant Answers. Internet, off by default | no | (data) |
 | `news` | Reads the latest 5 headlines (top stories, or about a topic) in English, Telugu or Hindi, as published, with links in the chat. Google News RSS, or BBC News when Google cannot be reached. Internet, off by default | no | (data) |
 | `spotify_open` | Opens Spotify search in the Spotify app (or on the web) | no | Spotify (or the browser) is seen running |
 | `gmail_open` | Opens Gmail (`https://mail.google.com/mail/`) in your default browser, or in Chrome or Edge when you name it. It only opens the page: your browser keeps your own Google sign-in, and KOCHERLA never reads or sends mail | no | the browser is seen running; the reply says "Opened Gmail" only when a window whose title shows Gmail (or Google's sign-in page) appears. The title itself is not stored, because it can contain your email address |
@@ -88,8 +88,35 @@ named it plays latest Telugu / Hindi songs or trending songs, by the reply langu
 
 ### Web search answers
 
-Only explicit requests search ("search the web for …", "… గురించి వెతుకు", "… खोजो"). Ordinary
-questions stay offline with the local model. Results are treated as untrusted data.
+**Where results come from**, in this order (`backend/tools/online.py`):
+
+1. **Google through SerpApi**, with the user's own SerpApi key. SerpApi is a third-party service
+   that fetches Google's results (answer box, knowledge panel, organic results, for India: `gl=in`,
+   `google.co.in`, `hl` = the question's language). Free plan: 250 searches a month, no card.
+2. **Brave Search API**, with the user's own key, when SerpApi has no key, is used up, rejects the
+   key, fails or finds nothing. Brave's free $5 monthly credit covers about 1,000 searches; its
+   sign-up asks for a card.
+3. **Wikipedia + DuckDuckGo Instant Answers** (no key), only when neither of the above answers.
+
+KOCHERLA counts the searches it sends to each provider per calendar month in the local database
+and skips a provider at its limit (`KOCHERLA_SERPAPI_MONTHLY_LIMIT=250`,
+`KOCHERLA_BRAVE_MONTHLY_LIMIT=900`, the latter leaving a margin inside Brave's free credit). The
+count is shown in Tools & Permissions. Keys are stored locally, never returned by the API, and
+never written to the audit log (only "saved" / "removed").
+
+**When it searches.** Saying so always works: "search crime rate in India", "search the web for …",
+"google …", "… గురించి వెతుకు", "… खोजो". With **Search automatically for current facts** on (Tools &
+Permissions, on by default while web search is on), questions that clearly need current facts
+are searched without the word "search": rates, prices, statistics, results, election and
+office-holders, "latest", "current" (`backend/actions/autosearch.py`), for example "What is the
+crime rate in India?", "ఈ రోజు బంగారం ధర ఎంత?", "भारत में अपराध दर कितनी है?". It never searches
+questions about the user or their own things (my / నా / मेरा, notes, contacts, family words),
+questions to the assistant ("how are you today?"), time, date, weather, news or maths. It runs
+only after the command rules found nothing, so commands are unchanged (command benchmark on
+2026-12-29: 88/88 and 45/45 held-out, 0 false actions, before and after). Automatic search
+answers only from Google or Brave: without a key, or if both fail, the local model answers as
+before, because the Wikipedia fallback gave off-topic results (a Telugu question about crime
+rates returned an article about money). Results are treated as untrusted data.
 
 * **English:** the local model summarises the results, told to use only them and to copy names,
   dates and numbers as given (temperature 0.2).
@@ -98,7 +125,11 @@ questions stay offline with the local model. Results are treated as untrusted da
   live test on 2026-12-20 it gave Charminar the wrong builder and said nothing was found for the
   Taj Mahal, although the results had both. If there is no result in the user's script, the model
   translates from the English results, with the same accuracy risk.
-* Wikipedia and DuckDuckGo answer facts, not today's news, scores or prices. Use News for headlines.
+* Wikipedia and DuckDuckGo answer facts, not today's news, scores or prices; Google and Brave results
+  can. Use News for headlines.
+* **Fixed 2026-12-29:** with llama.cpp (gemma3) every English search answer failed with "Unable to
+  generate parser for this template", because the results were sent as a second system message.
+  System messages are now merged into one (`merge_system` in `backend/inference/base.py`).
 
 ### News
 

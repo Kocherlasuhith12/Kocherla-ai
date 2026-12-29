@@ -121,6 +121,7 @@ class ToolRegistry:
         self.pending: dict[str, PendingAction] = {}
         self.tools: dict[str, Tool] = {}
         self._ctx = threading.local()
+        self._usage_lock = threading.Lock()
         for t in self._builtin():
             self.register(t)
 
@@ -160,6 +161,33 @@ class ToolRegistry:
     def youtube_api_key(self) -> str:
         """The user's own YouTube Data API key (optional). Stored locally, never returned by the API."""
         return str(self.store.get_setting("youtube_api_key", "") or "")
+
+    @property
+    def serpapi_api_key(self) -> str:
+        """The user's own SerpApi key (Google results). Stored locally, never returned by the API."""
+        return str(self.store.get_setting("serpapi_api_key", "") or "")
+
+    @property
+    def brave_api_key(self) -> str:
+        """The user's own Brave Search API key. Stored locally, never returned by the API."""
+        return str(self.store.get_setting("brave_api_key", "") or "")
+
+    @property
+    def auto_web_search(self) -> bool:
+        """Search the web by itself for clearly current, factual questions (only while web search is on)."""
+        return bool(self.store.get_setting("auto_web_search", True))
+
+    def search_usage(self) -> dict:
+        """Searches sent to each provider this calendar month (resets on the 1st)."""
+        month = dt.date.today().strftime("%Y-%m")
+        u = self.store.get_setting("search_usage", {}) or {}
+        return u if u.get("month") == month else {"month": month, "serpapi": 0, "brave": 0}
+
+    def count_search(self, provider: str) -> None:
+        with self._usage_lock:
+            u = self.search_usage()
+            u[provider] = int(u.get(provider, 0)) + 1
+            self.store.set_setting("search_usage", u)
 
     @property
     def confirmed(self) -> bool:

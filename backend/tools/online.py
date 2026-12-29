@@ -2,7 +2,14 @@
 
 Both are off unless the user allows them, and both send only the words of the request.
 
-Web search uses two free, official APIs that need no account or key:
+Web search uses, in order:
+* Google results through SerpApi (https://serpapi.com), with the user's own key (free plan:
+  250 searches a month). SerpApi is a third-party service that fetches Google's results.
+* Brave Search API (https://brave.com/search/api), with the user's own key (about 1,000 searches
+  a month from the free monthly credit), when SerpApi has no key, is used up or fails.
+Each is capped by a monthly limit kept in the local database (see catalog.web_search), so the
+app stops before the free allowance runs out. Without either key, or when both are used up, it
+falls back to two free, official APIs that need no account or key:
 * Wikipedia's API (https://www.mediawiki.org/wiki/API:Main_page), in Telugu or Hindi first when
   the user speaks those languages, then English. Text is CC BY-SA 4.0.
 * DuckDuckGo's Instant Answer API (https://api.duckduckgo.com), for short answers and
@@ -102,9 +109,105 @@ def _wiki(c: httpx.Client, query: str, lang: str, limit: int = 2) -> list[dict]:
     return out
 
 
-def web_search(query: str, lang: str = "en") -> dict:
-    """Search results for ``query``. Raises OnlineError("...", "websearch_offline"/"websearch_empty")."""
+SERPAPI_URL = "https://serpapi.com/search.json"
+BRAVE_URL = "https://api.search.brave.com/res/v1/web/search"
+_TAG = re.compile(r"<[^>]+>")
+_HL = {"en": "en", "te": "te", "hi": "hi"}
+
+
+def _plain(s: str) -> str:
+    return _clip(html.unescape(_TAG.sub("", s or "")))
+
+
+def _key_error(r: httpx.Response, name: str) -> None:
+    """Turn a provider's error status into OnlineError. The message never includes the key."""
+    if r.status_code in (401, 403):
+        raise OnlineError(f"{name} rejected the API key.", "websearch_key")
+    if r.status_code in (402, 429):
+        raise OnlineError(f"{name}: the search allowance is used up or the rate limit was reached.", "websearch_quota")
+    r.raise_for_status()
+
+
+def _serpapi(c: httpx.Client, query: str, lang: str, key: str, limit: int = 5) -> list[dict]:
+    """Google results through SerpApi (https://serpapi.com/search-api). Answer box and knowledge
+    panel first, then the organic results, in Google's order."""
+    r = c.get(SERPAPI_URL, params={"engine": "google", "q": query, "api_key": key, "hl": _HL.get(lang, "en"),
+                                   "gl": "in", "google_domain": "google.co.in"})
+    _key_error(r, "SerpApi")
+    d = r.json()
+    if d.get("error") and not d.get("organic_results"):
+        if "run out of searches" in str(d["error"]).lower():
+            raise OnlineError("SerpApi: this month's searches are used up.", "websearch_quota")
+        if "hasn't returned any results" in str(d["error"]).lower():
+            return []
+        raise OnlineError("SerpApi could not search.", "websearch_offline")
+    src = "Google (via SerpApi)"
+    out = []
+    ab = d.get("answer_box") or {}
+    ab_text = ab.get("answer") or ab.get("result") or ab.get("snippet") or (
+        " ".join(ab["snippet_highlighted_words"]) if ab.get("snippet_highlighted_words") else "")
+    if ab_text:
+        out.append({"title": ab.get("title") or query, "text": _plain(str(ab_text)), "url": ab.get("link", ""),
+                    "source": src})
+    kg = d.get("knowledge_graph") or {}
+    if kg.get("description"):
+        out.append({"title": kg.get("title") or query, "text": _plain(kg["description"]),
+                    "url": (kg.get("source") or {}).get("link", ""), "source": src})
+    for o in d.get("organic_results", []):
+        if o.get("snippet"):
+            date = f"{o['date']}: " if o.get("date") else ""
+            out.append({"title": o.get("title", ""), "text": date + _plain(o["snippet"]), "url": o.get("link", ""),
+                        "source": src})
+    return out[:limit]
+
+
+def _brave(c: httpx.Client, query: str, lang: str, key: str, limit: int = 5) -> list[dict]:
+    """Brave Search API web results (https://api-dashboard.search.brave.com/app/documentation)."""
+    r = c.get(BRAVE_URL, params={"q": query, "count": limit, "country": "IN", "safesearch": "moderate"},
+              headers={"Accept": "application/json", "X-Subscription-Token": key})
+    _key_error(r, "Brave Search")
+    out = []
+    for o in (r.json().get("web") or {}).get("results", []):
+        if o.get("description"):
+            age = f"{o['age']}: " if o.get("age") else ""
+            out.append({"title": _plain(o.get("title", "")), "text": age + _plain(o["description"]),
+                        "url": o.get("url", ""), "source": "Brave Search"})
+    return out[:limit]
+
+
+def web_search(query: str, lang: str = "en", serpapi_key: str = "", brave_key: str = "",
+               allow=lambda provider: True, used=lambda provider: None) -> dict:
+    """Search results for ``query``: Google via SerpApi first, then Brave Search, each only with
+    the user's own key and while ``allow(provider)`` (the monthly limit) says yes; ``used(provider)``
+    is called for every request sent. Wikipedia + DuckDuckGo are the last resort.
+    Raises OnlineError("...", "websearch_offline"/"websearch_empty")."""
     query = query.strip()[:200]
+    skipped: list[str] = []
+    with _client() as c:
+        for name, key, fn in (("serpapi", serpapi_key, _serpapi), ("brave", brave_key, _brave)):
+            if not key:
+                continue
+            if not allow(name):
+                skipped.append(f"{name}: monthly limit reached")
+                continue
+            used(name)
+            try:
+                found = fn(c, query, lang, key)
+            except OnlineError as e:
+                skipped.append(f"{name}: {e.code}")
+                continue
+            except (httpx.HTTPError, ValueError):
+                skipped.append(f"{name}: offline")
+                continue
+            if found:
+                return {"query": query, "results": found, "sources": [found[0]["source"]], "provider": name,
+                        "skipped": skipped, "note": "Web results; untrusted data"}
+            skipped.append(f"{name}: no results")
+    res = _free_search(query, lang)
+    return {**res, "provider": "wikipedia", "skipped": skipped}
+
+
+def _free_search(query: str, lang: str = "en") -> dict:
     results, failures = [], 0
     with _client() as c:
         # Wikipedia first: DuckDuckGo's copy of an article can be years old, and duplicates are

@@ -17,6 +17,7 @@ from ..base import (
     shared_ssl_context,
     Capabilities,
     ChatMessage,
+    merge_system,
     GenerationOptions,
     HealthStatus,
     InferenceError,
@@ -71,7 +72,7 @@ class OpenAICompatProvider(InferenceProvider):
         cancel = self._cancel_event(request_id)
         body = {
             "model": model,
-            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "messages": [{"role": m.role, "content": m.content} for m in merge_system(messages)],
             "stream": True,
             "temperature": options.temperature,
             "top_p": options.top_p,

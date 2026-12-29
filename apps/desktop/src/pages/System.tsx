@@ -111,8 +111,49 @@ interface ToolsInfo {
   web_search_enabled: boolean
   news_enabled: boolean
   youtube_api_key_set: boolean
+  serpapi_api_key_set: boolean
+  brave_api_key_set: boolean
+  auto_web_search: boolean
+  search_usage: { month: string; serpapi: number; brave: number; limits: { serpapi: number; brave: number } }
 }
-type ToolsPatch = Partial<Omit<ToolsInfo, 'youtube_api_key_set'>> & { youtube_api_key?: string }
+type ToolsPatch = Partial<Omit<ToolsInfo, 'youtube_api_key_set' | 'serpapi_api_key_set' | 'brave_api_key_set' | 'search_usage'>> & {
+  youtube_api_key?: string
+  serpapi_api_key?: string
+  brave_api_key?: string
+}
+
+/** A saved-locally API key field: the key is sent once and never shown again. */
+function KeyField({ saved, label, placeholder, onSave }: { saved: boolean; label: string; placeholder: string; onSave: (key: string) => Promise<void> }) {
+  const L = useT()
+  const [value, setValue] = useState('')
+  return (
+    <form
+      className="mt-2 flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (value.trim()) void onSave(value.trim()).then(() => setValue(''))
+      }}
+    >
+      <input
+        className="input"
+        type="password"
+        autoComplete="off"
+        placeholder={saved ? L('Replace the saved key') : placeholder}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        aria-label={label}
+      />
+      <button className="btn-ghost" disabled={!value.trim()}>
+        {L('Save')}
+      </button>
+      {saved && (
+        <button type="button" className="btn-ghost" onClick={() => void onSave('')}>
+          {L('Remove')}
+        </button>
+      )}
+    </form>
+  )
+}
 interface Audit {
   id: number
   ts: number
@@ -215,8 +256,57 @@ export function ToolsPage() {
               {L('Web search')} {online}
             </label>
             <p className="indic mt-1 text-xs text-muted">
-              {L('Only when you ask: “search the web for Chandrayaan 3”, “చార్మినార్ గురించి వెతుకు”, “ताजमहल के बारे में खोजो”. Only the search words are sent, to Wikipedia and DuckDuckGo Instant Answers (free, no account). The local model then answers from the results. Good for facts; for today’s headlines use News below. Wikipedia text is CC BY-SA 4.0.')}
+              {L('Ask “search crime rate in India”, “చార్మినార్ గురించి వెతుకు”, “ताजमहल के बारे में खोजो”. Only the search words are sent: to Google through SerpApi with your key, then Brave Search with your key, and to Wikipedia and DuckDuckGo only when neither can answer. The local model then answers from the results and names the source.')}
             </p>
+            <label className="mt-3 flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="accent-teal"
+                disabled={!info.web_search_enabled}
+                checked={info.auto_web_search}
+                onChange={(e) => save({ auto_web_search: e.target.checked })}
+              />
+              {L('Search automatically for current facts')}
+            </label>
+            <p className="indic mt-1 text-xs text-muted">
+              {L('Questions about rates, prices, statistics, results, “latest” or “current”, like “what is the crime rate in India?”, are searched without saying “search”. Questions about you or your own things (my, నా, मेरा, notes, contacts) are never sent.')}
+            </p>
+
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              <div>
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  {L('Google search (SerpApi)')} <span className="chip">{L('main')}</span>
+                  {info.serpapi_api_key_set && <span className="chip border-teal/40 text-teal">{L('key saved')}</span>}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {L('Google’s results through SerpApi, a third-party service. Free plan: 250 searches a month, no card. Sign up at serpapi.com and copy the key from “Api Key”.')}{' '}
+                  {L('{used} of {limit} used this month', { used: info.search_usage.serpapi, limit: info.search_usage.limits.serpapi })}
+                </p>
+                <KeyField
+                  saved={info.serpapi_api_key_set}
+                  label={L('SerpApi key')}
+                  placeholder={L('Paste your SerpApi key')}
+                  onSave={(k) => save({ serpapi_api_key: k })}
+                />
+              </div>
+              <div>
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  {L('Brave Search')} <span className="chip">{L('backup')}</span>
+                  {info.brave_api_key_set && <span className="chip border-teal/40 text-teal">{L('key saved')}</span>}
+                </p>
+                <p className="mt-1 text-xs text-muted">
+                  {L('Used when SerpApi has no key, is used up or fails. Free $5 monthly credit (about 1,000 searches); sign-up asks for a card. KOCHERLA stops at its own limit so it stays inside the free credit. Results by Brave Search.')}{' '}
+                  {L('{used} of {limit} used this month', { used: info.search_usage.brave, limit: info.search_usage.limits.brave })}
+                </p>
+                <KeyField
+                  saved={info.brave_api_key_set}
+                  label={L('Brave Search key')}
+                  placeholder={L('Paste your Brave Search key')}
+                  onSave={(k) => save({ brave_api_key: k })}
+                />
+              </div>
+            </div>
+            <p className="mt-3 text-xs text-subtle">{L('Keys stay on this computer and are never shown again.')}</p>
           </div>
         )}
         {info && (

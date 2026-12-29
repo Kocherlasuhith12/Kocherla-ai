@@ -105,6 +105,13 @@ class Settings(BaseSettings):
     tts_male_pitch: float = 0.9
     tts_male_bass_db: float = 6.0
 
+    # --- web search (only while web search is on in Tools & Permissions) -----
+    # Searches sent per calendar month before a provider is skipped. SerpApi's free plan is 250
+    # a month; Brave's free $5 monthly credit covers about 1,000, so 900 leaves a margin for
+    # anything Brave counts that KOCHERLA does not.
+    serpapi_monthly_limit: int = 250
+    brave_monthly_limit: int = 900
+
     # --- privacy -----------------------------------------------------------
     memory_enabled: bool = True
 

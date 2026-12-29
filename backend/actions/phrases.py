@@ -187,6 +187,8 @@ P: dict[str, dict[str, str]] = {
                   "hi": "{text}, पूरा कर दिया।"},
     "task_removed": {"en": "Deleted the task: {text}.", "te": "{text}, టాస్క్ తీసేశాను.", "hi": "{text}, टास्क हटा दिया।"},
     "search_from": {"en": "From {source}: {text}", "te": "వికీపీడియా ప్రకారం: {text}", "hi": "विकिपीडिया के अनुसार: {text}"},
+    "search_from_web": {"en": "According to {source}: {text}", "te": "{source} ప్రకారం: {text}",
+                        "hi": "{source} के अनुसार: {text}"},
     "search_see_chat": {"en": "I found results; they are in the chat.", "te": "ఫలితాలు దొరికాయి, చాట్‌లో చూడు.",
                         "hi": "नतीजे मिल गए, चैट में देखिए।"},
     "news": {"en": "Here are the latest headlines from {provider}. {items}",
@@ -530,7 +532,21 @@ def search_phrase(r: dict, lang: str) -> str:
     if res and res["source"].startswith("Wikipedia"):
         first = re.split(r"(?<=[.!?।])\s", res["text"], maxsplit=2)
         return p("search_from", lang, source=res["source"], text=" ".join(first[:2]))
+    if res and res["source"] != "DuckDuckGo" and not res["source"].startswith("DuckDuckGo"):
+        # Google (via SerpApi) / Brave Search: "according to Google: ..." in the reply language
+        first = re.split(r"(?<=[.!?।])\s", res["text"], maxsplit=2)
+        return p("search_from_web", lang, source=spoken_source(res["source"], lang), text=" ".join(first[:2]))
     if res:  # DuckDuckGo: name the source in English form for every language
         first = re.split(r"(?<=[.!?।])\s", res["text"], maxsplit=2)
         return f"{res['source']}: {' '.join(first[:2])}"
     return p("search_see_chat", lang)
+
+
+_SOURCE_NAMES = {"Google": ("Google", "గూగుల్", "गूगल"), "Brave Search": ("Brave Search", "బ్రేవ్ సెర్చ్", "ब्रेव सर्च")}
+
+
+def spoken_source(source: str, lang: str = "en") -> str:
+    """How a result's source is said: "Google (via SerpApi)" is read as "Google"."""
+    base = source.replace(" (via SerpApi)", "")
+    names = _SOURCE_NAMES.get(base)
+    return names[_LANG_I.get(lang, 0)] if names else base

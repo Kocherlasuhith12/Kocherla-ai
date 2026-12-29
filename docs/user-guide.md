@@ -127,6 +127,24 @@ Music folder.
 - Approve the folders that file search may use. Whole drives are not allowed.
 - The **audit log** lists every action, with its time, the tool and the result.
 
+### Web search with Google
+
+Turn on **Web search**, then add your own free keys:
+
+1. **Google (SerpApi), the main search.** Sign up at serpapi.com (no card), copy the key from
+   "Api Key", paste it into **Google search (SerpApi)** and press Save. 250 searches a month.
+2. **Brave Search, the backup.** Sign up for the Brave Search API (it asks for a card), choose
+   the free plan, create a key and paste it into **Brave Search**. About 1,000 searches a month
+   from the free credit. KOCHERLA stops at 900 so it never goes past it.
+
+Then ask *"What is the crime rate in India?"*, *"ఈ రోజు బంగారం ధర ఎంత?"* or
+*"search IPL 2026 winner"*. Questions about rates, prices, results, "latest" or "current" are
+searched by themselves while **Search automatically for current facts** is on; anything else
+is searched when you say "search". Questions about you or your own things are never sent. The
+answer names its source ("according to Google") and the links are shown under it. Each card
+shows how many searches were used this month. Keys stay on this computer; never paste them into
+a chat. Without keys, saying "search …" still uses Wikipedia.
+
 ## AI Models and Inference Engines
 
 - **AI Models**: download, check or remove speech models, and see the licence of each voice.

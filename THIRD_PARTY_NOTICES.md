@@ -45,6 +45,8 @@ Apache-2.0) is not a runtime dependency.
 | Service | Used for | Terms |
 |---|---|---|
 | Open-Meteo (open-meteo.com) | the "Live weather" tool, only when turned on in Tools & Permissions | free API for **non-commercial** use, no key; data licensed CC BY 4.0, with attribution shown in the Tools page. A commercial release would need an Open-Meteo subscription or another provider. |
+| SerpApi (serpapi.com), Google results | the "Web search" tool, only when turned on and the user saved their own key | the user's own account (free plan 250 searches a month); results are Google's, fetched by SerpApi; shown with their links and named "Google"; not stored or redistributed |
+| Brave Search API (api.search.brave.com) | the "Web search" tool, as the backup, only with the user's own key | the user's own account (free monthly credit); answers say "according to Brave Search" and show the links, as Brave's attribution terms ask; not stored or redistributed |
 | Wikipedia / MediaWiki API (wikipedia.org) | the "Web search" tool, only when turned on | free, no key; article text is licensed CC BY-SA 4.0. Answers name Wikipedia as the source; results are not stored or redistributed. Requests send a descriptive User-Agent, as Wikimedia's API policy asks. |
 | DuckDuckGo Instant Answer API (api.duckduckgo.com) | the "Web search" tool, only when turned on | free, no key; answers name the source DuckDuckGo gives |
 | Google News RSS (news.google.com) | the "News headlines" tool, only when turned on | public feed, free, no key, for **personal, non-commercial** use. Headlines are shown with their publisher and a link, never republished or stored. A commercial release would need a licensed news API. |
