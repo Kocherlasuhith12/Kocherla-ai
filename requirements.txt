@@ -17,6 +17,14 @@ piper-tts==1.9.2
 sounddevice==0.5.6
 pycaw==20260927
 comtypes==1.5.0
+# reading the screen ("read this"): the OCR engine built into Windows, through pywinrt (MIT)
+winrt-runtime==4.2.1; sys_platform == "win32"
+winrt-Windows.Foundation==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Foundation.Collections==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Globalization==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Graphics.Imaging==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Media.Ocr==4!10.0.28000.3231; sys_platform == "win32"
+winrt-Windows.Storage.Streams==4!10.0.28000.3231; sys_platform == "win32"
 # documents (reserved for local tools; RAG runs in Open WebUI during prototyping)
 pypdf==7.4.2
 python-docx==1.2.0

@@ -312,7 +312,8 @@ ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "music_online_off"
                "typing_self", "typing_refused", "typing_off", "power_off", "power_nothing", "power_scheduled",
                "power_cancel_failed", "lock_failed", "screenshot_failed", "bad_key", "spotify_premium",
                "spotify_no_device", "spotify_not_found", "spotify_not_connected", "spotify_nothing_playing",
-               "spotify_offline", "spotify_error", "spotify_rate_limited", "spotify_login_failed"}
+               "spotify_offline", "spotify_error", "spotify_rate_limited", "spotify_login_failed",
+               "screen_minimised", "screen_empty", "screen_failed", "screen_no_ocr"}
 
 
 def _win(res: dict, lang: str) -> str:
@@ -498,6 +499,9 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         if r.get("reason") and r.get("query"):
             return p("sp_search_fallback", lang, query=r["query"])
         return p("spotify", lang, query=r["query"]) if r.get("query") else p("spotify_home", lang)
+    if tool == "screen_read":  # in routines and multi-step commands; a voice turn reads it itself
+        words = (r.get("text") or "").split()
+        return " ".join(words[:60]) + (" …" if len(words) > 60 else "") if words else say("screen_nothing", lang)
     if tool == "spotify_now_playing":
         if not r.get("title"):
             return p("sp_nothing", lang)

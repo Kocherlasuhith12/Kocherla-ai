@@ -7,7 +7,7 @@ import re
 import time
 
 from ..tools.registry import Tool, ToolError, ToolRegistry
-from . import contacts, desktop, system
+from . import contacts, screen, desktop, system
 from .media import MediaActions
 from .routines import DEFAULT_ROUTINES, validate_routine
 
@@ -168,6 +168,12 @@ class DeviceActions:
         try:
             return fn(*a)
         except SpotifyError as e:
+            raise ToolError(str(e), e.code) from None
+
+    def screen_read(self, scope: str = "window", mode: str = "read", lang: str = "") -> dict:
+        try:
+            return {"mode": mode, **screen.read_screen(scope, lang or "en")}
+        except system.ActionError as e:
             raise ToolError(str(e), e.code) from None
 
     def spotify_now_playing(self) -> dict:
@@ -565,6 +571,12 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
              category="desktop"),
         Tool("screenshot", "Take a screenshot of all screens, saved on this computer only", {}, d.screenshot,
              verifies=True, category="desktop"),
+        Tool("screen_read", "Read the text in the window the user is using (scope window) or on all screens "
+             "(scope screen) with offline text recognition; mode read = read it aloud, describe = say what it is",
+             {"scope": {"type": "string", "enum": ["window", "screen"]},
+              "mode": {"type": "string", "enum": ["read", "describe"]},
+              "lang": {"type": "string", "enum": ["", "en", "te", "hi"]}},
+             d.screen_read, verifies=True, category="desktop", audit_result=screen.audit_summary),
         Tool("dark_mode", "Turn Windows dark mode on (on=true) or light mode (on=false)", {"on": {"type": "boolean"}},
              d.dark_mode, verifies=True, category="desktop"),
         Tool("open_settings", "Open a Windows Settings page (Wi-Fi, Bluetooth, display, sound, battery...)",

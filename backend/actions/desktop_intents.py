@@ -63,6 +63,33 @@ SCREENSHOT = [_rx(rf"(?:take|capture|grab|get|make)\s+(?:a\s+|one\s+)?{SS_N}(?:\
               _rx(rf"{SS_N}\s*(?:teeyi|teesuko|tiyyi|thiyyi|teesko|teeskondi|తీయి|తీసుకో|తీయండి|తియ్యి|తీసుకోండి)"),
               _rx(rf"(?:ek\s+|एक\s+)?{SS_N}\s*(?:lo|le lo|lelo|lijiye|kheencho|लो|ले लो|लीजिए|खींचो)")]
 
+# Reading the screen (backend/actions/screen.py): "read this", "what's on my screen?"
+_SCR = r"(?:the\s+|my\s+|this\s+)?(?:screen|page|window|text|document|article|message|email|mail)"
+_SCR_TE = r"(?:స్క్రీన్|స్క్రీన్‌|పేజీ|విండో|మెసేజ్|ఈ\s*పేజీ|ఈ\s*స్క్రీన్)"
+_SCR_HI = r"(?:स्क्रीन|पेज|विंडो|मैसेज|इस\s*पेज|इस\s*स्क्रीन)"
+SCREEN_READ = [
+    _rx(rf"read\s+(?:this|it|that|this\s+out|it\s+out|out\s+this|aloud|this\s+aloud|it\s+aloud|{_SCR})"
+        rf"(?:\s+(?:aloud|out|out loud|for me|to me))?(?:\s+on\s+(?:the\s+|my\s+)?screen)?"),
+    _rx(r"read\s+(?:me\s+)?(?:what(?:'s|\s+is)\s+(?:written\s+)?on\s+(?:the\s+|my\s+)?(?:screen|page))"),
+    _rx(r"read\s+(?:the\s+|my\s+)?(?:whole\s+)?screen(?:\s+(?:aloud|out))?"),
+    _rx(rf"(?:ఇది|ఇదీ|{_SCR_TE})\s*(?:చదువు|చదివి\s*వినిపించు|చదవు|చదివి\s*చెప్పు|చదువుతావా)"),
+    _rx(r"(?:idi|ee\s+page|screen)\s+(?:chaduvu|chadivi\s+vinipinchu|chadivi\s+cheppu)"),
+    _rx(rf"(?:इसे|ये|यह|{_SCR_HI})\s*(?:पढ़ो|पढ़कर\s*सुनाओ|पढ़\s*के\s*सुनाओ|पढ़िए|पढ़कर\s*सुनाइए)"),
+    _rx(r"(?:ise|ye|screen)\s+(?:padho|padhkar\s+sunao|padh\s+ke\s+sunao)"),
+]
+SCREEN_DESCRIBE = [
+    _rx(r"what(?:'s|\s+is)\s+(?:on|in)\s+(?:the\s+|my\s+|this\s+)?(?:screen|page|window)"),
+    _rx(r"what\s+(?:am\s+i|i\s+am)\s+(?:looking\s+at|seeing)"),
+    _rx(r"(?:describe|explain|summari[sz]e|summary\s+of)\s+(?:the\s+|my\s+|this\s+)?(?:screen|page|window|"
+        r"text|document|article|email|mail|message)"),
+    _rx(r"(?:what\s+does\s+(?:this|it)\s+say|what\s+is\s+this\s+about)(?:\s+on\s+(?:the\s+|my\s+)?screen)?"),
+    _rx(rf"{_SCR_TE}\s*(?:మీద|లో|పైన)\s*(?:ఏముంది|ఏం\s*ఉంది|ఏమి\s*ఉంది)"),
+    _rx(r"screen\s+(?:meeda|lo)\s+(?:emundi|em\s+undi)"),
+    _rx(rf"{_SCR_HI}\s*(?:पर|में)\s*क्या\s*(?:है|लिखा\s*है)"),
+    _rx(r"screen\s+(?:par|pe|mein)\s+kya\s+(?:hai|likha\s+hai)"),
+]
+
+
 _LATER = (r"(?:\s+(?:in|after)\s+(?P<n>[\w\u0C00-\u0C7F\u0900-\u097F]+(?:\s+[\w\u0C00-\u0C7F\u0900-\u097F]+)?)\s+"
           r"(?P<u>min(?:ute)?s?|hours?|hrs?))?")
 _SHUT = r"(?:shut\s*down|turn off|switch off|power off|power down)"
@@ -327,6 +354,13 @@ def desktop_intent(text: str) -> Intent | None:
         return Intent("tool", "lock_pc")
     if any(rx.match(t) for rx in SCREENSHOT):
         return Intent("tool", "screenshot")
+    if any(rx.match(t.rstrip(" ?")) for rx in SCREEN_DESCRIBE):  # these are questions: "?" is fine
+        # "my screen" usually means the window in front (not KOCHERLA's own); "whole screen": everything
+        whole = bool(re.search(r"\b(?:whole|entire|all)\s+(?:the\s+)?screens?\b", t, re.I))
+        return Intent("tool", "screen_read", {"scope": "screen" if whole else "window", "mode": "describe"})
+    if any(rx.match(t) for rx in SCREEN_READ):
+        whole = bool(re.search(r"\b(?:whole|entire)\s+screen\b", t, re.I))
+        return Intent("tool", "screen_read", {"scope": "screen" if whole else "window", "mode": "read"})
     for rx, on in DARK:
         if rx.match(t):
             return Intent("tool", "dark_mode", {"on": on})

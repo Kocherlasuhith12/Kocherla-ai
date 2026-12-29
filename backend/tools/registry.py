@@ -71,6 +71,9 @@ class Tool:
     summarize: Callable[[dict], str] | None = None
     routable: bool = True  # offered to the LLM intent router
     required: list[str] = field(default_factory=list)
+    # what the audit log keeps of a result (default: all of it). Screen reading keeps only counts,
+    # so text from the user's screen is not copied into the log.
+    audit_result: Callable[[Any], str] | None = None
 
     def __post_init__(self) -> None:
         self.params = normalise(self.params)
@@ -458,7 +461,8 @@ class ToolRegistry:
             verified = bool(isinstance(result, dict) and result.get("verified"))
             note = str(result.get("verification", "")) if isinstance(result, dict) else "no verification reported"
         status = "ok" if verified else "unverified"
-        self.store.audit(tool.name, args, status, (f"[{note}] " if note else "") + str(result), confirmed, origin)
+        kept = tool.audit_result(result) if tool.audit_result else str(result)
+        self.store.audit(tool.name, args, status, (f"[{note}] " if note else "") + kept, confirmed, origin)
         return {"status": status, "tool": tool.name, "result": result, "verified": verified,
                 "verification": note, "args": args}
 

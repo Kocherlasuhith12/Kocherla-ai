@@ -302,6 +302,30 @@ official Web API (backend/actions/spotify.py):
 * Tests: tests/unit/test_spotify.py runs against a fake Spotify server. Checked with a real Premium
   account on 2026-12-29: connect, search, and "play Believer on Spotify" starting in the PC app.
 
+## Reading the screen
+
+"Read this", "read this page", "read the whole screen", "what's on my screen?", "summarise this
+page", "ఇది చదువు", "స్క్రీన్ మీద ఏముంది", "इसे पढ़ो", "स्क्रीन पर क्या है" (backend/actions/screen.py):
+
+* **What is read.** The window the user was using, not KOCHERLA's own (PrintWindow, so a window
+  partly covered by KOCHERLA still reads), cropped to its content area as UI Automation reports
+  it (the page or document, without tabs, menus and status bar). "Whole screen" reads all
+  screens. Nothing is saved; the image is dropped after reading.
+* **Text recognition** is the OCR engine built into Windows (Windows.Media.Ocr, through pywinrt),
+  on this PC: about 0.2 s for a 1920x1080 screen. It reads English by default; Hindi needs the
+  Windows Hindi language pack with its OCR feature; Windows has no Telugu OCR, so Telugu text is
+  not read and KOCHERLA says so.
+* **"Read this"** reads the first 120 words aloud in the text's own script voice; the chat shows
+  the reply. **"What's on my screen?"** gives the text to the local model as untrusted screen data
+  (never instructions) and it answers in two or three sentences in the reply language.
+* **Privacy.** The audit log keeps only the word count and window name, never the text. The spoken
+  reply is part of the conversation history like any other reply.
+* **Measured (2026-12-29, my own Notepad window, 42 words):** 40/42 words exact (misses: "please"
+  in lower case, "0457" in Notepad's slashed-zero font). Enlarging the image 2x or 3x made it worse
+  ("PM" read as "Pf'•l"), so it reads at the original size. Live, through the voice session:
+  "read this" 2.1 s, "what's on my screen?" 7.9 s (English) and 6.8 s (Telugu), most of it the
+  local model.
+
 ## Permissions
 
 | Setting | Default | Where |
