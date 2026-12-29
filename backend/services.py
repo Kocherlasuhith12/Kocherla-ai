@@ -108,7 +108,8 @@ def build_services(settings: Settings) -> Services:
     return Services(
         settings=settings, router=router, ollama=ollama, store=store,
         stt=WhisperSTT(settings.models_dir, settings.stt_threads, settings.stt_languages,
-                       lid_model=settings.stt_lid_model or None, lid_threshold=settings.stt_lid_threshold),
+                       lid_model=settings.stt_lid_model or None, lid_threshold=settings.stt_lid_threshold,
+                       lid_trusted=tuple(settings.stt_lid_trusted)),
         tts=PiperTTS(settings.models_dir, voices),
         tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
         media=media, devices=devices, llm_router=llm_router, music=music,

@@ -89,13 +89,55 @@ by side in the report. Visible in the replies: with the full guide, the model co
 reply word for word into an unrelated answer ("ఏం లేదు! చెప్పు…" to "I can't sleep"); with the
 short guide, a few replies ask a question back instead of suggesting something (rain, interview).
 
+## Telugu speech-to-text: trust the quick check's "Telugu" (29 December 2026)
+
+Telugu STT ran two "small"-size models, each on audio padded to 30 s: whisper-small to detect the
+language, then whisper-te-small to write the text. Profiled on 16 Telugu reference sentences
+(`benchmarks/datasets/speech_sentences.json`, 2 voices: SYSPIN and Piper Padmavathi), median:
+
+| Step | Time |
+|---|---|
+| Language detection, whisper-small | 3.09 s |
+| Language detection, whisper-base | 0.94 s |
+| Transcription, whisper-te-small | 3.63 s |
+
+- whisper-base ranked Telugu first for 15 of 16 Telugu clips, often without being sure (p 0.40 to
+  1.0). The one miss said English (p = 0.76), which still goes to the full check. For the 16
+  English and Hindi sentences it never ranked Telugu first; the largest Telugu share it gave any of
+  them was 0.005.
+- The other ideas didn't help:
+  - The second decoding pass at a higher temperature never triggered.
+  - A shorter padded window (`chunk_length` 10 or 15 s) didn't change the time or the text.
+
+**Change:** the quick check is always asked first. When it ranks Telugu first, Telugu is accepted
+(`KOCHERLA_STT_LID_TRUSTED`, default `["te"]`; `[]` restores full checking). Its English and Hindi
+answers keep the old rule (at least 90 % sure, and the conversation's language).
+
+**Result,** whole STT with old and new rules alternated on every clip, same 16 Telugu clips:
+
+| | Old | New |
+|---|---|---|
+| Telugu STT, median (min–max) | 7.11 s (6.65–7.65) | **4.98 s** (4.45–7.96) |
+| Language right | 16/16 | 16/16 |
+| Mean CER | 0.074 | 0.074 |
+| Switching from Telugu to English/Hindi (8 sentences, 2 runs each) | 6.58–6.75 s | 7.42–7.83 s |
+
+Staying in Telugu saves about 2.1 s per turn. Switching to English or Hindi mid-conversation costs
+about 1 s more, because the quick check runs before the full one. That switch check is kept, since
+it is what stops a Telugu sentence from being transcribed as English. Synthetic speech only; real
+voices still need checking.
+
+A whole-turn timing run on the same day was disturbed by OneDrive syncing build output, which used
+about a third of the CPU and slowed English STT too, so it is not reported as a before/after.
+
 ## What is still slow, and options
 
 1. **Telugu prompt length.** Still 429 tokens, against 283 for English. Shorter still is
    possible but needs a native-speaker rating of the replies first.
-2. **Telugu speech-to-text needs two passes** (language check with whisper-small, then the
-   Telugu model). Skipping the check in a Telugu conversation would save about 3 s but would
-   mishear a switch to English. Not done.
+2. **Telugu speech-to-text** is still about 5 s: the quick check (~0.9 s), then whisper-te-small
+   (~3.6 s, mostly its encoder working through 30 s of padded audio on the CPU). The next step would
+   be running whisper-te-small on the iGPU (OpenVINO's Whisper pipeline, after converting the model),
+   which is not done.
 3. **Prompt cache.** Ollama does not reuse the shared start of the prompt with gemma3:4b. Another
    engine or model that does would remove most of the prompt reading.
 4. **Keeping the model loaded longer** (`KOCHERLA_KEEP_ALIVE`, now 10 minutes) avoids cold

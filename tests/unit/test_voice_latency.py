@@ -64,15 +64,28 @@ def test_a_language_switch_is_checked_by_the_transcription_model():
     assert (lang, used, calls) == ("te", "whisper-small", ["base", "small"])
 
 
-def test_telugu_conversation_skips_the_light_model():
-    # measured: base is rarely sure on Telugu, so asking it first only added time
-    stt, calls = stt_with(SURE_EN, SURE_TE)
-    assert stt._detect(AUDIO, "small", hint="te")[:1] == ("te",)
-    assert calls == ["small"]
+UNSURE_TE = {"te": 0.40, "en": 0.35, "hi": 0.25}  # base's least sure correct Telugu answer: p=0.40
 
 
-def test_light_model_is_not_trusted_for_telugu_even_when_sure():
+def test_light_model_ranking_telugu_first_decides_even_when_unsure():
+    # measured: base ranked Telugu first for 15/16 Telugu clips and never for English/Hindi
+    for probs in (SURE_TE, UNSURE_TE):
+        for hint in ("te", "en", None):
+            stt, calls = stt_with(probs, SURE_EN)
+            lang, _, _, used = stt._detect(AUDIO, "small", hint=hint)
+            assert (lang, used, calls) == ("te", "whisper-base", ["base"])
+
+
+def test_telugu_conversation_where_light_model_hears_english_is_checked():
+    # the one measured miss: a Telugu clip that base heard as English (p=0.76)
+    stt, calls = stt_with({"en": 0.76, "te": 0.2, "hi": 0.04}, SURE_TE)
+    lang, _, _, used = stt._detect(AUDIO, "small", hint="te")
+    assert (lang, used, calls) == ("te", "whisper-small", ["base", "small"])
+
+
+def test_trusting_telugu_can_be_turned_off():
     stt, calls = stt_with(SURE_TE, SURE_TE)
+    stt.lid_trusted = ()
     assert stt._detect(AUDIO, "small", hint=None)[3] == "whisper-small"
     assert calls == ["base", "small"]
 

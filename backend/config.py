@@ -83,6 +83,9 @@ class Settings(BaseSettings):
     stt_languages: list[str] = ["en", "te", "hi"]  # restrict language ID
     stt_lid_model: str = "base"  # quick language check; "" = always use the transcription model
     stt_lid_threshold: float = 0.9  # below this, or on a language switch, the transcription model decides
+    # Languages accepted whenever the quick check ranks them first (measured: base never ranked
+    # Telugu first for English/Hindi speech); saves ~2.1 s per Telugu turn. [] = off.
+    stt_lid_trusted: list[str] = ["te"]
     wake_phrase: str = "hey kocherla"
     wake_stt_model: str = "base"  # light model used only for wake-word checks
     tts_voice_en: str = "en_US-lessac-medium"

@@ -45,7 +45,8 @@ class WhisperSTT:
     def __init__(self, models_root: Path, threads: int = 4, allowed_languages: list[str] | None = None,
                  idle_unload_s: float = 600.0, language_models: dict[str, str] | None = None,
                  lid_model: str | None = None, lid_threshold: float = 0.9,
-                 lid_languages: tuple[str, ...] = ("en", "hi")) -> None:
+                 lid_languages: tuple[str, ...] = ("en", "hi"),
+                 lid_trusted: tuple[str, ...] = ("te",)) -> None:
         self.models_root = models_root
         self.threads = threads
         self.allowed = allowed_languages or ["en", "te", "hi"]
@@ -55,6 +56,8 @@ class WhisperSTT:
         self.lid_model = lid_model
         self.lid_threshold = lid_threshold
         self.lid_languages = lid_languages
+        # Accepted whenever the light model ranks them first, sure or not (see _detect).
+        self.lid_trusted = tuple(lid_trusted)
         self.idle_unload_s = idle_unload_s
         # Language-specialised models used after language ID, when installed,
         # e.g. {"te": "te-small"}: multilingual Whisper small fails on Telugu.
@@ -110,22 +113,24 @@ class WhisperSTT:
     def _detect(self, audio: np.ndarray, size: str, hint: str | None) -> tuple[str, float, dict, str]:
         """Language of the audio, and the model that decided it.
 
-        The light model's answer is kept only if it is confident, in ``lid_languages``, and
-        matches ``hint`` (the language the conversation is in); a language switch or an unsure
-        answer is checked by the transcription model. In a conversation in another language
-        (Telugu) the light model is not asked at all.
+        The light model is asked first. Its answer is kept when it ranks a ``lid_trusted``
+        language (Telugu) first, or when it is confident, the language is in ``lid_languages``
+        and it matches ``hint`` (the conversation's language). Otherwise (a language switch to
+        English/Hindi, or an unsure answer) the transcription model decides.
 
-        Measured 2026-12-29 (i5-1340P on battery, synthetic TTS speech, not yet real voices):
-        * language ID, 9 en/te/hi commands: base wrong once (Telugu heard as English, p=0.73,
-          which this rule sends to the full check); small right 9/9.
-        * English sentence, whole STT, 8 threads: 5.62 s without base, 3.95 s with it.
-        * Telugu sentence: base was never sure (so small decided anyway), and asking it first
-          made STT slower, 6.29 s -> 7.44 s. Hence Telugu is not in ``lid_languages``.
+        Measured 2026-12-29 (i5-1340P, synthetic TTS speech, not yet real voices):
+        * 9 en/te/hi commands: base wrong once (Telugu heard as English, p=0.73, which goes to
+          the full check); small right 9/9. English STT: 5.62 s without base, 3.95 s with it.
+        * 16 Telugu sentences (2 voices): base ranked Telugu first 15/16, often unsure (p 0.40-1.0);
+          the one miss said English (p=0.76) and goes to the full check. 16 English/Hindi
+          sentences: base never ranked Telugu first (largest Telugu share 0.005). Language ID
+          time: base 0.94 s, small 3.09 s, so trusting base's "Telugu" saves ~2.1 s per turn.
         """
         lid = self.lid_model
-        if (lid and self.catalog_id(lid) != self.catalog_id(size) and self.available(lid)
-                and (hint is None or hint in self.lid_languages)):
+        if lid and self.catalog_id(lid) != self.catalog_id(size) and self.available(lid):
             lang, p, cands = self._rank(self._get(lid), audio)
+            if lang in self.lid_trusted:
+                return lang, p, cands, self.catalog_id(lid)
             if p >= self.lid_threshold and lang in self.lid_languages and (hint is None or hint == lang):
                 return lang, p, cands, self.catalog_id(lid)
         lang, p, cands = self._rank(self._get(size), audio)
