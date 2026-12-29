@@ -43,9 +43,47 @@ function blip(ac: AudioContext, out: AudioNode, freq: number, at: number, len: n
   o.stop(at + len + 0.02)
 }
 
+// The user's own wake sound, if they put one in <data_dir>/sounds/wake.mp3 (served by
+// /api/sounds/wake, never shipped with the app). Loaded ahead of time so it plays at once; looked
+// for again every minute, so a newly added file is picked up without a restart.
+const CUSTOM_MAX_S = 2
+let custom: AudioBuffer | null = null
+let lookedAt = 0
+
+async function loadCustom(): Promise<void> {
+  const ac = context()
+  if (!ac || Date.now() - lookedAt < 60_000) return
+  lookedAt = Date.now()
+  try {
+    const res = await fetch('/api/sounds/wake', { cache: 'no-store' })
+    custom = res.ok ? await ac.decodeAudioData(await res.arrayBuffer()) : null
+  } catch {
+    custom = null
+  }
+}
+
+export function preloadWakeSound() {
+  void loadCustom()
+}
+
+function playCustom(ac: AudioContext, buf: AudioBuffer, volume: number) {
+  const t = ac.currentTime + 0.01
+  const len = Math.min(CUSTOM_MAX_S, buf.duration)
+  const src = ac.createBufferSource()
+  src.buffer = buf
+  const g = ac.createGain()
+  g.gain.setValueAtTime(volume, t)
+  g.gain.setValueAtTime(volume, t + Math.max(0, len - 0.15))
+  g.gain.linearRampToValueAtTime(0.0001, t + len) // fade out instead of a hard cut at 2 s
+  src.connect(g).connect(ac.destination)
+  src.start(t, 0, len)
+}
+
 export function playWakeChime(volume = 0.16) {
   const ac = context()
   if (!ac) return
+  void loadCustom() // refresh for next time
+  if (custom) return playCustom(ac, custom, 0.8)
   const t = ac.currentTime + 0.01
 
   const master = ac.createGain()

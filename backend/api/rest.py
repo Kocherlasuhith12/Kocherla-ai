@@ -443,6 +443,21 @@ async def desktop_overlay(request: Request):
     return {"background_wake": svc(request).tools.background_wake}
 
 
+# The wake sound is the user's own file, never shipped: <data_dir>/sounds/wake.mp3 (or .wav/.ogg).
+# Only these fixed names are served, so no request can read any other file.
+WAKE_SOUND_TYPES = {"wake.mp3": "audio/mpeg", "wake.wav": "audio/wav", "wake.ogg": "audio/ogg"}
+
+
+@router.get("/sounds/wake")
+async def wake_sound(request: Request):
+    folder = svc(request).settings.data_dir / "sounds"
+    for name, mime in WAKE_SOUND_TYPES.items():
+        f = folder / name
+        if f.is_file() and f.stat().st_size <= 5_000_000:
+            return Response(f.read_bytes(), media_type=mime, headers={"Cache-Control": "no-cache"})
+    raise HTTPException(404, "no wake sound file; the built-in chirp is used")
+
+
 class EmailCompose(BaseModel):
     to: str = ""
     subject: str = ""

@@ -1,10 +1,13 @@
 import { EmailCard, type EmailDraft } from '../components/EmailCard'
-import { playWakeChime } from '../lib/chime'
+import { playWakeChime, preloadWakeSound } from '../lib/chime'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Orb } from '../components/Orb'
 import { api, type ModelInfo, type Status } from '../lib/api'
 import { t, useT, type UiLang } from '../lib/i18n'
 import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
+
+// Load the user's own wake sound (if any) before the first "Hey Kocherla".
+preloadWakeSound()
 
 interface Line {
   id: number

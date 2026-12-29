@@ -98,3 +98,17 @@ def test_the_page_is_never_served_from_a_stale_cache(app_client):
     for path in ("/", "/#overlay", "/tools"):
         r = app_client.get(path)
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+
+
+def test_wake_sound_is_the_users_own_file_or_404(app_client):
+    from backend.api.rest import WAKE_SOUND_TYPES
+
+    from pathlib import Path
+
+    assert app_client.get("/api/sounds/wake").status_code == 404  # none yet: the page plays its chirp
+    folder = Path(app_client.get("/api/status").json()["data_dir"]) / "sounds"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "wake.mp3").write_bytes(b"ID3fake")
+    r = app_client.get("/api/sounds/wake")
+    assert r.status_code == 200 and r.content == b"ID3fake" and r.headers["content-type"] == "audio/mpeg"
+    assert set(WAKE_SOUND_TYPES) == {"wake.mp3", "wake.wav", "wake.ogg"}  # fixed names only

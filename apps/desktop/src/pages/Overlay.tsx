@@ -1,8 +1,11 @@
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { playWakeChime } from '../lib/chime'
+import { playWakeChime, preloadWakeSound } from '../lib/chime'
 import { api } from '../lib/api'
 import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
 import { EmailCard, type EmailDraft } from '../components/EmailCard'
+
+// Load the user's own wake sound (if any) before the first "Hey Kocherla".
+preloadWakeSound()
 
 // The desktop overlay (#overlay), in its own transparent, always-on-top window at the top centre
 // of the screen. The desktop app sizes that window to whatever this page shows:
