@@ -114,6 +114,9 @@ def build_services(settings: Settings) -> Services:
                      youtube_allowed=lambda: tools.youtube_enabled,
                      cache_folder=lambda: settings.data_dir / "cache" / "music")
     devices.hub = music
+    from .actions.spotify import Spotify, start_spotify_app
+
+    devices.spotify = Spotify(store, settings.port, lambda: online._client(), start_spotify_app)
     music.restore_queue()
     llm_router = LLMRouter(settings.ollama_url, lambda: router.default_model,
                            lambda: tools.function_specs(routable_only=True),

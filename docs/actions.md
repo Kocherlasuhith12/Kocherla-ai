@@ -45,7 +45,7 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `task_remove` | Deletes a task | **yes** | removed from the local database |
 | `web_search` | Looks something up: Google through SerpApi (your key), then Brave Search (your key), then Wikipedia + DuckDuckGo Instant Answers. Internet, off by default | no | (data) |
 | `news` | Reads the latest 5 headlines (top stories, or about a topic) in English, Telugu or Hindi, as published, with links in the chat. Google News RSS, or BBC News when Google cannot be reached. Internet, off by default | no | (data) |
-| `spotify_open` | Opens Spotify search in the Spotify app (or on the web) | no | Spotify (or the browser) is seen running |
+| `spotify_open` | Connected account: plays the song, artist, album, playlist or Liked Songs in the Spotify app. Not connected: opens Spotify search | no | Spotify reports that item playing (connected); Spotify or the browser is seen running (search) |
 | `gmail_open` | Opens Gmail (`https://mail.google.com/mail/`) in your default browser, or in Chrome or Edge when you name it. It only opens the page: your browser keeps your own Google sign-in, and KOCHERLA never reads or sends mail | no | the browser is seen running; the reply says "Opened Gmail" only when a window whose title shows Gmail (or Google's sign-in page) appears. The title itself is not stored, because it can contain your email address |
 | `email_draft` (voice only) | "Send an email to my boss saying I'm sick" (also Telugu and Hindi). The local model writes the subject and body; the card shows them, editable, with the address from Contacts (or a box to type it). **Send** opens the draft in Gmail's compose window in your browser (`POST /api/email/compose`, mail.google.com links only), and you press Send there | no | KOCHERLA never sends mail and never says an email was sent. The audit log keeps the address only, not the subject or body |
 | `whatsapp_send` | Sends a WhatsApp message to a saved contact through your own WhatsApp Desktop app: opens the chat with the message typed in, then clicks WhatsApp's Send button | **yes, always** (the message is read back) | the message is seen in the chat's typing box before sending, and gone from it afterwards. Delivery (the ticks) cannot be checked |
@@ -278,6 +278,30 @@ The full Music Hub (library, playlists, queue, online and downloads) is describe
 * A song with no free, legal copy (most film songs) is never downloaded: KOCHERLA asks
   "play it on YouTube?" and opens the browser only after yes.
 
+## Spotify
+
+With the user's own Spotify account connected (Tools & Permissions), KOCHERLA uses Spotify's
+official Web API (backend/actions/spotify.py):
+
+* **Connecting.** The user creates a free app at developer.spotify.com, adds the redirect URI
+  `http://127.0.0.1:8765/spotify/callback`, enters its Client ID and presses Connect. Login is the
+  Authorization Code flow with PKCE in the user's browser: no password or client secret reaches
+  KOCHERLA. Tokens stay in the local database; of the account only the plan (Premium or not) is
+  kept. The callback path carries no KOCHERLA token, so it accepts only a single-use `state`
+  made by Connect in the last 10 minutes.
+* **Voice.** "Play Believer on Spotify", "play the Telugu hits playlist on Spotify", "play my
+  liked songs on Spotify" (shuffled), "what's playing on Spotify", "shuffle on/off on Spotify",
+  "like this song on Spotify". Pause, next and previous still use the media keys.
+* **Where it plays.** This PC's Spotify app, started when no player is open. A song is reported as
+  playing only when Spotify's player state says that item is playing.
+* **Premium.** Starting playback through the Web API is a Premium feature (Spotify's rule); a Free
+  account hears that instead. Not connected, or Spotify unreachable: the old search view opens.
+* Premium is usually not known in advance: Spotify gives the plan only with the user-read-private
+  scope, which KOCHERLA does not request. It is learnt from the first play (accepted, or
+  PREMIUM_REQUIRED).
+* Tests: tests/unit/test_spotify.py runs against a fake Spotify server. Checked with a real Premium
+  account on 2026-12-29: connect, search, and "play Believer on Spotify" starting in the PC app.
+
 ## Permissions
 
 | Setting | Default | Where |
@@ -360,12 +384,10 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 
 ## Not yet built
 
-* Spotify playback control through the Spotify Web API (needs the user's own Spotify login; media
-  keys work now).
 * WhatsApp: reading incoming messages, photos and files, groups, calls.
 * Reading and sending Gmail by voice (Gmail API with the user's own Google sign-in; sending would
   always ask first). Today KOCHERLA only opens the Gmail page.
-* News in the Good Morning routine (a "flash briefing"); news by category feeds rather than search.
+* News by category feeds rather than search.
 * A UI editor for music folders, and a switch for the LLM router (API only for now).
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.

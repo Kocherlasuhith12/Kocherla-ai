@@ -15,11 +15,16 @@ MEDIA_ACTIONS = ["pause", "resume", "next", "previous", "stop"]
 _KEY_FOR = {"pause": "play_pause", "resume": "play_pause", "next": "next", "previous": "previous", "stop": "stop"}
 
 
+_LIKED = re.compile(r"\b(?:my\s+)?(?:liked|favou?rite|saved)\s+(?:songs?|tracks?|music)\b|లైక్డ్ సాంగ్స్|"
+                    r"నా\s*ఇష్టమైన\s*పాటలు|लाइक्ड सॉन्ग्स|मेरे\s*पसंदीदा\s*गाने", re.I)
+
+
 class DeviceActions:
     def __init__(self, reg: ToolRegistry, media: MediaActions) -> None:
         self.reg = reg
         self.media = media
         self.hub = None  # MusicHub (backend/music/hub.py), attached by services.build_services
+        self.spotify = None  # Spotify Web API client (backend/actions/spotify.py), attached by services
 
     # -- routines (stored in settings) ----------------------------------------------
     def routines(self) -> list[dict]:
@@ -132,9 +137,47 @@ class DeviceActions:
         return {"query": query, **system.open_url(system.youtube_url(query))}
 
     def spotify_open(self, query: str = "") -> dict:
+        """"Play X on Spotify": plays it in the Spotify app through the user's connected account
+        (verified with Spotify); not connected, or Spotify unreachable: shows the search results."""
+        from .spotify import SpotifyError
+
+        q, fallback = query.strip(), ""
+        sp = self.spotify
+        if sp is not None and sp.connected and q:
+            liked = bool(_LIKED.search(q))
+            try:
+                return {"query": q, "mode": "play", **sp.play("" if liked else q, liked=liked,
+                                                              shuffle=True if liked else None)}
+            except SpotifyError as e:
+                if e.code not in ("spotify_offline", "spotify_error", "spotify_rate_limited",
+                                  "spotify_login_failed", "spotify_not_connected"):
+                    raise ToolError(str(e), e.code) from None
+                fallback = e.code
         if not self.reg.youtube_enabled:  # same "open media sites in my browser" permission
             raise ToolError("Opening media sites is turned off.", "youtube_off")
-        return system.spotify_open(query)
+        return {**system.spotify_open(q), "mode": "search", "reason": fallback}
+
+    def _spotify(self):
+        if self.spotify is None or not self.spotify.connected:
+            raise ToolError("Spotify is not connected. Connect it in Tools & Permissions.", "spotify_not_connected")
+        return self.spotify
+
+    def _sp_call(self, fn, *a):
+        from .spotify import SpotifyError
+
+        try:
+            return fn(*a)
+        except SpotifyError as e:
+            raise ToolError(str(e), e.code) from None
+
+    def spotify_now_playing(self) -> dict:
+        return self._sp_call(self._spotify().now_playing)
+
+    def spotify_shuffle(self, on: bool = True) -> dict:
+        return self._sp_call(self._spotify().set_shuffle, on)
+
+    def spotify_like(self) -> dict:
+        return self._sp_call(self._spotify().like_current)
 
     def gmail_open(self, browser: str = "default") -> dict:
         # Same "open websites in my browser, only when asked" permission as YouTube and Spotify.
@@ -454,8 +497,15 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
              verifies=True, category="apps", summarize=lambda a: f"close {a.get('app', '')}"),
         Tool("youtube_open", "Open YouTube search results (or the home page) in the user's browser",
              {"query": query}, d.youtube_open, verifies=True, online=True, category="online"),
-        Tool("spotify_open", "Open Spotify search results in the Spotify app or on the web",
+        Tool("spotify_open", "Play a song, artist, album, playlist or the user's Liked Songs in the Spotify app "
+             "(with a connected Spotify account; otherwise opens Spotify search results)",
              {"query": query}, d.spotify_open, verifies=True, online=True, category="online"),
+        Tool("spotify_now_playing", "Say what is playing on Spotify (connected account)", {}, d.spotify_now_playing,
+             online=True, category="online"),
+        Tool("spotify_shuffle", "Turn Spotify shuffle on or off (connected account)", {"on": {"type": "boolean"}},
+             d.spotify_shuffle, verifies=True, online=True, category="online"),
+        Tool("spotify_like", "Save the song playing on Spotify to the user's Liked Songs (connected account)", {},
+             d.spotify_like, verifies=True, online=True, category="online"),
         Tool("gmail_open", "Open Gmail (the user's inbox) in the default browser, Chrome or Edge. It only opens "
              "the page; it does not read or send email", {"browser": {"type": "string",
                                                                     "enum": ["default", *system.BROWSERS]}},

@@ -128,6 +128,32 @@ P: dict[str, dict[str, str]] = {
                 "te": "స్పాటిఫైలో వెతికాను: {query}. ప్లే చేయడానికి ఒక పాట ఎంచుకో.",
                 "hi": "स्पॉटिफ़ाई में {query} खोज दिया। चलाने के लिए कोई गाना चुनिए।"},
     "spotify_home": {"en": "Opened Spotify.", "te": "స్పాటిఫై తెరిచాను.", "hi": "स्पॉटिफ़ाई खोल दिया।"},
+    "sp_track": {"en": "Playing {title} by {artist} on Spotify.", "te": "స్పాటిఫైలో {title} ప్లే చేస్తున్నాను.",
+                 "hi": "स्पॉटिफ़ाई पर {title} चला रहा हूँ।"},
+    "sp_list": {"en": "Playing {title} on Spotify.", "te": "స్పాటిఫైలో {title} ప్లే చేస్తున్నాను.",
+                "hi": "स्पॉटिफ़ाई पर {title} चला रहा हूँ।"},
+    "sp_liked": {"en": "Playing your Liked Songs on Spotify, shuffled.",
+                 "te": "స్పాటిఫైలో నీ లైక్డ్ సాంగ్స్ షఫుల్‌లో ప్లే చేస్తున్నాను.",
+                 "hi": "स्पॉटिफ़ाई पर आपके लाइक्ड सॉन्ग्स शफ़ल में चला रहा हूँ।"},
+    "sp_resumed": {"en": "Resumed Spotify.", "te": "స్పాటిఫై మళ్ళీ మొదలుపెట్టాను.", "hi": "स्पॉटिफ़ाई फिर से चला दिया।"},
+    "sp_unconfirmed": {"en": "I asked Spotify to play {title}, but Spotify did not confirm that it is playing.",
+                       "te": "స్పాటిఫైకి {title} ప్లే చేయమని చెప్పాను, కానీ ప్లే అవుతున్నట్టు స్పాటిఫై చెప్పలేదు.",
+                       "hi": "स्पॉटिफ़ाई से {title} चलाने को कहा, पर स्पॉटिफ़ाई ने पुष्टि नहीं की कि वह चल रहा है।"},
+    "sp_search_fallback": {"en": "Spotify could not be reached, so I opened the search for {query} instead.",
+                           "te": "స్పాటిఫై అందుబాటులో లేదు, అందుకే {query} కోసం సెర్చ్ తెరిచాను.",
+                           "hi": "स्पॉटिफ़ाई से जुड़ नहीं पाया, इसलिए {query} की खोज खोल दी।"},
+    "sp_now": {"en": "On Spotify: {title} by {artist}.", "te": "స్పాటిఫైలో ఇప్పుడు: {title}.",
+               "hi": "स्पॉटिफ़ाई पर अभी: {title}।"},
+    "sp_now_paused": {"en": "Spotify is paused on {title} by {artist}.", "te": "స్పాటిఫై {title} దగ్గర ఆగి ఉంది.",
+                      "hi": "स्पॉटिफ़ाई {title} पर रुका हुआ है।"},
+    "sp_nothing": {"en": "Nothing is playing on Spotify.", "te": "స్పాటిఫైలో ఏమీ ప్లే అవ్వడం లేదు.",
+                   "hi": "स्पॉटिफ़ाई पर अभी कुछ नहीं चल रहा।"},
+    "sp_shuffle_on": {"en": "Shuffle is on in Spotify.", "te": "స్పాటిఫైలో షఫుల్ ఆన్ చేశాను.",
+                      "hi": "स्पॉटिफ़ाई में शफ़ल चालू कर दिया।"},
+    "sp_shuffle_off": {"en": "Shuffle is off in Spotify.", "te": "స్పాటిఫైలో షఫుల్ ఆఫ్ చేశాను.",
+                       "hi": "स्पॉटिफ़ाई में शफ़ल बंद कर दिया।"},
+    "sp_liked_saved": {"en": "Added {title} to your Liked Songs.", "te": "{title} ని నీ లైక్డ్ సాంగ్స్‌లో చేర్చాను.",
+                       "hi": "{title} को आपके लाइक्ड सॉन्ग्स में जोड़ दिया।"},
     "gmail": {"en": "Opened Gmail in {browser}.", "te": "{browser}\u200cలో జీమెయిల్ తెరిచాను.",
               "hi": "{browser} में जीमेल खोल दिया।"},
     "gmail_unseen": {"en": "I asked {browser} to open Gmail, but I couldn't see the page yet. Check your browser.",
@@ -284,7 +310,9 @@ ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "music_online_off"
                "bad_phone", "whatsapp_missing", "whatsapp_not_ready", "wa_no_message", "wa_no_contact", "wa_no_phone",
                "window_not_found", "window_none", "window_focus_failed", "typing_blocked", "typing_password",
                "typing_self", "typing_refused", "typing_off", "power_off", "power_nothing", "power_scheduled",
-               "power_cancel_failed", "lock_failed", "screenshot_failed", "bad_key"}
+               "power_cancel_failed", "lock_failed", "screenshot_failed", "bad_key", "spotify_premium",
+               "spotify_no_device", "spotify_not_found", "spotify_not_connected", "spotify_nothing_playing",
+               "spotify_offline", "spotify_error", "spotify_rate_limited", "spotify_login_failed"}
 
 
 def _win(res: dict, lang: str) -> str:
@@ -350,6 +378,8 @@ def phrase(tool: str, res: dict, lang: str) -> str:
             return p("close_pending", lang, app=app_name(r.get("closed", ""), lang))
         if tool == "whatsapp_send":
             return p("wa_unsent", lang)
+        if tool == "spotify_open" and r.get("mode") == "play":
+            return p("sp_unconfirmed", lang, title=r.get("title") or "it")
         if tool == "press_keys":
             k = _key_name(r.get("key", ""), r.get("label", ""), lang)
             if r.get("key") in ("copy", "cut"):
@@ -457,7 +487,25 @@ def phrase(tool: str, res: dict, lang: str) -> str:
     if tool == "news":
         return news_phrase(r, lang)
     if tool == "spotify_open":
+        if r.get("mode") == "play":
+            if r.get("kind") == "liked":
+                return p("sp_liked", lang)
+            if r.get("kind") == "resume":
+                return p("sp_resumed", lang)
+            if r.get("kind") == "track" and r.get("artist"):
+                return p("sp_track", lang, title=r["title"], artist=r["artist"])
+            return p("sp_list", lang, title=r.get("title", ""))
+        if r.get("reason") and r.get("query"):
+            return p("sp_search_fallback", lang, query=r["query"])
         return p("spotify", lang, query=r["query"]) if r.get("query") else p("spotify_home", lang)
+    if tool == "spotify_now_playing":
+        if not r.get("title"):
+            return p("sp_nothing", lang)
+        return p("sp_now" if r.get("playing") else "sp_now_paused", lang, title=r["title"], artist=r.get("artist", ""))
+    if tool == "spotify_shuffle":
+        return p("sp_shuffle_on" if r.get("shuffle") else "sp_shuffle_off", lang)
+    if tool == "spotify_like":
+        return p("sp_liked_saved", lang, title=r.get("title", ""))
     if tool == "whatsapp_send":
         return p("wa_sent", lang, name=_spoken_name(r.get("contact", ""), r.get("names") or [r.get("name", "")], lang))
     if tool == "contact_save":

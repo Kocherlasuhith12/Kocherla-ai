@@ -539,6 +539,20 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
         return None
     low = t.lower()
 
+    # Spotify, with a connected account: what's playing, shuffle, like
+    if re.search(SP_N, t, re.I) and len(t.split()) <= 10:
+        if re.search(r"\bwhat(?:'s| is)\s+(?:playing|this song|the song)\b|\bwhich song\b|\bcurrent song\b|"
+                     r"ఏ\s*పాట|ఏం\s*ప్లే|कौन\s*सा\s*गाना|क्या\s*चल\s*रहा", t, re.I):
+            return Intent("tool", "spotify_now_playing")
+        if m := re.search(r"\bshuffle\b(?:\s+(on|off))?|షఫుల్\s*(ఆన్|ఆఫ్)?|शफ़?ल\s*(ऑन|ऑफ़?|चालू|बंद)?", t, re.I):
+            word = next((g for g in m.groups() if g), "on")
+            on = word.lower() not in ("off", "ఆఫ్", "ऑफ", "ऑफ़", "बंद") and not re.search(
+                r"\b(?:turn|switch)\s+off\b|\bstop\s+shuffl|\bno\s+shuffle\b", t, re.I)
+            return Intent("tool", "spotify_shuffle", {"on": on})
+        if re.search(r"\b(?:like|save|heart)\s+(?:this|the|that)\s+(?:song|track)\b|\badd\s+(?:this|it)\s+to\s+"
+                     r"(?:my\s+)?liked\b|ఈ\s*పాట\s*లైక్|इस\s*गाने\s*को\s*लाइक", t, re.I):
+            return Intent("tool", "spotify_like")
+
     # Music Hub: favourites, playlists, downloads, shuffle/repeat, music volume (backend/music/intents.py)
     from ..music.intents import music_intent
 

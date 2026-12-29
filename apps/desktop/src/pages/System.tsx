@@ -386,6 +386,7 @@ export function ToolsPage() {
             </form>
           </div>
         )}
+        {info && <SpotifyBox />}
         {info && (
           <div className="mt-5 flex flex-wrap gap-2">
             {info.tools.map((t) => (
@@ -488,6 +489,121 @@ export function SettingsPage({ status, theme, setTheme }: { status: Status | nul
           {L('Open workbench')} ↗
         </a>
       </Section>
+    </div>
+  )
+}
+
+interface SpotifyStatus {
+  client_id_set: boolean
+  connected: boolean
+  premium: boolean | null
+  redirect_uri: string
+}
+
+/** Connect the user's own Spotify account (backend/actions/spotify.py). */
+function SpotifyBox() {
+  const L = useT()
+  const [st, setSt] = useState<SpotifyStatus | null>(null)
+  const [cid, setCid] = useState('')
+  const [err, setErr] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState(false)
+  useEffect(() => {
+    api.get<SpotifyStatus>('/api/spotify/status').then(setSt).catch((e) => setErr(e.message))
+  }, [])
+  useEffect(() => {
+    if (!waiting) return
+    const id = setInterval(() => {
+      api
+        .get<SpotifyStatus>('/api/spotify/status')
+        .then((x) => {
+          setSt(x)
+          if (x.connected) setWaiting(false)
+        })
+        .catch(() => {})
+    }, 2000)
+    const stop = setTimeout(() => setWaiting(false), 600000)
+    return () => {
+      clearInterval(id)
+      clearTimeout(stop)
+    }
+  }, [waiting])
+  const run = async (f: () => Promise<unknown>) => {
+    setErr(null)
+    try {
+      await f()
+    } catch (e) {
+      setErr((e as Error).message)
+    }
+  }
+  if (!st) return <ErrorText error={err} />
+  return (
+    <div className="mt-3 rounded-xl border border-line bg-contrast/[0.02] p-3">
+      <p className="flex items-center gap-2 text-sm">
+        {L('Spotify')} <span className="chip">{L('your account')}</span>
+        {st.connected && <span className="chip border-teal/40 text-teal">{L('connected')}</span>}
+        {st.connected && st.premium === false && <span className="chip border-saffron/40 text-saffron">{L('not Premium')}</span>}
+      </p>
+      <p className="indic mt-1 text-xs text-muted">
+        {L('“Play Believer on Spotify”, “play my liked songs on Spotify”, “what’s playing on Spotify”. KOCHERLA plays in your own Spotify app through Spotify’s official API; starting songs needs Premium (Spotify’s rule). Without connecting, it opens Spotify search instead.')}
+      </p>
+      {!st.connected && (
+        <ol className="indic mt-2 list-decimal space-y-0.5 pl-5 text-xs text-muted">
+          <li>{L('Go to developer.spotify.com/dashboard, log in, and press “Create app” (free).')}</li>
+          <li>
+            {L('Under “Redirect URIs” add exactly:')} <code className="select-all text-fg">{st.redirect_uri}</code>
+          </li>
+          <li>{L('Tick “Web API”, save, then copy the app’s Client ID here. No client secret is needed.')}</li>
+          <li>{L('Press Connect and log in with Spotify in your browser.')}</li>
+        </ol>
+      )}
+      <form
+        className="mt-2 flex flex-wrap gap-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (cid.trim())
+            void run(async () => {
+              setSt(await api.put<SpotifyStatus>('/api/spotify/client_id', { client_id: cid.trim() }))
+              setCid('')
+            })
+        }}
+      >
+        <input
+          className="input"
+          autoComplete="off"
+          placeholder={st.client_id_set ? L('Replace the saved Client ID') : L('Paste your Spotify Client ID')}
+          value={cid}
+          onChange={(e) => setCid(e.target.value)}
+          aria-label={L('Spotify Client ID')}
+        />
+        <button className="btn-ghost" disabled={!cid.trim()}>
+          {L('Save')}
+        </button>
+        {st.client_id_set && (
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() =>
+              void run(async () => {
+                await api.post('/api/spotify/connect')
+                setWaiting(true)
+              })
+            }
+          >
+            {st.connected ? L('Reconnect') : L('Connect')}
+          </button>
+        )}
+        {st.connected && (
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={() => void run(async () => setSt(await api.post<SpotifyStatus>('/api/spotify/disconnect')))}
+          >
+            {L('Disconnect')}
+          </button>
+        )}
+      </form>
+      {waiting && !st.connected && <p className="indic mt-1 text-xs text-muted">{L('Waiting for you to log in in the browser…')}</p>}
+      <ErrorText error={err} />
     </div>
   )
 }

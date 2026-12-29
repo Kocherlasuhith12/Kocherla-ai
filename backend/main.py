@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .api import music as music_api
-from .api import openai_api, rest, tool_server, voice_ws
+from .api import openai_api, rest, spotify_api, tool_server, voice_ws
 from .config import get_settings
 from .multilingual.detect import detect_language
 from .security.guard import LocalGuard
@@ -153,6 +153,8 @@ def create_app() -> FastAPI:
     app.include_router(voice_ws.router)
     app.include_router(music_api.router)
     app.include_router(music_api.ws_router)
+    app.include_router(spotify_api.router)
+    app.include_router(spotify_api.callback_router)
     app.mount("/tools-api", tool_server.app)
 
     @app.get("/health")
