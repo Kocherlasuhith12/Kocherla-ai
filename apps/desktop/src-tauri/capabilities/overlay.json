@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "The desktop overlay (#overlay) may size, show or hide itself, ask whether the main window is in view, open the main window and report the background-listening setting. Nothing else, and only for pages served by the local backend.",
+  "windows": ["overlay"],
+  "remote": { "urls": ["http://127.0.0.1:8765/*"] },
+  "permissions": [
+    "allow-overlay-layout",
+    "allow-main-visible",
+    "allow-open-main",
+    "allow-set-background"
+  ]
+}

@@ -103,7 +103,8 @@ export interface Contact {
   id: string
   name: string
   aliases: string // other names, comma-separated ("అమ్మ, Mom")
-  phone: string // digits with the country code, e.g. 919876543210
+  phone: string // digits with the country code, e.g. 919876543210 ('' when only an email is saved)
+  email?: string // for email drafts
   created_at: number
   updated_at: number
 }

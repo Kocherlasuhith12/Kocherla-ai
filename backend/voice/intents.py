@@ -75,6 +75,11 @@ def parse_intent(text: str) -> Intent | None:
     # desktop control: first, because text to type can hold any words ("type remind me at 5")
     if it := desktop_intent(text):
         return it
+    from ..actions.email_draft import email_intent
+
+    # "send an email to my boss saying ...": the local model drafts it (voice/session.py)
+    if e := email_intent(text):
+        return Intent("tool", "email_draft", e)
     if m := REMEMBER.match(t):
         return Intent("remember", args={"fact": m.group("fact").strip()})
     if m := REMEMBER_SUFFIX.match(t):

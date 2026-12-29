@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import struct
 import time
 import unicodedata
@@ -47,6 +48,8 @@ from ..actions.router import RouteContext, route
 from ..tools.registry import ToolError
 from .intents import Intent, parse_intent
 from .templates import say
+
+log = logging.getLogger("kocherla")
 
 MAX_HISTORY_TURNS = 6
 # Measured 2026-12-20: noise bursts of 0.29 s and 0.38 s were transcribed as "ఓ" and "స్ ఎ".
@@ -248,6 +251,8 @@ class VoiceSession:
         await self.emit("wake_check", heard=tr.text, matched=m.matched, score=m.score, processing_s=tr.processing_s)
         if not m.matched or self.state != "idle":
             return
+        # the score and length only: what was heard is not written to the log
+        log.info("wake phrase matched (score %.2f, %.1f s of audio)", m.score, len(audio) / SR)
         await self.emit("wake", heard=tr.text, score=m.score)
         self._warm_llm()
         if len(m.remainder.split()) >= 2:
@@ -405,6 +410,9 @@ class VoiceSession:
             await self.emit("memory_saved", memory=mem)
             await self._reply_fixed(say("remembered", lang), lang, turn, text)
             return True
+        if intent.tool == "email_draft":
+            await self._email_draft(intent.args, lang, turn, text)
+            return True
         # tool
         # in a thread: some tools (weather) wait on the network and must not block the event loop
         res = await asyncio.to_thread(self.s.tools.request, intent.tool, intent.args, "voice")
@@ -431,6 +439,51 @@ class VoiceSession:
             return True
         await self._reply_fixed(self._tool_phrase(intent.tool, res, lang), lang, turn, text)
         return True
+
+    async def _email_draft(self, args: dict, lang: str, turn: Turn, text: str) -> None:
+        """The local model drafts the email; the page shows it in an editable card whose Send
+        button opens it in Gmail for the user to send. Nothing is sent from here."""
+        import re
+
+        from ..actions import email_draft
+
+        who = email_draft.resolve_recipient(self.s.store.list_contacts(), args.get("to", ""))
+        user_name = ""
+        if self.s.memory_enabled:
+            for m in self.s.store.relevant_memories("my name is"):
+                if hit := re.search(r"(?i)\bname is ([A-Z][\w.-]+(?: [A-Z][\w.-]+)?)", m.get("text", "")):
+                    user_name = hit.group(1)
+                    break
+        msgs = [ChatMessage(r, c) for r, c in
+                email_draft.draft_prompt(who["name"], args.get("about", ""), text, user_name)]
+        opts = GenerationOptions(max_tokens=400, num_ctx=self.s.settings.num_ctx,
+                                 num_threads=self.s.settings.num_threads, temperature=0.3)
+        await self.set_state("thinking")
+        out: list[str] = []
+        self.request_id = uuid.uuid4().hex
+        try:
+            async for decision, chunk in self.s.router.stream(msgs, opts, provider=self.cfg.provider,
+                                                               model=self.cfg.model, request_id=self.request_id):
+                if chunk.text:
+                    out.append(chunk.text)
+                if chunk.done:
+                    turn.metrics.update(provider=decision.provider, model=decision.model,
+                                        llm_wall_s=(chunk.metrics or {}).get("wall_s"))
+        except InferenceError as e:
+            self.s.monitor.record_error("llm", str(e))
+            await self.emit("error", where="llm", message=str(e))
+        finally:
+            self.request_id = None
+        draft = email_draft.parse_draft("".join(out))
+        if not draft["body"]:
+            self.s.store.audit("email_draft", {"to": who["name"]}, "error", "the model gave no draft", True, "voice")
+            await self._reply_fixed(say("email_failed", lang), lang, turn, text)
+            return
+        await self.emit("email_draft", to=who["email"], name=who["name"], **draft)
+        self.s.store.audit("email_draft", {"to": who["email"] or who["name"]}, "ok",
+                           "draft shown in the card; not sent", True, "voice")
+        key = "email_ready" if who["email"] else "email_ready_noaddr"
+        await self._reply_fixed(say(key, lang, name=who["name"]), lang, turn, text)
 
     async def _auto_search(self, text: str, lang: str, turn: Turn) -> bool:
         """A question that needs current facts (autosearch.py): answer from the web, if allowed.

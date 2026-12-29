@@ -85,6 +85,7 @@ class Store:
 
         add("reminders", "kind", "TEXT DEFAULT 'reminder'")  # reminder | alarm | timer
         add("notes", "updated_at", "REAL")
+        add("contacts", "email", "TEXT DEFAULT ''")  # for email drafts; phone may then be ""
 
     def _q(self, sql: str, args: tuple = ()) -> list[dict]:
         with self._lock:
@@ -270,11 +271,11 @@ class Store:
     def delete_task(self, tid: str) -> bool:
         return self._x("DELETE FROM tasks WHERE id=?", (tid,)) > 0
 
-    # -- contacts (names and phone numbers for WhatsApp; this device only) -------------
-    def add_contact(self, name: str, phone: str, aliases: str = "") -> dict:
+    # -- contacts (names, phone numbers for WhatsApp and emails for drafts; this device only) -------------
+    def add_contact(self, name: str, phone: str, aliases: str = "", email: str = "") -> dict:
         cid, now = _id(), _now()
-        self._x("INSERT INTO contacts(id,name,aliases,phone,created_at,updated_at) VALUES(?,?,?,?,?,?)",
-                (cid, name.strip(), aliases.strip(), phone, now, now))
+        self._x("INSERT INTO contacts(id,name,aliases,phone,email,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
+                (cid, name.strip(), aliases.strip(), phone, email.strip(), now, now))
         return self.get_contact(cid)
 
     def get_contact(self, cid: str) -> dict | None:
@@ -285,8 +286,8 @@ class Store:
         return self._q("SELECT * FROM contacts ORDER BY name COLLATE NOCASE")
 
     def update_contact(self, cid: str, name: str | None = None, phone: str | None = None,
-                       aliases: str | None = None) -> dict | None:
-        for col, val in (("name", name), ("phone", phone), ("aliases", aliases)):
+                       aliases: str | None = None, email: str | None = None) -> dict | None:
+        for col, val in (("name", name), ("phone", phone), ("aliases", aliases), ("email", email)):
             if val is not None:
                 self._x(f"UPDATE contacts SET {col}=?, updated_at=? WHERE id=?",  # noqa: S608 - fixed column names
                         (val.strip(), _now(), cid))

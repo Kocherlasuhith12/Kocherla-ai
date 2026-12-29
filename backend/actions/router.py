@@ -50,7 +50,7 @@ class RouteContext:
 
 # Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
 QUERY_TOOLS = {"media_play", "youtube_open", "youtube_play", "spotify_open", "web_search", "task_add", "news",
-               "whatsapp_send", "type_text"}
+               "whatsapp_send", "type_text", "email_draft"}
 
 
 def _multi(text: str, ctx: RouteContext) -> Intent | None:

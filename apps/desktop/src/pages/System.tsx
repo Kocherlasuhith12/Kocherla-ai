@@ -116,6 +116,7 @@ interface ToolsInfo {
   auto_web_search: boolean
   typing_enabled: boolean
   power_control_enabled: boolean
+  background_wake: boolean
   search_usage: { month: string; serpapi: number; brave: number; limits: { serpapi: number; brave: number } }
 }
 type ToolsPatch = Partial<Omit<ToolsInfo, 'youtube_api_key_set' | 'serpapi_api_key_set' | 'brave_api_key_set' | 'search_usage'>> & {
@@ -340,6 +341,13 @@ export function ToolsPage() {
               {L('Shut down, restart and sleep')}
             </label>
             <p className="indic mt-1 text-xs text-muted">{L('Always asks first, and waits a minute; say “cancel shutdown” to stop it.')}</p>
+            <label className="mt-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" className="accent-teal" checked={info.background_wake} onChange={(e) => save({ background_wake: e.target.checked })} />
+              {L('Listen for “Hey Kocherla” in the background')}
+            </label>
+            <p className="indic mt-1 text-xs text-muted">
+              {L('Desktop app only. While the KOCHERLA window is minimised or closed to the tray, the microphone stays on and only the wake phrase is checked, on this computer. Saying it opens KOCHERLA at the top of the screen.')}
+            </p>
           </div>
         )}
         {info && (

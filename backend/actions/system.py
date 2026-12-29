@@ -384,24 +384,27 @@ def _title_seen(proc_names: tuple[str, ...], pattern: re.Pattern) -> bool:
     return any(pid in pids and pattern.search(title) for _, pid, title, _ in _top_windows())
 
 
-def open_gmail(browser: str = "default") -> dict:
+def open_gmail(browser: str = "default", url: str = GMAIL_URL) -> dict:
     """Open the Gmail web app (a fixed https URL) in the default browser, Chrome or Edge.
 
+    url may be a Gmail compose link (mail.google.com only; email_draft.compose_url builds it).
     It only opens the page: the browser keeps the user's own Google sign-in, and KOCHERLA
     never sees the inbox. Verification looks for a browser window whose title shows Gmail
     (or Google's sign-in page); the title itself is not stored.
     """
+    if not url.startswith(GMAIL_URL):
+        raise ActionError("only Gmail links can be opened here", "bad_args")
     if not IS_WINDOWS:
         raise ActionError("opening links is implemented for Windows only", "unsupported")
     if browser in BROWSERS:
         spec, exe = APPS[browser], resolve_app(browser)
         if exe is None:
             raise ActionError(f"{spec.label} is not installed on this computer", "app_missing")
-        subprocess.Popen([exe, GMAIL_URL], close_fds=True)  # noqa: S603 - allowlisted exe, fixed https URL, no shell
+        subprocess.Popen([exe, url], close_fds=True)  # noqa: S603 - allowlisted exe, Gmail https URL, no shell
         label, procs = spec.label, spec.processes
     else:
         exe = default_browser_exe()
-        os.startfile(GMAIL_URL)  # type: ignore[attr-defined]  # noqa: S606 - fixed https URL
+        os.startfile(url)  # type: ignore[attr-defined]  # noqa: S606 - Gmail https URL
         stem = Path(exe).stem if exe else ""
         label = {"chrome": "Chrome", "msedge": "Edge", "firefox": "Firefox", "brave": "Brave"}.get(
             stem.lower(), stem or "your browser")
@@ -414,6 +417,16 @@ def open_gmail(browser: str = "default") -> dict:
     note = ("a Gmail window is showing" if seen else
             f"{label} is running, but a Gmail window was not seen yet" if running else f"{label} was not seen running")
     return {"browser": browser, "label": label, "page_seen": seen, "verified": running, "verification": note}
+
+
+def open_mailto(url: str) -> dict:
+    """Hand a mailto: draft to the default mail app. Whether it opened cannot be checked."""
+    if not IS_WINDOWS:
+        raise ActionError("opening links is implemented for Windows only", "unsupported")
+    if not url.startswith("mailto:"):
+        raise ActionError("only mailto: links can be opened here", "bad_args")
+    os.startfile(url)  # type: ignore[attr-defined]  # noqa: S606 - mailto: link
+    return {"verified": False, "verification": "handed to the default mail app"}
 
 
 # -- WhatsApp (the user's own WhatsApp Desktop app) ------------------------------------------

@@ -1,3 +1,4 @@
+import { EmailCard, type EmailDraft } from '../components/EmailCard'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Orb } from '../components/Orb'
 import { api, type ModelInfo, type Status } from '../lib/api'
@@ -11,6 +12,7 @@ interface Line {
   lang?: string
   meta?: string
   links?: Link[]
+  email?: EmailDraft // a draft KOCHERLA wrote; shown as an editable card
 }
 
 interface Link {
@@ -126,6 +128,10 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
       }
       case 'wake':
         push({ role: 'system', text: Lr.current('Wake phrase detected (“{heard}”)', { heard: String(e.heard) }) })
+        break
+      case 'email_draft':
+        // the spoken reply that follows is appended to this line, above the card
+        push({ role: 'assistant', text: '', email: { to: e.to as string, name: e.name as string, subject: e.subject as string, body: e.body as string } })
         break
       case 'confirm_required':
         setPending({ action_id: e.action_id as string, summary: e.summary as string, risk: e.risk as string })
@@ -485,6 +491,14 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
                         </li>
                       ))}
                     </ul>
+                  )}
+                  {l.email && (
+                    <div className="mt-2 w-[min(560px,70vw)] whitespace-normal">
+                      <EmailCard
+                        draft={l.email}
+                        onClose={() => setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, email: undefined } : x)))}
+                      />
+                    </div>
                   )}
                   {l.meta && <div className={`mt-1 text-[11px] ${l.role === 'user' ? 'opacity-60' : 'text-subtle'}`}>{l.meta}</div>}
                 </div>

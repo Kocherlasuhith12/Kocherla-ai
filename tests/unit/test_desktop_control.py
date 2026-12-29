@@ -4,6 +4,7 @@ Routing, permissions, safety rules and replies only. The device functions are re
 (tests/unit/conftest.py forbids the real ones); real effects are checked by hand on the device.
 """
 import contextlib
+import json
 import zlib
 
 import pytest
@@ -274,3 +275,16 @@ def test_tool_settings_api(app_client):
     assert info["typing_enabled"] is True and info["power_control_enabled"] is True
     info = app_client.put("/api/tools/settings", json={"typing_enabled": False, "power_control_enabled": False}).json()
     assert info["typing_enabled"] is False and info["power_control_enabled"] is False
+
+
+def test_background_wake_is_off_until_turned_on(app_client):
+    # The overlay keeps the microphone open in the background, so it needs the user's yes.
+    assert app_client.get("/api/desktop/overlay").json() == {"background_wake": False}
+    assert app_client.get("/api/tools").json()["background_wake"] is False
+    info = app_client.put("/api/tools/settings", json={"background_wake": True}).json()
+    assert info["background_wake"] is True
+    assert app_client.get("/api/desktop/overlay").json() == {"background_wake": True}
+    audit = app_client.get("/api/tools/audit").json()
+    rows = audit if isinstance(audit, list) else audit.get("entries", audit.get("items", []))
+    assert any("background_wake=True" in json.dumps(r) for r in rows)
+    assert app_client.put("/api/tools/settings", json={"background_wake": False}).json()["background_wake"] is False

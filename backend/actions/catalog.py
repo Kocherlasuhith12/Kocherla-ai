@@ -166,6 +166,8 @@ class DeviceActions:
         c = self._resolve_contact(contact)
         if not message:
             raise ToolError("what should the message say?", "wa_no_message")
+        if not c.get("phone"):
+            raise ToolError(f"{c['name']} has no WhatsApp number saved", "wa_no_phone")
         res = system.whatsapp_send(c["phone"], message)
         return {"contact": contact, "name": c["name"], "names": contacts.names_of(c), "message": message, **res}
 

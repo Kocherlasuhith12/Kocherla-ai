@@ -163,6 +163,12 @@ class ToolRegistry:
         return bool(self.store.get_setting("typing_enabled", True))
 
     @property
+    def background_wake(self) -> bool:
+        """Listen for "Hey Kocherla" while the KOCHERLA window is hidden or minimised, and show the
+        overlay. Off unless the user turns it on (the microphone stays open in the background)."""
+        return bool(self.store.get_setting("background_wake", False))
+
+    @property
     def power_control_enabled(self) -> bool:
         """Shutdown, restart and sleep (each always asks first). On by default."""
         return bool(self.store.get_setting("power_control_enabled", True))

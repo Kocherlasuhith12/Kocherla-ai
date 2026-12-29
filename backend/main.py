@@ -26,6 +26,14 @@ from .services import build_services
 from .voice.templates import say
 
 log = logging.getLogger("kocherla")
+if not log.handlers:
+    # KOCHERLA's own notes ("wake phrase matched", "music library: ...") go to the same console /
+    # backend.log as the server's lines; without a handler Python drops INFO messages.
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("%(levelname)s:     kocherla: %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
+    log.propagate = False
 
 
 def _ui_dist() -> Path:

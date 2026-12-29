@@ -33,7 +33,29 @@ once.
 - **Typing.** Use the text box under the orb. Typed replies are shown and spoken in the same
   way.
 - **Turn off.** Press *Turn off microphone*. The microphone is never used in the background
-  when the assistant is off.
+  when the assistant is off, unless you turn on background listening (below).
+
+### "Hey Kocherla" from anywhere on the desktop (desktop app only)
+
+Turn on **Tools & Permissions → Desktop control → Listen for "Hey Kocherla" in the
+background**. It is off by default. While it is on:
+
+- Closing the KOCHERLA window hides it to the **tray** (the icon by the clock) instead of
+  quitting. Click the tray icon to open it again, or right-click it and choose **Quit KOCHERLA**.
+- While the window is minimised or in the tray, the microphone stays on and only listens for
+  the wake phrase, on this computer. Windows shows its own microphone icon in the taskbar
+  while it does, and the tray tooltip says *listening for "Hey Kocherla"*.
+- A small dark pill hangs from the top centre of the screen while it listens. Click it to type.
+- Saying *"Hey Kocherla"* drops the pill down into a card: what you said in a bubble, the
+  answer under it, and a box to type in. It folds back up 8 seconds after the conversation
+  goes quiet. Press **Esc** or the stop button to fold it at once. The small orb at the top
+  left opens the full KOCHERLA window.
+- **Hold Ctrl+Alt to speak**, then let go. This works whenever the desktop app is running,
+  even with background listening off. The microphone is open only while you hold the keys and
+  for the follow-up after the answer. Ctrl+Alt shortcuts that use another key (and AltGr
+  letters) do not start it.
+- While the main window is open on screen, the overlay does not listen. Use the main window's
+  microphone button instead, so the two never listen at once.
 
 ### Languages
 
@@ -80,6 +102,18 @@ names of tools and models stay in English.
 Anything that opens apps or files, or moves files, asks first, e.g. *"Open Notepad?"*. Answer
 **yes** or **no**, in any of the three languages, or click the buttons. If you do nothing for
 2 minutes, the request is cancelled.
+
+## Email drafts
+
+Say *"Send an email to my boss saying I can't come to work because I'm sick"*. Telugu
+(*"బాస్ కి మెయిల్ పంపు …"*) and Hindi (*"बॉस को ईमेल भेजो कि …"*) work too. The local model
+writes it, in English unless you ask for a Telugu or Hindi email. The draft appears as a card,
+in the overlay or the main window:
+
+- **To** comes from the contact's email on the **Contacts** page. If none is saved, type it in.
+- Every field can be edited, and the copy buttons copy the subject or the body.
+- **Send** opens the draft in Gmail in your browser, signed in as you. Check it and press
+  Send in Gmail. KOCHERLA does not send email itself and never says an email was sent.
 
 ## Reminders, notes, routines and music
 

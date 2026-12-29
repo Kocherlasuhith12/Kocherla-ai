@@ -307,6 +307,7 @@ async def tools(request: Request):
             "serpapi_api_key_set": bool(t.serpapi_api_key), "brave_api_key_set": bool(t.brave_api_key),
             "auto_web_search": t.auto_web_search,
             "typing_enabled": t.typing_enabled, "power_control_enabled": t.power_control_enabled,
+            "background_wake": t.background_wake,
             "search_usage": {**t.search_usage(), "limits": {"serpapi": s.settings.serpapi_monthly_limit,
                                                             "brave": s.settings.brave_monthly_limit}}}
 
@@ -358,6 +359,7 @@ class ToolSettings(BaseModel):
     auto_web_search: bool | None = None
     typing_enabled: bool | None = None
     power_control_enabled: bool | None = None
+    background_wake: bool | None = None
 
 
 @router.put("/tools/settings")
@@ -417,6 +419,9 @@ async def tool_settings(request: Request, body: ToolSettings):
         if val is not None:
             s.store.set_setting(field, val)
             s.store.audit(tool, {}, "setting", f"{field}={val}", True, "ui")
+    if body.background_wake is not None:
+        s.store.set_setting("background_wake", body.background_wake)
+        s.store.audit("background_wake", {}, "setting", f"background_wake={body.background_wake}", True, "ui")
     if body.music_folders is not None:
         folders = []
         for f in body.music_folders:
@@ -430,6 +435,48 @@ async def tool_settings(request: Request, body: ToolSettings):
         if s.media:
             await asyncio.to_thread(s.media.library.scan)
     return await tools(request)
+
+
+@router.get("/desktop/overlay")
+async def desktop_overlay(request: Request):
+    """Light read for the desktop overlay, which checks it every few seconds."""
+    return {"background_wake": svc(request).tools.background_wake}
+
+
+class EmailCompose(BaseModel):
+    to: str = ""
+    subject: str = ""
+    body: str
+    app: str = "gmail"  # gmail | mail (the default mail app)
+
+
+@router.post("/email/compose")
+async def email_compose(request: Request, body: EmailCompose):
+    """Open a draft in Gmail (or the mail app) for the user to check and send themselves.
+    Called by the draft card's Send button. Nothing is sent from here."""
+    from ..actions import contacts, email_draft, system as device_sys
+
+    s = svc(request)
+    if body.app not in ("gmail", "mail"):
+        raise HTTPException(400, "app must be gmail or mail")
+    try:
+        to = email_draft.normalise_email(body.to) if body.to.strip() else ""
+    except contacts.ContactError as e:
+        raise HTTPException(400, str(e)) from None
+    subject, text = body.subject.strip()[:email_draft.MAX_SUBJECT], body.body.strip()
+    if not text or len(text) > email_draft.MAX_BODY:
+        raise HTTPException(400, f"the email needs 1 to {email_draft.MAX_BODY} characters")
+    url = email_draft.compose_url(to, subject, text, body.app)
+    try:
+        res = await asyncio.to_thread(device_sys.open_gmail, "default", url) if body.app == "gmail" else \
+            await asyncio.to_thread(device_sys.open_mailto, url)
+    except device_sys.ActionError as e:
+        s.store.audit("email_compose", {"to": to}, "error", str(e), True, "ui")
+        raise HTTPException(400, str(e)) from None
+    # the address only: the subject and body are the user's own words and stay out of the log
+    s.store.audit("email_compose", {"to": to, "app": body.app}, "ok" if res.get("verified") else "unverified",
+                  "opened for the user to send; " + res.get("verification", ""), True, "ui")
+    return res
 
 
 # -- tasks (local to-do list) ------------------------------------------------------------------------
@@ -479,25 +526,30 @@ async def delete_task(request: Request, tid: str):
 # -- contacts (for WhatsApp; this device only) ---------------------------------------------------------
 class ContactIn(BaseModel):
     name: str
-    phone: str
+    phone: str = ""  # a contact needs a phone number or an email address
     aliases: str = ""
+    email: str = ""
 
 
 class ContactPatch(BaseModel):
     name: str | None = None
     phone: str | None = None
     aliases: str | None = None
+    email: str | None = None  # "" removes it
 
 
-def _contact_fields(name: str | None, phone: str | None, aliases: str | None) -> dict:
+def _contact_fields(name: str | None, phone: str | None, aliases: str | None, email: str | None = None) -> dict:
     from ..actions import contacts
+    from ..actions.email_draft import normalise_email
 
     out: dict = {}
     try:
         if name is not None:
             out["name"] = contacts.clean_name(name)
         if phone is not None:
-            out["phone"] = contacts.normalise_phone(phone)
+            out["phone"] = contacts.normalise_phone(phone) if phone.strip() else ""
+        if email is not None:
+            out["email"] = normalise_email(email) if email.strip() else ""
     except contacts.ContactError as e:
         raise HTTPException(400, str(e)) from None
     if aliases is not None:
@@ -515,9 +567,11 @@ async def list_contacts(request: Request):
 
 @router.post("/contacts")
 async def add_contact(request: Request, body: ContactIn):
-    f = _contact_fields(body.name, body.phone, body.aliases)
+    f = _contact_fields(body.name, body.phone, body.aliases, body.email)
+    if not f["phone"] and not f["email"]:
+        raise HTTPException(400, "a contact needs a phone number or an email address")
     store = svc(request).store
-    c = store.add_contact(f["name"], f["phone"], f.get("aliases", ""))
+    c = store.add_contact(f["name"], f["phone"], f.get("aliases", ""), f["email"])
     store.audit("contact_save", {"name": c["name"]}, "ok", "added from the Contacts page", True, "ui")
     return c
 
@@ -527,7 +581,10 @@ async def update_contact(request: Request, cid: str, body: ContactPatch):
     store = svc(request).store
     if store.get_contact(cid) is None:
         raise HTTPException(404, "no such contact")
-    f = _contact_fields(body.name, body.phone, body.aliases)
+    f = _contact_fields(body.name, body.phone, body.aliases, body.email)
+    old = store.get_contact(cid)
+    if not f.get("phone", old["phone"]) and not f.get("email", old.get("email") or ""):
+        raise HTTPException(400, "a contact needs a phone number or an email address")
     c = store.update_contact(cid, **f)
     store.audit("contact_save", {"name": c["name"]}, "ok", "edited on the Contacts page", True, "ui")
     return c

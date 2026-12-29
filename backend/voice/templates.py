@@ -155,6 +155,18 @@ T: dict[str, dict[str, str]] = {
                             "I'll be late.",
                       "te": "మెసేజ్‌లో ఏం రాయాలి? మొత్తం ఒకేసారి చెప్పు, ఉదాహరణకు: అమ్మకి వాట్సాప్‌లో నేను లేట్ అవుతాను అని పంపు.",
                       "hi": "मैसेज में क्या लिखना है? पूरा एक साथ बोलिए, जैसे: मम्मी को व्हाट्सएप पर भेजो कि मैं लेट हो जाऊँगा।"},
+    "wa_no_phone": {"en": "There is no WhatsApp number saved for that contact, so nothing was sent. Add it on the Contacts page.",
+                    "te": "ఆ కాంటాక్ట్‌కి వాట్సాప్ నంబర్ సేవ్ చేయలేదు, అందుకే ఏమీ పంపలేదు. కాంటాక్ట్స్ పేజీలో జోడించండి.",
+                    "hi": "उस संपर्क का WhatsApp नंबर सहेजा नहीं है, इसलिए कुछ नहीं भेजा। Contacts पेज पर जोड़िए।"},
+    "email_ready": {"en": "Here's a draft to {name}. Check it, then press Send to open it in Gmail.",
+                    "te": "{name} కి డ్రాఫ్ట్ సిద్ధం. చూసి, Gmail లో తెరవడానికి Send నొక్కండి.",
+                    "hi": "{name} के लिए ड्राफ़्ट तैयार है। देख लीजिए, फिर Gmail में खोलने के लिए Send दबाइए।"},
+    "email_ready_noaddr": {"en": "Here's a draft to {name}. I don't have their email address, so type it in the To box, then press Send.",
+                           "te": "{name} కి డ్రాఫ్ట్ సిద్ధం. వారి ఈమెయిల్ నా దగ్గర లేదు, To లో టైప్ చేసి Send నొక్కండి.",
+                           "hi": "{name} के लिए ड्राफ़्ट तैयार है। उनका ईमेल मेरे पास नहीं है, To में लिखकर Send दबाइए।"},
+    "email_failed": {"en": "I couldn't write the draft just now. Please try again.",
+                     "te": "ఇప్పుడు డ్రాఫ్ట్ రాయలేకపోయాను. మళ్ళీ ప్రయత్నించండి.",
+                     "hi": "अभी ड्राफ़्ट नहीं लिख पाया। फिर से कोशिश कीजिए।"},
     "wa_no_contact": {"en": "I didn't catch who to send it to, so nothing was sent. Say the name as saved in "
                             "Contacts, like: send hi to Amma on WhatsApp.",
                       "te": "ఎవరికి పంపాలో నాకు అర్థం కాలేదు, అందుకే ఏమీ పంపలేదు. కాంటాక్ట్స్‌లో ఉన్న పేరు చెప్పు, "

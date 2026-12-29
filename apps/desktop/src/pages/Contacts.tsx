@@ -3,8 +3,8 @@ import { api, type Contact } from '../lib/api'
 import { useT } from '../lib/i18n'
 import { Empty, ErrorText, Section } from '../components/ui'
 
-type Draft = { name: string; phone: string; aliases: string }
-const blank: Draft = { name: '', phone: '', aliases: '' }
+type Draft = { name: string; phone: string; aliases: string; email: string }
+const blank: Draft = { name: '', phone: '', aliases: '', email: '' }
 
 /** People KOCHERLA can message on WhatsApp. Stored only on this device. */
 export function ContactsPage() {
@@ -47,6 +47,15 @@ export function ContactsPage() {
         onChange={(e) => set({ ...d, aliases: e.target.value })}
         aria-label={`${label}: ${L('Other names')}`}
       />
+      <input
+        className="input font-mono sm:col-span-2"
+        placeholder={L('Email, for email drafts (optional)')}
+        type="email"
+        maxLength={254}
+        value={d.email}
+        onChange={(e) => set({ ...d, email: e.target.value })}
+        aria-label={`${label}: ${L('Email')}`}
+      />
     </div>
   )
 
@@ -60,10 +69,10 @@ export function ContactsPage() {
           </button>
           <button
             className="btn-primary text-xs"
-            disabled={!editing.name.trim() || !editing.phone.trim()}
+            disabled={!editing.name.trim() || (!editing.phone.trim() && !editing.email.trim())}
             onClick={() =>
               run(async () => {
-                await api.patch(`/api/contacts/${c.id}`, { name: editing.name, phone: editing.phone, aliases: editing.aliases })
+                await api.patch(`/api/contacts/${c.id}`, { name: editing.name, phone: editing.phone, aliases: editing.aliases, email: editing.email })
                 setEditing(null)
               })
             }
@@ -82,10 +91,12 @@ export function ContactsPage() {
             {c.name}
             {c.aliases && <span className="indic text-muted"> · {c.aliases}</span>}
           </p>
-          <p className="font-mono text-[11px] text-subtle">{fmtPhone(c.phone)}</p>
+          <p className="font-mono text-[11px] text-subtle">
+            {[c.phone && fmtPhone(c.phone), c.email].filter(Boolean).join(' · ')}
+          </p>
         </div>
         <div className="flex shrink-0 gap-1 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">
-          <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => setEditing({ id: c.id, name: c.name, phone: `+${c.phone}`, aliases: c.aliases })}>
+          <button className="btn-ghost !px-2 !py-1 text-xs" onClick={() => setEditing({ id: c.id, name: c.name, phone: c.phone ? `+${c.phone}` : '', aliases: c.aliases, email: c.email ?? '' })}>
             {L('Edit')}
           </button>
           <button className="btn-danger !px-2 !py-1 text-xs" onClick={() => confirm(L('Delete {name}?', { name: c.name })) && run(() => api.del(`/api/contacts/${c.id}`))}>
@@ -107,13 +118,13 @@ export function ContactsPage() {
           className="mb-4 space-y-2"
           onSubmit={(e) => {
             e.preventDefault()
-            if (draft.name.trim() && draft.phone.trim()) void run(() => api.post('/api/contacts', draft)).then((ok) => ok && setDraft(blank))
+            if (draft.name.trim() && (draft.phone.trim() || draft.email.trim())) void run(() => api.post('/api/contacts', draft)).then((ok) => ok && setDraft(blank))
           }}
         >
           {fields(draft, setDraft, L('New contact'))}
           <div className="flex items-center justify-between gap-2">
             <p className="indic text-[11px] text-subtle">{L('A 10-digit number gets +91. For other countries, start with + and the country code.')}</p>
-            <button className="btn-primary shrink-0" disabled={!draft.name.trim() || !draft.phone.trim()}>
+            <button className="btn-primary shrink-0" disabled={!draft.name.trim() || (!draft.phone.trim() && !draft.email.trim())}>
               {L('Add contact')}
             </button>
           </div>

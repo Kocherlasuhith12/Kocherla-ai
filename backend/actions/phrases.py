@@ -281,7 +281,7 @@ ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "music_online_off"
                "youtube_off", "bad_args", "routine_unknown", "unsupported", "brightness_unsupported", "websearch_off",
                "websearch_offline", "websearch_empty", "youtube_not_found", "task_empty", "task_not_found",
                "news_off", "news_offline", "news_empty", "sites_off", "contact_not_found", "contact_ambiguous",
-               "bad_phone", "whatsapp_missing", "whatsapp_not_ready", "wa_no_message", "wa_no_contact",
+               "bad_phone", "whatsapp_missing", "whatsapp_not_ready", "wa_no_message", "wa_no_contact", "wa_no_phone",
                "window_not_found", "window_none", "window_focus_failed", "typing_blocked", "typing_password",
                "typing_self", "typing_refused", "typing_off", "power_off", "power_nothing", "power_scheduled",
                "power_cancel_failed", "lock_failed", "screenshot_failed", "bad_key"}

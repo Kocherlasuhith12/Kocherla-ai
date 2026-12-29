@@ -1,0 +1,392 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { api } from '../lib/api'
+import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
+import { EmailCard, type EmailDraft } from '../components/EmailCard'
+
+// The desktop overlay (#overlay), in its own transparent, always-on-top window at the top centre
+// of the screen. The desktop app sizes that window to whatever this page shows:
+//   hidden  - nothing (background listening off, nothing going on)
+//   notch   - a small pill hanging from the top edge while it listens for "Hey Kocherla"
+//             (it doubles as the "microphone is on" indicator)
+//   open    - the card: what you said, the answer, and a box to type in
+// It listens for the wake phrase only while "Listen for Hey Kocherla in the background" is on and
+// the main KOCHERLA window is hidden or minimised. Holding Ctrl+Alt (watched by the desktop app)
+// is push-to-talk at any time. In an ordinary browser tab it shows the card and never opens the mic.
+
+type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
+const tauri = (window as unknown as { __TAURI_INTERNALS__?: { invoke: Invoke } }).__TAURI_INTERNALS__
+const invoke: Invoke = (cmd, args) => (tauri ? tauri.invoke(cmd, args) : Promise.resolve(null))
+
+const HIDE_AFTER_MS = 8000
+const POLL_MS = 3000
+const BARS = [0.55, 0.85, 1, 0.8, 0.6]
+
+declare global {
+  interface Window {
+    __kocherlaPtt?: (down: boolean) => void
+  }
+}
+
+/** The small orange, red and black orb. */
+function FireDot({ size = 18, busy = false }: { size?: number; busy?: boolean }) {
+  return (
+    <span
+      className={`inline-block shrink-0 rounded-full ${busy ? 'animate-pulse' : ''}`}
+      style={{
+        width: size,
+        height: size,
+        background:
+          'radial-gradient(circle at 35% 30%, #ffb15c 0%, #ff7a1a 22%, #e11d2a 52%, #2a0505 82%, #000 100%)',
+        boxShadow: '0 0 10px rgb(255 122 26 / 0.55)',
+      }}
+    />
+  )
+}
+
+export function Overlay() {
+  const [state, setState] = useState<VoiceState>('off')
+  const [micOn, setMicOn] = useState(false)
+  const [background, setBackground] = useState(false)
+  const [open, setOpen] = useState(!tauri)
+  const [heard, setHeard] = useState('')
+  const [reply, setReply] = useState('')
+  const [confirm, setConfirm] = useState<string | null>(null)
+  const [typed, setTyped] = useState('')
+  const [draft, setDraft] = useState<EmailDraft | null>(null)
+  const draftRef = useRef(draft)
+  const client = useRef<VoiceClient | null>(null)
+  const openRef = useRef(open)
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const bars = useRef<(HTMLSpanElement | null)[]>([])
+  const level = useRef(0)
+  const live = useRef({ state })
+  const ptt = useRef({ want: false, started: false })
+
+  useEffect(() => {
+    openRef.current = open
+    draftRef.current = draft
+    live.current = { state }
+  })
+
+  // A see-through page on the dark palette, whatever theme the main window uses.
+  useEffect(() => {
+    document.documentElement.classList.add('dark')
+    for (const el of [document.documentElement, document.body]) {
+      el.style.background = 'transparent'
+      el.style.margin = '0'
+      el.style.overflow = 'hidden'
+    }
+    document.title = 'KOCHERLA AI overlay'
+  }, [])
+
+  const cancelHide = () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current)
+    hideTimer.current = null
+  }
+
+  const collapse = useCallback(() => {
+    cancelHide()
+    if (!tauri) return
+    setOpen(false)
+    setConfirm(null)
+    setTyped('')
+    setDraft(null)
+  }, [])
+
+  const scheduleHide = useCallback(() => {
+    cancelHide()
+    hideTimer.current = setTimeout(() => {
+      // keep it open while the user is typing in it, or has a draft to check
+      if (document.activeElement === input.current && input.current?.value) return
+      if (draftRef.current) return
+      collapse()
+    }, HIDE_AFTER_MS)
+  }, [collapse])
+
+  const expand = () => {
+    cancelHide()
+    setOpen(true)
+  }
+
+  const onEvent = useCallback(
+    (e: VoiceEvent) => {
+      switch (e.type) {
+        case 'state': {
+          const s = e.state as VoiceState
+          setState(s)
+          if (s === 'idle') {
+            if (openRef.current) scheduleHide()
+          } else if (s !== 'off') cancelHide()
+          break
+        }
+        case 'wake':
+          // Only open the card: what it shows (an email draft above all) stays until a new
+          // request replaces it, so a stray wake (a TV, a word that sounds alike) wipes nothing.
+          expand()
+          break
+        case 'transcript':
+          setHeard(e.text as string)
+          setReply('')
+          setDraft(null)
+          setConfirm(null)
+          expand()
+          break
+        case 'assistant_delta':
+          setReply((r) => r + (e.text as string))
+          break
+        case 'email_draft':
+          setDraft({ to: e.to as string, name: e.name as string, subject: e.subject as string, body: e.body as string })
+          expand()
+          break
+        case 'confirm_required':
+          setConfirm(e.summary as string)
+          break
+        case 'tool': {
+          const r = e.result as { status: string }
+          if (r.status !== 'needs_confirmation') setConfirm(null)
+          break
+        }
+        case 'connected':
+          setState('idle')
+          client.current?.configure({ wake_enabled: true })
+          break
+        case 'disconnected':
+          setState('off')
+          break
+      }
+    },
+    [scheduleHide],
+  )
+
+  useEffect(() => {
+    const c = new VoiceClient({ onEvent, onLevel: (v) => (level.current = v), onMicChange: setMicOn })
+    client.current = c
+    c.connect().catch(() => {})
+    if (!tauri) return () => c.close()
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout>
+    // Listen for the wake phrase only while the user allows it and the main window is out of the
+    // way (the main window has its own microphone button, so the two never listen at once).
+    const tick = async () => {
+      try {
+        const [cfg, mainVisible] = await Promise.all([
+          api.get<{ background_wake: boolean }>('/api/desktop/overlay'),
+          invoke('main_visible'),
+        ])
+        setBackground(cfg.background_wake)
+        await invoke('set_background', { on: cfg.background_wake })
+        const want = cfg.background_wake && mainVisible === false
+        if (want && !c.micOn) {
+          await c.startMic()
+          c.configure({ wake_enabled: true })
+        } else if (!want && c.micOn && !openRef.current && !ptt.current.want) {
+          c.stopMic()
+        }
+      } catch {
+        // backend restarting or microphone unavailable: try again on the next tick
+      }
+      if (!stopped) timer = setTimeout(tick, POLL_MS)
+    }
+    void tick()
+
+    // Hold Ctrl+Alt to talk: the desktop app calls this on press and on release.
+    window.__kocherlaPtt = (down: boolean) => {
+      const p = ptt.current
+      if (down) {
+        p.want = true
+        expand()
+        void (async () => {
+          try {
+            if (!c.micOn) {
+              await c.startMic()
+              c.configure({ wake_enabled: true })
+            }
+            if (p.want && !p.started) {
+              p.started = true
+              c.pttStart()
+            }
+          } catch {
+            p.want = false
+          }
+        })()
+      } else {
+        p.want = false
+        if (p.started) {
+          p.started = false
+          c.pttEnd()
+        }
+      }
+    }
+    return () => {
+      stopped = true
+      clearTimeout(timer)
+      delete window.__kocherlaPtt
+      c.close()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onEvent])
+
+  // Voice bars in the pill: the mic while listening, the answer's voice while speaking.
+  useEffect(() => {
+    let raf = 0
+    let smooth = 0
+    const frame = (now: number) => {
+      const s = live.current.state
+      const raw =
+        s === 'listening' || ptt.current.started
+          ? Math.min(1, level.current * 7)
+          : s === 'speaking'
+            ? Math.min(1, (client.current?.outputLevel() ?? 0) * 6)
+            : s === 'thinking'
+              ? 0.35 + 0.25 * Math.sin(now / 160)
+              : 0
+      smooth += (raw - smooth) * 0.25
+      BARS.forEach((k, i) => {
+        const wobble = 0.5 + 0.5 * Math.sin(now / 140 + i * 1.3)
+        const h = 4 + 12 * k * Math.max(0.12, smooth * (0.6 + 0.4 * wobble))
+        bars.current[i]?.style.setProperty('height', `${h.toFixed(1)}px`)
+      })
+      raf = requestAnimationFrame(frame)
+    }
+    raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+
+  const mode: 'hidden' | 'notch' | 'open' = open ? 'open' : micOn && background ? 'notch' : 'hidden'
+
+  // Tell the desktop app how big the window must be (it centres it at the top of the screen).
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const send = () => {
+      const r = el.getBoundingClientRect()
+      void invoke('overlay_layout', { width: Math.ceil(r.width), height: Math.ceil(r.height), visible: mode !== 'hidden' })
+    }
+    send()
+    const ro = new ResizeObserver(send)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [mode])
+
+  useEffect(() => {
+    if (open) setTimeout(() => input.current?.scrollIntoView({ block: 'nearest' }), 0)
+  }, [open])
+
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      client.current?.interrupt()
+      collapse()
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [collapse])
+
+  const stop = () => {
+    client.current?.interrupt()
+    collapse()
+  }
+
+  const openApp = () => {
+    collapse()
+    void invoke('open_main')
+  }
+
+  const send = () => {
+    const text = typed.trim()
+    if (!text) return
+    setTyped('')
+    setHeard(text)
+    setReply('')
+    cancelHide()
+    client.current?.sendText(text)
+  }
+
+  const busy = state === 'listening' || state === 'thinking' || state === 'speaking'
+
+  if (mode !== 'open') {
+    return (
+      <div ref={box} className="inline-block">
+        {mode === 'notch' && (
+          <button
+            onClick={() => {
+              expand()
+              setTimeout(() => input.current?.focus(), 50)
+            }}
+            title="KOCHERLA is listening for “Hey Kocherla”"
+            className="flex h-[38px] w-[200px] items-center justify-center gap-3 rounded-b-2xl border border-t-0 border-line bg-canvas"
+          >
+            <FireDot size={14} />
+            <span className="flex h-4 items-center gap-[3px]">
+              {BARS.map((_, i) => (
+                <span key={i} ref={(el) => { bars.current[i] = el }} className="w-[3px] rounded-full bg-saffron" style={{ height: 4 }} />
+              ))}
+            </span>
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div ref={box} className="inline-block">
+      <div className="w-[600px] rounded-b-[28px] border border-t-0 border-line bg-canvas px-5 pb-5 pt-3 text-fg shadow-2xl">
+        <div className="flex items-center justify-between">
+          <button onClick={openApp} title="Open KOCHERLA" className="grid size-8 place-items-center rounded-full hover:bg-contrast/10">
+            <FireDot size={20} busy={state === 'thinking'} />
+          </button>
+          <span className="flex h-4 items-center gap-[3px]">
+            {BARS.map((_, i) => (
+              <span key={i} ref={(el) => { bars.current[i] = el }} className="w-[3px] rounded-full bg-saffron" style={{ height: 4 }} />
+            ))}
+          </span>
+          <button onClick={stop} title="Stop (Esc)" aria-label="Stop" className="grid size-8 place-items-center rounded-full hover:bg-contrast/10">
+            <span className="size-3 rounded-[3px] bg-fg/80" />
+          </button>
+        </div>
+
+        {heard && (
+          <p className="mt-3 rounded-2xl bg-contrast/[0.07] px-4 py-3 text-[15px] font-medium leading-snug">{heard}</p>
+        )}
+        {draft && (
+          <div className="mt-4">
+            <EmailCard key={draft.subject + draft.body} draft={draft} onClose={() => setDraft(null)} />
+          </div>
+        )}
+        {(reply || (busy && heard)) && (
+          <p className="mt-4 max-h-[340px] overflow-y-auto whitespace-pre-wrap px-1 text-[15px] leading-relaxed">
+            {reply || <span className="text-muted">…</span>}
+          </p>
+        )}
+        {confirm && <p className="mt-3 px-1 text-sm font-medium text-saffron">{confirm}</p>}
+
+        <form
+          className="relative mt-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            send()
+          }}
+        >
+          <input
+            ref={input}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            onFocus={cancelHide}
+            className="w-full bg-transparent px-1 py-1 text-[15px] text-fg outline-none"
+            aria-label="Type a message"
+          />
+          {!typed && (
+            <span className="pointer-events-none absolute inset-y-0 left-1 flex items-center gap-1.5 text-[15px] text-muted">
+              Type or hold
+              <kbd className="rounded-md bg-contrast/10 px-1.5 py-0.5 text-[11px] font-medium text-fg/80">ctrl</kbd>
+              <kbd className="rounded-md bg-contrast/10 px-1.5 py-0.5 text-[11px] font-medium text-fg/80">alt</kbd>
+              to speak
+            </span>
+          )}
+        </form>
+      </div>
+    </div>
+  )
+}

@@ -3,9 +3,18 @@
 //! It starts the local backend (unless one is already running): the frozen kocherla-backend.exe
 //! installed with the app, or, in a development build, `python -m backend` in the project folder.
 //! It shows a splash screen until the backend answers on http://127.0.0.1:8765/health, then opens the
-//! interface that the backend serves. The page gets no Tauri API: there are no commands and no
-//! capabilities, so it runs exactly as it does in a browser, behind the backend's own guard.
-//! When the window closes, a backend this app started is stopped; one started by hand is left alone.
+//! interface that the backend serves. The main page gets no Tauri API, so it runs exactly as it does
+//! in a browser, behind the backend's own guard.
+//!
+//! A second window ("overlay": transparent, always on top, at the top centre of the screen) shows
+//! the page's #overlay view: a small pill while it listens for "Hey Kocherla", a card with the
+//! conversation when it is talking. Only that window, and only for pages from
+//! http://127.0.0.1:8765, may call four commands (capabilities/overlay.json): size, show or hide
+//! itself, report whether the main window is in view, open the main window, and say whether
+//! background listening is on. Holding Ctrl+Alt is push-to-talk (watch_hold_to_talk). With background
+//! listening on (a setting in Tools & Permissions, off by default), closing the main window hides
+//! it to the tray instead of quitting; Quit in the tray menu ends the app.
+//! When the app ends, a backend this app started is stopped; one started by hand is left alone.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::fs::{self, File};
@@ -13,14 +22,27 @@ use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 const ADDR: &str = "127.0.0.1:8765";
 const UI_URL: &str = "http://127.0.0.1:8765/";
+const OVERLAY_URL: &str = "http://127.0.0.1:8765/#overlay";
 const START_TIMEOUT: Duration = Duration::from_secs(120);
+/// The same for every window (WebView2 needs that). Tauri's defaults, plus: the assistant's voice may
+/// play without a click (the overlay answers when no one has clicked it), and a hidden or covered
+/// window keeps its timers and audio running, so the wake phrase is heard while it waits.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling \
+--disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+
+/// Background listening, as the overlay last reported the user's setting.
+static BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -146,6 +168,117 @@ fn stop_backend(mut child: Child) {
     let _ = child.wait();
 }
 
+fn open_main_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+// -- commands for the overlay window only (see capabilities/overlay.json) ------------------------
+
+#[cfg(windows)]
+#[link(name = "user32")]
+extern "system" {
+    fn GetAsyncKeyState(vkey: i32) -> i16;
+    fn ShowWindow(hwnd: isize, cmd: i32) -> i32;
+}
+
+/// Size the overlay to what its page shows and put it at the top centre of the main screen.
+/// Showing it never takes the keyboard focus from the app you are using.
+#[tauri::command]
+fn overlay_layout(app: AppHandle, width: f64, height: f64, visible: bool) {
+    let Some(w) = app.get_webview_window("overlay") else { return };
+    if !visible || width < 1.0 || height < 1.0 {
+        let _ = w.hide();
+        return;
+    }
+    let (width, height) = (width.min(900.0), height.min(1000.0));
+    if let Ok(Some(m)) = w.primary_monitor() {
+        let scale = m.scale_factor();
+        let (pw, ph) = ((width * scale).round() as i32, (height * scale).round() as i32);
+        let x = m.position().x + (m.size().width as i32 - pw) / 2;
+        let _ = w.set_size(tauri::PhysicalSize::new(pw as u32, ph as u32));
+        let _ = w.set_position(tauri::PhysicalPosition::new(x, m.position().y));
+    }
+    let _ = w.set_always_on_top(true);
+    if !w.is_visible().unwrap_or(false) {
+        #[cfg(windows)]
+        if let Ok(h) = w.hwnd() {
+            unsafe { ShowWindow(h.0 as isize, 4) }; // SW_SHOWNOACTIVATE
+            return;
+        }
+        let _ = w.show();
+    }
+}
+
+#[cfg(windows)]
+fn key_down(vk: i32) -> bool {
+    unsafe { (GetAsyncKeyState(vk) as u16) & 0x8000 != 0 }
+}
+
+/// Hold Ctrl+Alt (and nothing else) for a moment to talk; let go to finish. Only those two keys
+/// are watched; while they are down it checks whether any other key is too, so shortcuts such as
+/// Ctrl+Alt+Del or AltGr letters never start it. Nothing is recorded or stored.
+#[cfg(windows)]
+fn watch_hold_to_talk(app: AppHandle) {
+    const VK_SHIFT: i32 = 0x10;
+    const VK_CONTROL: i32 = 0x11;
+    const VK_MENU: i32 = 0x12;
+    let other = || (0x01..=0xFE).filter(|vk| !matches!(*vk, VK_SHIFT | VK_CONTROL | VK_MENU | 0xA0..=0xA5)).any(key_down);
+    let tell = |down: bool| {
+        if let Some(w) = app.get_webview_window("overlay") {
+            let _ = w.eval(&format!("window.__kocherlaPtt && window.__kocherlaPtt({down})"));
+        }
+    };
+    let mut since: Option<Instant> = None;
+    let mut active = false;
+    loop {
+        std::thread::sleep(Duration::from_millis(25));
+        let mods = key_down(VK_CONTROL) && key_down(VK_MENU);
+        if active {
+            if !mods {
+                active = false;
+                tell(false);
+            }
+            continue;
+        }
+        if mods && !other() {
+            if since.get_or_insert_with(Instant::now).elapsed() >= Duration::from_millis(350) {
+                since = None;
+                active = true;
+                tell(true);
+            }
+        } else {
+            since = None;
+        }
+    }
+}
+
+/// True when the main window is on screen (shown and not minimised).
+#[tauri::command]
+fn main_visible(app: AppHandle) -> bool {
+    app.get_webview_window("main")
+        .map(|w| w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false))
+        .unwrap_or(false)
+}
+
+#[tauri::command]
+fn open_main(app: AppHandle) {
+    open_main_window(&app);
+}
+
+#[tauri::command]
+fn set_background(app: AppHandle, on: bool) {
+    if BACKGROUND.swap(on, Ordering::SeqCst) != on {
+        if let Some(tray) = app.tray_by_id("main") {
+            let tip = if on { "KOCHERLA AI: listening for \"Hey Kocherla\"" } else { "KOCHERLA AI" };
+            let _ = tray.set_tooltip(Some(tip));
+        }
+    }
+}
+
 fn show_error(win: &WebviewWindow, text: &str) {
     let msg = serde_json::to_string(text).unwrap_or_else(|_| "\"KOCHERLA could not start.\"".into());
     let _ = win.eval(&format!("window.showError && window.showError({msg})"));
@@ -160,7 +293,50 @@ fn main() {
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(900.0, 600.0)
                 .center()
+                .additional_browser_args(BROWSER_ARGS)
                 .build()?;
+            let overlay = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("index.html".into()))
+                .title("KOCHERLA AI overlay")
+                .inner_size(200.0, 38.0)
+                .position(0.0, 0.0)
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .visible(false)
+                .focused(false)
+                .additional_browser_args(BROWSER_ARGS)
+                .build()?;
+
+            let open = MenuItem::with_id(app, "open", "Open KOCHERLA", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit KOCHERLA", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &quit])?;
+            let mut tray = TrayIconBuilder::with_id("main")
+                .tooltip("KOCHERLA AI")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, e| match e.id.as_ref() {
+                    "open" => open_main_window(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, e| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                        open_main_window(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.build(app)?;
+            #[cfg(windows)]
+            {
+                let h = app.handle().clone();
+                std::thread::spawn(move || watch_hold_to_talk(h));
+            }
+
             let handle = app.handle().clone();
             let launch = choose_launch(app.path().resource_dir().ok());
             std::thread::spawn(move || {
@@ -192,8 +368,24 @@ fn main() {
                     std::thread::sleep(Duration::from_millis(500));
                 }
                 let _ = win.navigate(UI_URL.parse().expect("valid url"));
+                let _ = overlay.navigate(OVERLAY_URL.parse().expect("valid url"));
             });
             Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![overlay_layout, main_visible, open_main, set_background])
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if BACKGROUND.load(Ordering::SeqCst) {
+                    // Background listening is on: keep running in the tray.
+                    api.prevent_close();
+                    let _ = window.hide();
+                } else {
+                    window.app_handle().exit(0);
+                }
+            }
         })
         .build(tauri::generate_context!())
         .expect("error while building the KOCHERLA window")

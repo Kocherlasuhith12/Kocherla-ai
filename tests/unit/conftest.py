@@ -18,7 +18,7 @@ def no_device_side_effects(monkeypatch):
         return f
 
     for name in ("set_volume", "change_volume", "set_mute", "get_volume", "open_app", "close_app", "open_url",
-                 "spotify_open", "open_gmail", "whatsapp_send", "media_key", "get_brightness", "set_brightness", "change_brightness"):
+                 "spotify_open", "open_gmail", "open_mailto", "whatsapp_send", "media_key", "get_brightness", "set_brightness", "change_brightness"):
         monkeypatch.setattr(system, name, forbidden(f"system.{name}"))
     for name in ("windows", "find_window", "focus_window", "window_action", "show_desktop", "list_windows", "lock_pc",
                  "screenshot", "set_dark_mode", "open_settings_page", "power", "power_cancel", "type_text", "press_keys",
