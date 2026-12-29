@@ -269,6 +269,12 @@ fn main_visible(app: AppHandle) -> bool {
         .unwrap_or(false)
 }
 
+/// "Close KOCHERLA" by voice: the backend flags it, the overlay sees it and calls this.
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
 #[tauri::command]
 fn open_main(app: AppHandle) {
     open_main_window(&app);
@@ -433,19 +439,15 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![overlay_layout, main_visible, open_main, set_background])
+        .invoke_handler(tauri::generate_handler![overlay_layout, main_visible, open_main, set_background, quit_app])
         .on_window_event(|window, event| {
             if window.label() != "main" {
                 return;
             }
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                if BACKGROUND.load(Ordering::SeqCst) {
-                    // Background listening is on: keep running in the tray.
-                    api.prevent_close();
-                    let _ = window.hide();
-                } else {
-                    window.app_handle().exit(0);
-                }
+            // Closing the window quits KOCHERLA (the backend and its speech servers stop with it).
+            // To keep "Hey Kocherla" listening from anywhere, minimise the window instead.
+            if let WindowEvent::CloseRequested { .. } = event {
+                window.app_handle().exit(0);
             }
         })
         .build(tauri::generate_context!())

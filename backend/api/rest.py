@@ -440,7 +440,11 @@ async def tool_settings(request: Request, body: ToolSettings):
 @router.get("/desktop/overlay")
 async def desktop_overlay(request: Request):
     """Light read for the desktop overlay, which checks it every few seconds."""
-    return {"background_wake": svc(request).tools.background_wake}
+    import time
+
+    s = svc(request)
+    return {"background_wake": s.tools.background_wake,
+            "quit": s.quit_at is not None and time.time() >= s.quit_at}
 
 
 # The wake sound is the user's own file, never shipped: <data_dir>/sounds/wake.mp3 (or .wav/.ogg).

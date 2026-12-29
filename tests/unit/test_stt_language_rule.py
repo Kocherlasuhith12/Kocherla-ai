@@ -65,7 +65,7 @@ def test_the_old_rule_still_asks_the_transcription_model():
     assert s._detect(None, "small", hint="te")[0] == "en" and asked == ["base", "small"]
 
 
-def test_a_new_session_starts_in_the_language_spoken_last(tmp_path):
+def test_a_new_session_starts_in_english_by_default(tmp_path):
     from backend.config import Settings
     from backend.memory.store import Store
     from backend.voice.session import VoiceSession
@@ -73,7 +73,22 @@ def test_a_new_session_starts_in_the_language_spoken_last(tmp_path):
     store = Store(tmp_path / "t.db")
     fake = types.SimpleNamespace(store=store, settings=Settings())
     assert VoiceSession(fake, None, None).language == "en"
-    store.set_setting("last_language", "te")
-    assert VoiceSession(fake, None, None).language == "te"
-    store.set_setting("last_language", "fr")  # anything else: English
+    store.set_setting("last_language", "te")  # Telugu spoken last time: still English
     assert VoiceSession(fake, None, None).language == "en"
+    store.set_setting("default_language", "fr")  # anything else: English
+    assert VoiceSession(fake, None, None).language == "en"
+    store.set_setting("default_language", "hi")
+    assert VoiceSession(fake, None, None).language == "hi"
+    store.set_setting("language_lock", "te")  # a spoken lock wins
+    assert VoiceSession(fake, None, None).language == "te"
+
+
+def test_each_wake_starts_in_the_default_language(tmp_path):
+    from backend.config import Settings
+    from backend.memory.store import Store
+    from backend.voice.session import VoiceSession
+
+    store = Store(tmp_path / "t.db")
+    s = VoiceSession(types.SimpleNamespace(store=store, settings=Settings()), None, None)
+    s.language = "te"  # the last conversation was in Telugu
+    assert s._start_language() == "en"

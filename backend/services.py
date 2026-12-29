@@ -41,6 +41,9 @@ class Services:
     llm_router: LLMRouter | None = None
     music: MusicHub | None = None
     sessions: set = field(default_factory=set)
+    # "Close KOCHERLA" by voice: time.time() after which the desktop overlay quits the app (once the
+    # goodbye has played). In memory only, so a restart never quits straight away.
+    quit_at: float | None = None
 
     @property
     def memory_enabled(self) -> bool:

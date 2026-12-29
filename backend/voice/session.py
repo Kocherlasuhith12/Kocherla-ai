@@ -42,6 +42,8 @@ from ..speech.tts.piper_tts import TTSUnavailable, script_language
 from ..speech.vad import FRAME, SR, EndpointConfig, Endpointer, StreamingVAD, pcm16_to_float
 from ..speech.wakeword import WAKE_PROMPT, match_wake
 from .greetings import greeting
+from .app_commands import quit_command
+from .language_switch import language_command
 from ..actions.autosearch import auto_search_query, followup_query, is_search_followup
 from ..actions.phrases import confirm_summary, native_search_result, search_phrase, spoken_source
 from ..actions.phrases import phrase as action_phrase
@@ -109,11 +111,14 @@ class VoiceSession:
         self.state = "idle"
         self.pcm_buf = np.zeros(0, dtype=np.float32)
         self.history: list[ChatMessage] = []
-        # Conversation language for continuity. A new session starts in the language spoken last
-        # time, not always English: speech recognition uses it as the hint when a short command's
-        # language is unclear (measured: Telugu commands after an English start were misheard).
-        last = services.store.get_setting("last_language", "en") if getattr(services, "store", None) else "en"
-        self.language = last if last in ("en", "te", "hi") else "en"
+        # A language the user asked for ("speak in English"): speech is transcribed in it and the
+        # replies use it until they ask for another one, or for "auto language".
+        lock = services.store.get_setting("language_lock", None) if getattr(services, "store", None) else None
+        self.pinned = lock if lock in ("en", "te", "hi") else None
+        # Conversation language. Each session, and each "Hey Kocherla", starts in the default
+        # language (English unless the "default_language" setting says otherwise); speaking
+        # Telugu or Hindi still switches the conversation, until the next wake.
+        self.language = self._start_language()
         self.turn_task: asyncio.Task | None = None
         self.wake_task: asyncio.Task | None = None
         self.request_id: str | None = None
@@ -264,6 +269,7 @@ class VoiceSession:
             return
         # the score and length only: what was heard is not written to the log
         log.info("wake phrase matched (score %.2f, %.1f s of audio)", m.score, len(audio) / SR)
+        self.language = self._start_language()  # a new conversation starts in the default language
         sound = self.cfg.wake_sound and len(m.remainder.split()) < 2
         await self.emit("wake", heard=tr.text, score=m.score, ack="sound" if sound else "voice")
         self._warm_llm()
@@ -292,6 +298,52 @@ class VoiceSession:
         if self.state == "speaking" and self.played_seq >= self.audio_seq and (
                 self.turn_task is None or self.turn_task.done()):
             await self._after_reply()
+
+    def _start_language(self) -> str:
+        """The language a conversation starts in: the spoken lock, else the default (English)."""
+        if getattr(self, "pinned", None):
+            return self.pinned
+        store = getattr(self.s, "store", None)
+        default = store.get_setting("default_language", "en") if store else "en"
+        return default if default in ("en", "te", "hi") else "en"
+
+    def _preferred(self) -> str:
+        """The language replies must use: the page's choice, else the spoken lock, else "auto"."""
+        if self.cfg.language in ("en", "te", "hi"):
+            return self.cfg.language
+        return getattr(self, "pinned", None) or "auto"
+
+    async def _switch_language(self, want: str, heard: str, typed: bool) -> None:
+        """'speak in English' and the like (language_switch.py): lock the language, or unlock it."""
+        if want == "auto":
+            self.pinned = None
+            self.s.store.set_setting("language_lock", None)
+            key = "lang_auto"
+        else:
+            self.pinned = self.language = want
+            self.s.store.set_setting("language_lock", want)
+            self.s.store.set_setting("last_language", want)
+            key = "lang_set"
+        log.info("language %s by request", "unlocked" if want == "auto" else f"locked to {want}")
+        await self.emit("transcript", text=heard, language={"language": self.language}, response_language=self.language,
+                        style="native", typed=typed, language_lock=self.pinned)
+        text = say(key, self.language)
+        await self.emit("assistant_delta", text=text)
+        before = self.audio_seq
+        await self._speak_short(text, self.language)
+        if self.audio_seq == before:
+            await self._after_reply()
+
+    async def _quit_app(self, heard: str, typed: bool) -> None:
+        """'Close KOCHERLA': say goodbye, then let the desktop app quit (the overlay sees quit_at)."""
+        await self.emit("transcript", text=heard, language={"language": self.language},
+                        response_language=self.language, style="native", typed=typed)
+        text = say("app_quit", self.language)
+        await self.emit("assistant_delta", text=text)
+        await self._speak_short(text, self.language)
+        log.info("quit requested by voice")
+        self.s.quit_at = time.time() + 2.0  # time for the goodbye to play
+        await self.set_state("idle")
 
     async def _greet(self) -> None:
         """Speak a greeting after the wake intro (see greetings.py). Its playback_done opens the
@@ -364,10 +416,17 @@ class VoiceSession:
             if not text.strip():
                 await self.set_state("listening")
                 return
+            if quit_command(text):
+                await self._quit_app(text, typed is not None)
+                return
+            want = language_command(text)
+            if want:
+                await self._switch_language(want, text, typed is not None)
+                return
             det = detect_language(text, previous=self.language)
             if stt_lang and det.script == "latin" and not det.transliterated and stt_lang != "en":
                 det.language = stt_lang  # Whisper heard Telugu/Hindi; trust the acoustic decision
-            lang, style = resolve_response_language(det, self.cfg.language)
+            lang, style = resolve_response_language(det, self._preferred())
             if lang != self.language and lang in ("en", "te", "hi"):
                 self.s.store.set_setting("last_language", lang)
             self.language = lang
@@ -390,7 +449,7 @@ class VoiceSession:
                                               "Download it in AI Models, or type your message.")
             await self.set_state("idle")
             return None, None
-        forced = self.cfg.language if self.cfg.language in ("en", "te", "hi") else None
+        forced = self.cfg.language if self.cfg.language in ("en", "te", "hi") else self.pinned
         tr = await self.s.stt.transcribe(audio, self.cfg.stt_model, language=forced, hint=self.language)
         turn.metrics.update(stt_s=tr.processing_s, stt_rtf=tr.rtf, audio_s=tr.audio_s, stt_language=tr.language,
                             stt_language_p=tr.language_probability, stt_language_model=tr.language_model)

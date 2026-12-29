@@ -279,11 +279,11 @@ def test_tool_settings_api(app_client):
 
 def test_background_wake_is_off_until_turned_on(app_client):
     # The overlay keeps the microphone open in the background, so it needs the user's yes.
-    assert app_client.get("/api/desktop/overlay").json() == {"background_wake": False}
+    assert app_client.get("/api/desktop/overlay").json()["background_wake"] is False
     assert app_client.get("/api/tools").json()["background_wake"] is False
     info = app_client.put("/api/tools/settings", json={"background_wake": True}).json()
     assert info["background_wake"] is True
-    assert app_client.get("/api/desktop/overlay").json() == {"background_wake": True}
+    assert app_client.get("/api/desktop/overlay").json()["background_wake"] is True
     audit = app_client.get("/api/tools/audit").json()
     rows = audit if isinstance(audit, list) else audit.get("entries", audit.get("items", []))
     assert any("background_wake=True" in json.dumps(r) for r in rows)

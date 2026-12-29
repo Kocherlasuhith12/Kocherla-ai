@@ -280,9 +280,13 @@ export function Overlay() {
     const tick = async () => {
       try {
         const [cfg, mainVisible] = await Promise.all([
-          api.get<{ background_wake: boolean }>('/api/desktop/overlay'),
+          api.get<{ background_wake: boolean; quit?: boolean }>('/api/desktop/overlay'),
           invoke('main_visible'),
         ])
+        if (cfg.quit) {
+          await invoke('quit_app') // "Close KOCHERLA" by voice
+          return
+        }
         setBackground(cfg.background_wake)
         await invoke('set_background', { on: cfg.background_wake })
         const want = cfg.background_wake && mainVisible === false
