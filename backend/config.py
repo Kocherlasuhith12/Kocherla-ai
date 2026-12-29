@@ -87,6 +87,11 @@ class Settings(BaseSettings):
     # Telugu first for English/Hindi speech); saves ~2.1 s per Telugu turn. [] = off.
     stt_lid_trusted: list[str] = ["te"]
     stt_lid_unsure: str = "hint"  # light model unsure: "model" = ask the transcription model, "hint" = keep the conversation's language
+    # "auto": transcribe with whisper.cpp when its engine and ggml models are installed
+    # (<data>/engines/whisper.cpp, <data>/models/whisper-ggml), else faster-whisper.
+    # "faster-whisper": never use whisper.cpp.
+    stt_engine: str = "auto"
+    stt_cpp_min_ctx: int = 384  # smallest whisper.cpp encoder window (384 = 7.7 s); 0 = full 30 s
     wake_phrase: str = "hey kocherla"
     wake_stt_model: str = "base"  # light model used only for wake-word checks
     # Two voice sets; the Voice Assistant page switches between them (saved in the database).

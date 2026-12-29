@@ -1,7 +1,10 @@
-"""Offline speech-to-text with faster-whisper (CTranslate2, INT8 on CPU)."""
+"""Offline speech-to-text: faster-whisper (CTranslate2, INT8 on CPU) for language ID, and
+whisper.cpp for transcription when it is installed (see whispercpp.py), else faster-whisper."""
 from __future__ import annotations
 
 import asyncio
+import concurrent.futures as cf
+import logging
 import threading
 import time
 from dataclasses import asdict, dataclass
@@ -10,6 +13,9 @@ from pathlib import Path
 import numpy as np
 
 from ..catalog import CATALOG, is_installed, model_dir
+from .whispercpp import WhisperCpp, WhisperCppError
+
+log = logging.getLogger("kocherla.stt")
 
 SR = 16000
 
@@ -36,6 +42,7 @@ class Transcript:
     model: str
     language_candidates: dict | None = None
     language_model: str | None = None  # model that decided the language (None: language was given)
+    engine: str = "faster-whisper"  # or "whisper.cpp"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -46,7 +53,8 @@ class WhisperSTT:
                  idle_unload_s: float = 600.0, language_models: dict[str, str] | None = None,
                  lid_model: str | None = None, lid_threshold: float = 0.9,
                  lid_languages: tuple[str, ...] = ("en", "hi"),
-                 lid_trusted: tuple[str, ...] = ("te",), lid_unsure: str = "model") -> None:
+                 lid_trusted: tuple[str, ...] = ("te",), lid_unsure: str = "model",
+                 cpp: WhisperCpp | None = None) -> None:
         self.models_root = models_root
         self.threads = threads
         self.allowed = allowed_languages or ["en", "te", "hi"]
@@ -61,6 +69,9 @@ class WhisperSTT:
         # When the light model is unsure: "model" asks the transcription model (about 1.7 s more for
         # whisper-small on an i5-1340P), "hint" keeps the conversation's language (see _detect).
         self.lid_unsure = lid_unsure
+        self.cpp = cpp  # whisper.cpp transcriber, or None for faster-whisper only
+        self._pool = cf.ThreadPoolExecutor(max_workers=1, thread_name_prefix="whispercpp")
+        self.speculate = True
         self.idle_unload_s = idle_unload_s
         # Language-specialised models used after language ID, when installed,
         # e.g. {"te": "te-small"}: multilingual Whisper small fails on Telugu.
@@ -149,15 +160,36 @@ class WhisperSTT:
                         use_language_models: bool = True, hint: str | None = None) -> Transcript:
         dur = len(audio) / SR
         with self._lock:
-            model = self._get(size)
             t0 = time.perf_counter()
             candidates = None
             prob = None
             lid_used = None
+            ahead = None
             if language is None:
+                # whisper.cpp starts on the conversation's language while language ID runs; most
+                # turns keep it, which saves the ~0.7 s language check.
+                if self.cpp is not None and self.speculate and hint in self.allowed:
+                    ahead = (hint, self._pool.submit(self._cpp, audio, hint,
+                                                     self._name(hint, size, use_language_models), initial_prompt))
                 language, prob, candidates, lid_used = self._detect(audio, size, hint)
             used = size
             special = self.language_models.get(language) if use_language_models else None
+            if ahead and ahead[0] == language:
+                text = ahead[1].result()
+            else:
+                if ahead:
+                    ahead[1].cancel()
+                text = self._cpp(audio, language, special or size, initial_prompt)
+            if text is not None:
+                if special:
+                    used = special
+                dt = time.perf_counter() - t0
+                return Transcript(text=text, language=language,
+                                  language_probability=round(prob, 3) if prob is not None else None,
+                                  audio_s=round(dur, 3), processing_s=round(dt, 3),
+                                  rtf=round(dt / dur, 3) if dur else 0.0, model=self.catalog_id(used),
+                                  language_candidates=candidates, language_model=lid_used, engine="whisper.cpp")
+            model = self._get(size)
             if special and special != size and self.available(special):
                 model = self._get(special)
                 used = special
@@ -180,6 +212,25 @@ class WhisperSTT:
                           audio_s=round(dur, 3), processing_s=round(dt, 3),
                           rtf=round(dt / dur, 3) if dur else 0.0, model=self.catalog_id(used),
                           language_candidates=candidates, language_model=lid_used)
+
+    def _name(self, language: str, size: str, use_language_models: bool) -> str:
+        return (self.language_models.get(language) if use_language_models else None) or size
+
+    def _cpp(self, audio: np.ndarray, language: str, name: str, initial_prompt: str | None) -> str | None:
+        """Transcribe with whisper.cpp when it and the model are installed; None means use
+        faster-whisper (not installed, or it failed: the failure is logged, never hidden)."""
+        if self.cpp is None:
+            return None
+        path = self.cpp.model_path(name)
+        if path is None:
+            return None
+        # Fine-tunes learned their own output style; a generic prompt can hurt them.
+        prompt = initial_prompt if initial_prompt is not None else ("" if "-" in name else PROMPTS.get(language))
+        try:
+            return self.cpp.transcribe(audio, language, path, prompt or None)
+        except WhisperCppError as e:
+            log.warning("whisper.cpp failed, using faster-whisper: %s", e)
+            return None
 
     async def transcribe(self, audio: np.ndarray, size: str, language: str | None = None, **kw) -> Transcript:
         return await asyncio.to_thread(self.transcribe_sync, audio, size, language, **kw)

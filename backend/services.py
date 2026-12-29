@@ -18,6 +18,7 @@ from .music.library import MusicIndex
 from .monitoring.system import Monitor
 from .speech.catalog import DownloadManager
 from .speech.stt.whisper_stt import WhisperSTT
+from .speech.stt.whispercpp import WhisperCpp
 from .speech.tts.piper_tts import PiperTTS
 from .tools.registry import ToolRegistry
 
@@ -117,7 +118,9 @@ def build_services(settings: Settings) -> Services:
         settings=settings, router=router, ollama=ollama, store=store,
         stt=WhisperSTT(settings.models_dir, settings.stt_threads, settings.stt_languages,
                        lid_model=settings.stt_lid_model or None, lid_threshold=settings.stt_lid_threshold,
-                       lid_trusted=tuple(settings.stt_lid_trusted), lid_unsure=settings.stt_lid_unsure),
+                       lid_trusted=tuple(settings.stt_lid_trusted), lid_unsure=settings.stt_lid_unsure,
+                       cpp=(WhisperCpp.discover(settings.models_dir, settings.stt_threads, settings.stt_cpp_min_ctx)
+                            if settings.stt_engine == "auto" else None)),
         tts=PiperTTS(settings.models_dir, {}, profiles=voice_profiles, gender=voice_gender),
         tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
         media=media, devices=devices, llm_router=llm_router, music=music,
