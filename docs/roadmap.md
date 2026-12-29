@@ -9,13 +9,13 @@ On 2026-12-20 the plan was reprioritised:
 | Phase | Scope | Status |
 |---|---|---|
 | 1 Foundation | env inspection, monorepo, FastAPI core, Ollama, streaming, desktop UI | ✅ done |
-| 2 Engines | provider interface, router, Ollama + 5 OpenAI-compatible adapters, OpenVINO adapter | ✅ code · 🟡 only Ollama verified (others not installed) · OpenVINO benchmark pending |
+| 2 Engines | provider interface, router, Ollama + 5 OpenAI-compatible adapters, OpenVINO adapter | ✅ Ollama default · ✅ llama.cpp (CPU and Vulkan iGPU) and OpenVINO (CPU and iGPU) installed, measured and optional (`engines.md`) · 🟡 LM Studio, Jan, GPT4All, LocalAI not installed or tested |
 | 3 Multilingual | script + romanised detection, code-switching, explicit requests, continuity, policy | ✅ · translation fallback not needed yet (documented) |
 | 4 Voice (MVP) | VAD, wake phrase, STT with Telugu/Hindi fine-tunes, Piper TTS, streaming sentences, barge-in, follow-up window, PTT, intents, spoken confirmations | ✅ backend + UI · offline end-to-end voice turn tested · speech quality measured on synthetic audio only · **real-voice evaluation needs user recordings** |
 | 5 Memory & RAG | SQLite memory (FTS5), voice history, review/edit/delete/disable, export/erase · RAG via Open WebUI | ✅ memory · ✅ RAG via workbench · Indic embedding evaluation pending |
-| 6 Advanced desktop | tools + permissions + audit, system dashboard, evaluation scripts, Windows packaging | ✅ tools, dashboard, eval scripts · ✅ Tauri window that starts the backend (`desktop-app.md`) · 🟡 not self-contained: uses the project folder |
+| 6 Advanced desktop | tools + permissions + audit, system dashboard, evaluation scripts, Windows packaging | ✅ tools, dashboard, eval scripts · ✅ Tauri window that starts the backend · ✅ self-contained installer (frozen backend, `desktop-app.md`) · Ollama and speech models installed separately |
 | 7 Android | native app, on-device inference | ⏸ deferred by decision · design in `android-plan.md` |
-| 8 Release | E2E, offline verification, licence/security review, installers | ✅ offline test passing · ✅ CI workflow, privacy policy, third-party notices · NSIS installer not built yet (its tool download timed out) |
+| 8 Release | E2E, offline verification, licence/security review, installers | ✅ offline test passing · ✅ CI workflow, privacy policy, third-party notices · ✅ NSIS installer built and install/uninstall tested · 🟡 not to be shared until the licence decisions (piper-tts GPL-3.0) |
 
 ## Measured so far (dev laptop: i5-1340P, 16 GB RAM, CPU only)
 
@@ -40,9 +40,10 @@ trying it on a real music collection, and real spoken commands with music playin
 
 ## Next steps (in order)
 
-1. **Tauri desktop shell.** Done on 28 December 2026 as a thin window over the local backend
-   (`desktop-app.md`). Still open: the NSIS installer, and a self-contained build that bundles
-   Python and the models, after the licence decisions.
+1. **Tauri desktop shell and installer.** Window done on 28 December 2026. Self-contained NSIS
+   installer done on 29 December 2026 (`desktop-app.md`): it bundles Python and the backend, but not
+   Ollama or the models. Still open: the licence decisions before sharing it, a check on a clean
+   second computer, and the window starting its bundled backend (tested separately).
 2. **Warm voice-turn latency.** Target: first reply audio under 3 s. Measured and partly improved
    on 29 December 2026 (`voice-latency.md`): English with the model loaded went from about 11.5 s
    to 8.4–9.2 s (on battery, synthetic speech). A shorter Telugu voice guide cut the model's
@@ -56,5 +57,8 @@ trying it on a real music collection, and real spoken commands with music playin
 5. **Barge-in echo test.** Compare laptop speakers with headphones and tune
    `barge_in_threshold`.
 6. **Indic RAG.** Evaluate `bge-m3` embeddings for Telugu/Hindi RAG in Open WebUI.
-7. **OpenVINO.** Benchmark OpenVINO GenAI on Iris Xe against Ollama on the CPU.
+7. **Engines.** Done on 29 December 2026 (`engines.md`). llama.cpp Vulkan on the iGPU reads the
+   voice prompt about twice as fast as Ollama on the same gemma3 file, so the first token comes
+   1.7–3.5 s sooner. Still open: a voice end-to-end timing with it as the default, and a Telugu-capable
+   model in OpenVINO format (the gemma3 export is gated; Qwen3-4B's Telugu is poor).
 8. *(Deferred)* Android: see `android-plan.md`.

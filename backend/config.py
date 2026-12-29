@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     jan_url: str = "http://127.0.0.1:1337/v1"
     gpt4all_url: str = "http://127.0.0.1:4891/v1"
     localai_url: str = "http://127.0.0.1:8081/v1"
+    # Optional engines (docs/engines.md). Measured 2026-12-29 with KOCHERLA's voice prompt: the
+    # iGPU builds reach the first token about twice as fast as the CPU, at the same decode speed.
+    openvino_device: str = "GPU"  # OpenVINO: CPU, GPU (Intel iGPU) or AUTO
+    llamacpp_managed: bool = False  # start/stop llama-server with the backend (installed separately)
+    llamacpp_variant: str = "vulkan"  # "vulkan" (Intel iGPU) or "cpu"
+    llamacpp_model: str = "ollama:gemma3:4b"  # GGUF path, or reuse the file Ollama already has
     num_threads: int = 8  # 12C/16T i5-1340P: leave headroom for STT/TTS + UI
     num_ctx: int = 4096
     keep_alive: str = "10m"  # unload LLM after 10 idle minutes

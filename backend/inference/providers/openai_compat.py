@@ -77,6 +77,11 @@ class OpenAICompatProvider(InferenceProvider):
             "top_p": options.top_p,
             "max_tokens": options.max_tokens,
             **({"stop": options.stop} if options.stop else {}),
+            # Ask for token counts in the last chunk (OpenAI streaming option; llama-server and
+            # LM Studio honour it), so tokens/s comes from the engine, not from chunk counts.
+            "stream_options": {"include_usage": True},
+            # Templates with a thinking switch (Qwen3) read this; others ignore it.
+            "chat_template_kwargs": {"enable_thinking": bool(options.think)},
         }
         stripper = ThinkStripper()
         t0 = time.perf_counter()

@@ -11,12 +11,12 @@ progress.
 | Engine | Windows desktop | Android | KOCHERLA status | Load/unload | Engine metrics | Notes |
 |---|---|---|---|---|---|---|
 | Ollama | ✅ | ❌ (desktop service) | ✅ default, integration-tested | ✅ | ✅ tokens, durations | native API |
-| llama.cpp `llama-server` | 🟡 | via JNI 📋 | adapter ready | ❌ (server loads one model) | usage tokens if sent | preferred for self-contained build |
+| llama.cpp `llama-server` | ✅ CPU and Vulkan (iGPU), b13762 | via JNI 📋 | ✅ measured (`engines.md`); optional, can be started by the backend | ❌ (server loads one model) | ✅ usage tokens (requested) | reuses Ollama's GGUF; iGPU: first token ~2× sooner with the voice prompt |
 | LM Studio | 🟡 | ❌ | adapter ready | in LM Studio UI | usage tokens if sent | |
 | Jan | 🟡 | ❌ | adapter ready | in Jan UI | usage tokens if sent | |
 | GPT4All | 🟡 | ❌ | adapter ready | in GPT4All UI | usage tokens if sent | enable "local API server" |
 | LocalAI | 🟡 | ❌ | adapter ready | ❌ | usage tokens if sent | port 8081 to avoid llama-server clash |
-| OpenVINO GenAI | 🧪 | ❌ | adapter ready, needs `openvino-genai` + IR model | ✅ | ❌ | **no acceleration claimed until benchmarked** |
+| OpenVINO GenAI | 🧪 2026.5.1, CPU and iGPU | ❌ | measured with Qwen3-4B (`engines.md`); optional | ✅ | ✅ tokens, TTFT, throughput | fastest measured on the iGPU, but Qwen3-4B's Telugu is poor; gemma3 export is gated; telemetry opted out |
 | LiteRT-LM | ❌ | 📋 | — | — | — | Android candidate |
 
 ## LLMs (CPU, Q4)

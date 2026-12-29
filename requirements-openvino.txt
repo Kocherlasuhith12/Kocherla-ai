@@ -1,0 +1,3 @@
+# Optional: Intel OpenVINO engine (EXPERIMENTAL, see docs/engines.md). Not needed to run KOCHERLA AI.
+# After installing, turn off OpenVINO's usage telemetry:  .venv\Scripts\opt_in_out.exe --opt_out
+openvino-genai==2026.5.1.0

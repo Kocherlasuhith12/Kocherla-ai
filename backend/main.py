@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -25,7 +26,20 @@ from .services import build_services
 from .voice.templates import say
 
 log = logging.getLogger("kocherla")
-UI_DIST = Path(__file__).resolve().parent.parent / "apps" / "desktop" / "dist"
+
+
+def _ui_dist() -> Path:
+    """The built interface: KOCHERLA_UI_DIST, else the copy inside a frozen (installed) build,
+    else apps/desktop/dist in the project folder."""
+    if os.environ.get("KOCHERLA_UI_DIST"):
+        return Path(os.environ["KOCHERLA_UI_DIST"]).resolve()
+    bundle = getattr(sys, "_MEIPASS", None)
+    if bundle:
+        return Path(bundle).resolve() / "ui"
+    return Path(__file__).resolve().parent.parent / "apps" / "desktop" / "dist"
+
+
+UI_DIST = _ui_dist()
 
 
 async def _reminder_loop(app: FastAPI) -> None:
@@ -78,6 +92,13 @@ async def lifespan(app: FastAPI):
     app.state.services = services
     tool_server.app.state.services = services
     tasks = [asyncio.create_task(_reminder_loop(app)), asyncio.create_task(_idle_unload_loop(app))]
+    app.state.llama = None
+    if settings.llamacpp_managed and not os.environ.get("PYTEST_CURRENT_TEST"):
+        from .inference.llamacpp_server import ManagedLlamaServer
+
+        app.state.llama = ManagedLlamaServer(settings)
+        if not app.state.llama.start():
+            services.monitor.record_error("llamacpp", app.state.llama.error or "not started")
     app.state.media_keys = None
     if services.music and not os.environ.get("PYTEST_CURRENT_TEST"):
         # Music Hub background work (never during tests, which must not read the real Music folder):
@@ -90,6 +111,8 @@ async def lifespan(app: FastAPI):
                                          lambda: bool(services.store.get_setting("music_media_keys", True)))
         app.state.media_keys.start()
     yield
+    if app.state.llama:
+        app.state.llama.stop()
     if app.state.media_keys:
         app.state.media_keys.stop()
     if services.music:

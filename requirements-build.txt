@@ -1,0 +1,2 @@
+# Packaging only (scripts/build_installer.ps1). Not needed to run KOCHERLA AI.
+pyinstaller==6.22.3

@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-29",
+  "machine": {
+    "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "logical_cpus": 16,
+    "ram_gb": 15.6,
+    "os": "Windows-10-10.0.26300-SP0",
+    "on_battery": false
+  },
+  "runs": 2,
+  "max_tokens": 160,
+  "system": "You are KOCHERLA, a helpful offline assistant. Answer in the user's language, in two or three short sentences.",
+  "results": [
+    {
+      "target": "llamacpp:gemma3:4b",
+      "provider": "llamacpp",
+      "model": "gemma3:4b",
+      "device": null,
+      "health": "running",
+      "rows": [
+        {
+          "lang": "en",
+          "prompt": "Why is the sky blue?",
+          "reply": "The sky appears blue because of a phenomenon called Rayleigh scattering! Shorter wavelengths of light, like blue, are scattered more by the Earth's atmosphere than other colors. That's why we see blue when we look up!",
+          "ttft_s": 0.62,
+          "wall_s": 5.015,
+          "completion_tokens": 47,
+          "tokens_per_s": 10.69,
+          "prompt_tokens": 43,
+          "script_share": null,
+          "run": 0
+        },
+        {
+          "lang": "en",
+          "prompt": "Give me three tips to sleep better.",
+          "reply": "Okay, here are three tips to help you sleep better: \n\n1.  Establish a relaxing bedtime routine to signal your body it's time to wind down. \n2.  Make sure your bedroom is dark, quiet, and cool for optimal sleep. \n3.  Avoid screens and caffeine before bed to promote restful sleep.",
+          "ttft_s": 0.694,
+          "wall_s": 7.312,
+          "completion_tokens": 71,
+          "tokens_per_s": 10.73,
+          "prompt_tokens": 45,
+          "script_share": null,
+          "run": 0
+        },
+        {
+          "lang": "te",
+          "prompt": "వర్షాకాలంలో ఆరోగ్యంగా ఉండటానికి ఏం చేయాలి?",
+          "reply": "వర్షాకాలంలో ఆరోగ్యంగా ఉండటానికి, తగినంత నీరు త్రాగాలి మరియు పండ్లు, కూరగాయలు ఎక్కువగా తినాలి. అలాగే, మీ శరీరాన్ని పొడిగా ఉంచడానికి తడిసిన దుస్తులను వెంటనే మార్చుకోండి. ఈ జాగ్రత్తలు తీసుకోవడం ద్వారా మీరు ఆరోగ్యంగా ఉండగలరు.",
+          "ttft_s": 0.737,
+          "wall_s": 7.387,
+          "completion_tokens": 69,
+          "tokens_per_s": 10.38,
+          "prompt_tokens": 49,
+          "script_share": 1.0,
+          "run": 0
+        },
+        {
+          "lang": "te",
+          "prompt": "ఇంటర్వ్యూకి ఎలా సిద్ధం కావాలి?",
+          "reply": "సరే, ఇంటర్వ్యూకి సిద్ధం కావడానికి, మీరు కంపెనీ గురించి తెలుసుకోవాలి మరియు మీ అనుభవం గురించి ఆలోచించాలి. మీ నైపుణ్యాలను ప్రదర్శించడానికి సిద్ధంగా ఉండండి మరియు ప్రశ్నలకు స్పష్టంగా సమాధానం చెప్పండి.",
+          "ttft_s": 0.904,
+          "wall_s": 6.316,
+          "completion_tokens": 58,
+          "tokens_per_s": 10.72,
+          "prompt_tokens": 48,
+          "script_share": 1.0,
+          "run": 0
+        },
+        {
+          "lang": "hi",
+          "prompt": "सुबह जल्दी उठने के फायदे क्या हैं?",
+          "reply": "सुबह जल्दी उठने के कई फायदे हैं, जैसे कि आप अधिक उत्पादक हो सकते हैं और दिन की शुरुआत शांत तरीके से कर सकते हैं। यह आपके स्वास्थ्य और कल्याण के लिए भी अच्छा है।",
+          "ttft_s": 0.703,
+          "wall_s": 4.488,
+          "completion_tokens": 41,
+          "tokens_per_s": 10.83,
+          "prompt_tokens": 46,
+          "script_share": 1.0,
+          "run": 0
+        },
+        {
+          "lang": "hi",
+          "prompt": "पानी ज़्यादा पीना क्यों ज़रूरी है?",
+          "reply": "पानी पीना हमारे शरीर के लिए बहुत ज़रूरी है क्योंकि यह हमारे अंगों को ठीक से काम करने में मदद करता है। यह हमें हाइड्रेटेड रखता है और हमारे शरीर के तापमान को नियंत्रित करता है।",
+          "ttft_s": 0.728,
+          "wall_s": 4.656,
+          "completion_tokens": 42,
+          "tokens_per_s": 10.69,
+          "prompt_tokens": 44,
+          "script_share": 1.0,
+          "run": 0
+        },
+        {
+          "lang": "en",
+          "prompt": "Why is the sky blue?",
+          "reply": "The sky appears blue because of a phenomenon called Rayleigh scattering! Shorter wavelengths of light, like blue, are scattered more by the Earth's atmosphere than longer wavelengths like red. That scattered blue light is what we see when we look up.",
+          "ttft_s": 0.216,
+          "wall_s": 4.725,
+          "completion_tokens": 50,
+          "tokens_per_s": 11.09,
+          "prompt_tokens": 43,
+          "script_share": null,
+          "run": 1
+        },
+        {
+          "lang": "en",
+          "prompt": "Give me three tips to sleep better.",
+          "reply": "Okay, here are three tips to help you sleep better: \n\n1.  Establish a relaxing bedtime routine to signal your body it's time to wind down. \n2.  Make sure your bedroom is dark, quiet, and cool for optimal sleep. \n3.  Avoid screens and heavy meals before bed to promote restful sleep.",
+          "ttft_s": 0.204,
+          "wall_s": 6.684,
+          "completion_tokens": 72,
+          "tokens_per_s": 11.11,
+          "prompt_tokens": 45,
+          "script_share": null,
+          "run": 1
+        },
+        {
+          "lang": "te",
+          "prompt": "వర్షాకాలంలో ఆరోగ్యంగా ఉండటానికి ఏం చేయాలి?",
+          "reply": "వర్షాకాలంలో ఆరోగ్యంగా ఉండటానికి, మీరు బాగా తినాలి మరియు తగినంత నీరు త్రాగాలి. అలాగే, మీ శరీరాన్ని పొడిగా ఉంచడానికి తడిసిన దుస్తులను వెంటనే మార్చుకోండి. ఈ జాగ్రత్తలు తీసుకోవడం ద్వారా మీరు ఆరోగ్యంగా ఉండగలరు.",
+          "ttft_s": 0.206,
+          "wall_s": 5.666,
+          "completion_tokens": 61,
+          "tokens_per_s": 11.17,
+          "prompt_tokens": 49,
+          "script_share": 1.0,
+          "run": 1
+        },
+        {
+          "lang": "te",
+          "prompt": "ఇంటర్వ్యూకి ఎలా సిద్ధం కావాలి?",
+          "reply": "ఖచ్చితంగా! ఇంటర్వ్యూకి సిద్ధం కావడానికి, మీరు కంపెనీ గురించి పరిశోధన చేయండి మరియు సాధారణ ప్రశ్నలకు సమాధానాలను ప్రాక్టీస్ చేయండి. మీ బలాలు మరియు అనుభవాలను నొక్కి చెప్పడానికి సిద్ధంగా ఉండండి.",
+          "ttft_s": 0.204,
+          "wall_s": 5.367,
+          "completion_tokens": 58,
+          "tokens_per_s": 11.23,
+          "prompt_tokens": 48,
+          "script_share": 1.0,
+          "run": 1
+        },
+        {
+          "lang": "hi",
+          "prompt": "सुबह जल्दी उठने के फायदे क्या हैं?",
+          "reply": "सुबह जल्दी उठने के कई फायदे हैं, जैसे कि आप अधिक उत्पादक हो सकते हैं और दिन की शुरुआत शांत तरीके से कर सकते हैं। यह आपके स्वास्थ्य और कल्याण के लिए भी अच्छा है, क्योंकि यह आपको व्यायाम करने और स्वस्थ भोजन खाने के लिए अधिक समय देता है।",
+          "ttft_s": 0.203,
+          "wall_s": 5.172,
+          "completion_tokens": 57,
+          "tokens_per_s": 11.47,
+          "prompt_tokens": 46,
+          "script_share": 1.0,
+          "run": 1
+        },
+        {
+          "lang": "hi",
+          "prompt": "पानी ज़्यादा पीना क्यों ज़रूरी है?",
+          "reply": "पानी पीना हमारे शरीर के लिए बहुत ज़रूरी है क्योंकि यह हमें हाइड्रेटेड रखता है और हमारे अंगों को ठीक से काम करने में मदद करता है। यह हमारे शरीर के तापमान को नियंत्रित करने और कोशिकाओं को पोषण देने में भी मदद करता है।",
+          "ttft_s": 0.202,
+          "wall_s": 4.49,
+          "completion_tokens": 49,
+          "tokens_per_s": 11.43,
+          "prompt_tokens": 44,
+          "script_share": 1.0,
+          "run": 1
+        }
+      ],
+      "ttft_s": 0.716,
+      "tokens_per_s": 10.96,
+      "prompt_tokens": 45.5,
+      "wall_s": 5.665,
+      "ttft_en": 0.657,
+      "ttft_te": 0.821,
+      "ttft_hi": 0.716,
+      "script_share_te": 1.0,
+      "script_share_hi": 1.0
+    }
+  ]
+}

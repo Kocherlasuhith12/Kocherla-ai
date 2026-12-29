@@ -9,9 +9,9 @@ APIs and no account. Your conversations and memories stay on the machine.
 
 > **Status: working prototype (Windows, CPU only).** The voice pipeline works end to end and
 > is tested offline. Speech accuracy has so far been measured on **synthetic** speech only.
-> A Windows desktop window (Tauri) starts it with a double-click, but it is not a
-> self-contained installer yet: it uses the project folder on the machine
-> ([docs/desktop-app.md](docs/desktop-app.md)). The Android app is not built. See
+> A Windows installer (Tauri + a frozen backend) installs it without Python. Ollama and the
+> speech models are installed separately ([docs/desktop-app.md](docs/desktop-app.md)).
+> Don't share the installer until the licence questions below are settled. The Android app is not built. See
 > [docs/roadmap.md](docs/roadmap.md).
 
 ## What it does
@@ -21,8 +21,9 @@ APIs and no account. Your conversations and memories stay on the machine.
   it keeps listening for a follow-up for 8 seconds.
 - **Offline speech in three languages.** Speech is transcribed with Whisper, using
   Telugu- and Hindi-specific models where installed, and spoken with Piper voices.
-- **A local LLM.** Ollama `gemma3:4b` is the default. llama.cpp, LM Studio, Jan, GPT4All
-  and LocalAI are supported through one adapter, and OpenVINO is experimental. The router
+- **A local LLM.** Ollama `gemma3:4b` is the default. llama.cpp (also on the Intel iGPU, measured
+  faster), LM Studio, Jan, GPT4All and LocalAI are supported through one adapter, and OpenVINO is
+  experimental ([docs/engines.md](docs/engines.md)). The router
   never falls back to a cloud API.
 - **Personal memory.** Say *"remember that …"*. It stores memories in a local SQLite
   database, where you can review, edit, delete, export or erase them, or switch memory

@@ -1,7 +1,8 @@
 //! KOCHERLA AI desktop window.
 //!
-//! A thin shell: it starts the local Python backend (unless one is already running), shows a
-//! splash screen until the backend answers on http://127.0.0.1:8765/health, then opens the
+//! It starts the local backend (unless one is already running): the frozen kocherla-backend.exe
+//! installed with the app, or, in a development build, `python -m backend` in the project folder.
+//! It shows a splash screen until the backend answers on http://127.0.0.1:8765/health, then opens the
 //! interface that the backend serves. The page gets no Tauri API: there are no commands and no
 //! capabilities, so it runs exactly as it does in a browser, behind the backend's own guard.
 //! When the window closes, a backend this app started is stopped; one started by hand is left alone.
@@ -62,27 +63,62 @@ fn log_path() -> PathBuf {
     base.join("KocherlaAI").join("logs").join("backend.log")
 }
 
-fn start_backend(root: &PathBuf) -> Result<Child, String> {
-    let python = root.join(".venv").join("Scripts").join("python.exe");
-    if !python.exists() {
-        return Err(format!(
-            "The Python environment was not found at {}. Run scripts\\start.ps1 -Setup once.",
-            python.display()
-        ));
+/// Which backend to start.
+enum Launch {
+    /// The frozen backend installed with the app (resources\backend\kocherla-backend.exe).
+    Bundled(PathBuf),
+    /// `.venv\Scripts\python.exe -m backend` in a project folder.
+    Project(PathBuf),
+}
+
+/// KOCHERLA_HOME (a project folder) wins, so a developer can point an installed app at their
+/// checkout. Otherwise the bundled backend if this is an installed build, else the project folder.
+fn choose_launch(resource_dir: Option<PathBuf>) -> Launch {
+    if std::env::var_os("KOCHERLA_HOME").is_none() {
+        if let Some(exe) = resource_dir.map(|d| d.join("backend").join("kocherla-backend.exe")) {
+            if exe.exists() {
+                return Launch::Bundled(exe);
+            }
+        }
     }
-    if !root.join("apps").join("desktop").join("dist").join("index.html").exists() {
-        return Err("The interface has not been built yet. Run \"npm run build\" in apps\\desktop.".into());
-    }
+    Launch::Project(project_root())
+}
+
+fn start_backend(launch: &Launch) -> Result<Child, String> {
+    let mut cmd = match launch {
+        Launch::Bundled(exe) => {
+            // Working folder: %LOCALAPPDATA%\KocherlaAI, where an optional .env with KOCHERLA_*
+            // settings can live. Data stays in %LOCALAPPDATA%\KocherlaAI\data either way.
+            let work = log_path().parent().and_then(|p| p.parent()).map(PathBuf::from)
+                .unwrap_or_else(std::env::temp_dir);
+            let _ = fs::create_dir_all(&work);
+            let mut c = Command::new(exe);
+            c.current_dir(work);
+            c
+        }
+        Launch::Project(root) => {
+            let python = root.join(".venv").join("Scripts").join("python.exe");
+            if !python.exists() {
+                return Err(format!(
+                    "The Python environment was not found at {}. Run scripts\\start.ps1 -Setup once.",
+                    python.display()
+                ));
+            }
+            if !root.join("apps").join("desktop").join("dist").join("index.html").exists() {
+                return Err("The interface has not been built yet. Run \"npm run build\" in apps\\desktop.".into());
+            }
+            let mut c = Command::new(python);
+            c.args(["-m", "backend"]).current_dir(root);
+            c
+        }
+    };
     let log = log_path();
     if let Some(dir) = log.parent() {
         let _ = fs::create_dir_all(dir);
     }
     let out = File::create(&log).map_err(|e| format!("Cannot write the log file {}: {e}", log.display()))?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
-    let mut cmd = Command::new(python);
-    cmd.args(["-m", "backend"])
-        .current_dir(root)
-        .env("PYTHONIOENCODING", "utf-8")
+    cmd.env("PYTHONIOENCODING", "utf-8")
         .stdin(Stdio::null())
         .stdout(out)
         .stderr(err);
@@ -126,10 +162,11 @@ fn main() {
                 .center()
                 .build()?;
             let handle = app.handle().clone();
+            let launch = choose_launch(app.path().resource_dir().ok());
             std::thread::spawn(move || {
                 let started = !backend_ready();
                 if started {
-                    match start_backend(&project_root()) {
+                    match start_backend(&launch) {
                         Ok(child) => {
                             let state = handle.state::<Backend>();
                             *state.0.lock().unwrap() = Some(child);

@@ -1,30 +1,68 @@
-# Windows desktop app (Tauri)
+# Windows desktop app and installer (Tauri)
 
 `apps/desktop/src-tauri` builds **KOCHERLA AI.exe**: a window you double-click instead of
-starting the backend in a terminal and opening a browser.
+starting the backend in a terminal and opening a browser. `scripts\build_installer.ps1` wraps it,
+with a frozen copy of the backend, in a self-contained installer:
+**`KOCHERLA AI_0.1.0_x64-setup.exe`**.
 
-## What it does
+## What the window does
 
 1. Shows a splash screen.
 2. Checks whether KOCHERLA's backend already answers on `http://127.0.0.1:8765/health`.
-   If not, starts it (`.venv\Scripts\python.exe -m backend`, no console window). Its output
-   goes to `%LOCALAPPDATA%\KocherlaAI\logs\backend.log`.
-3. When the backend answers, opens the interface the backend serves (`apps/desktop/dist`).
+   If not, starts one, with no console window, writing its output to
+   `%LOCALAPPDATA%\KocherlaAI\logs\backend.log`:
+   - **installed app:** the bundled `backend\kocherla-backend.exe`, working folder
+     `%LOCALAPPDATA%\KocherlaAI` (an optional `.env` there holds `KOCHERLA_*` settings);
+   - **development build:** `.venv\Scripts\python.exe -m backend` in the project folder, found from
+     `KOCHERLA_HOME`, a `kocherla-home.txt` next to the program, or the folder it was built from.
+     `KOCHERLA_HOME` also makes an installed app use a project folder instead.
+3. When the backend answers, opens the interface the backend serves.
 4. When you close the window, stops the backend **if this app started it**. A backend you
    started yourself (for example the `--reload` dev server) keeps running.
 
-If the backend cannot start (no Python environment, interface not built, a crash, or no answer
-within 2 minutes), the splash screen says why and where the log is.
+If the backend cannot start (a crash, or no answer within 2 minutes), the splash screen says why
+and where the log is.
 
-## What it is not
+## The installer
 
-- **Not a self-contained installer.** The window is a thin shell (a few MB). It uses the project
-  folder on this computer: the Python environment, the built interface, the downloaded speech
-  models and Ollama. Python, the models and Ollama are not bundled.
-- The project folder is found from, in order: the `KOCHERLA_HOME` environment variable, a
-  `kocherla-home.txt` file next to the program containing the folder path, or the folder the
-  app was built from.
-- Ollama must be running for chat, as before.
+| | |
+|---|---|
+| File | `apps\desktop\src-tauri\target\release\bundle\nsis\KOCHERLA AI_0.1.0_x64-setup.exe` |
+| Size | ~109 MB download, ~334 MB installed |
+| Install | per user, no administrator rights; Start-menu entry; uninstaller |
+| Contains | the window, Python 3.11 and the backend frozen with PyInstaller, its libraries (faster-whisper, CTranslate2, ONNX Runtime, Piper with espeak-ng data, PyAV, …) and the built interface |
+| Does **not** contain | Ollama and its models; speech models and voices; llama.cpp and OpenVINO (optional engines, see `engines.md`) |
+
+After installing on a new computer:
+
+1. Install [Ollama](https://ollama.com) and run `ollama pull gemma3:4b` (needed for chat).
+2. Open KOCHERLA AI → **Models** and download the speech models and voices you want
+   (Whisper small/base, the English, Telugu and Hindi voices). They go to
+   `%LOCALAPPDATA%\KocherlaAI\data\models`, with integrity checks. The Telugu- and Hindi-tuned
+   Whisper models (`whisper-te-small`, `whisper-hi-small`) need the conversion script in a project
+   checkout, so an installed-only setup uses Whisper small for those languages.
+
+Your data (`%LOCALAPPDATA%\KocherlaAI\data`: conversations, memories, settings, models) is not
+touched by installing, updating or uninstalling.
+
+### Build it
+
+Needs the project `.venv` (`requirements.txt` + `requirements-build.txt`), Node.js, Rust (MSVC)
+and the WebView2 runtime (part of Windows 11).
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-build.txt
+powershell -ExecutionPolicy Bypass -File scripts\build_installer.ps1
+```
+
+The script builds the interface, freezes the backend (`packaging\kocherla-backend.spec`), runs the
+frozen backend's `--self-check` (it imports every speech and device library and checks the VAD
+model, Piper's espeak-ng data and the interface are inside), then runs
+`tauri build --config src-tauri\tauri.installer.conf.json` and prints the installer's SHA-256.
+Tauri downloads the free NSIS tool from GitHub the first time.
+
+`npm run tauri build` without the extra config still makes the thin development window
+(`target\release\kocherla-desktop.exe`), which uses the project folder.
 
 ## Security
 
@@ -33,26 +71,6 @@ capabilities, so the page cannot call into Rust or the operating system through 
 requests go to the backend, which keeps its own protections (localhost only, origin checks,
 access key for other programs). The splash screen is the only bundled page; the Rust side
 only writes an error message into it.
-
-## Build
-
-Needs Rust (MSVC toolchain), the Visual Studio C++ build tools and the WebView2 runtime
-(part of Windows 11). The first build downloads the Rust libraries once.
-
-```powershell
-cd apps\desktop
-npm run build          # the interface the backend serves
-npm run tauri build    # the program and an NSIS installer
-```
-
-Output:
-
-- `apps\desktop\src-tauri\target\release\kocherla-desktop.exe`: the program; run it directly.
-- `apps\desktop\src-tauri\target\release\bundle\nsis\KOCHERLA AI_0.1.0_x64-setup.exe`: an installer
-  that adds a Start-menu entry. It installs only the shell, so it works on this computer, where
-  the project folder is. To make it, Tauri first downloads the free NSIS tool from GitHub; on
-  28 December 2026 that download timed out twice here, so the installer has not been built yet.
-  The program above does not need it.
 
 ## Checked on 28 December 2026
 
@@ -63,8 +81,27 @@ Output:
 - A window launched from a background shell can open minimized; launched normally it opens
   at 1280 × 820, centred.
 
+## Installer checked on 29 December 2026
+
+- The installer was built with `scripts\build_installer.ps1`. The frozen backend's self-check passed.
+- Silent install (`/S /D=<folder>`) into a scratch folder took 26 s, with 334 MB on disk.
+- The installed backend was run from outside the project folder, on a spare port:
+  - it served the interface;
+  - it spoke a sentence in English, Telugu and Hindi, and Whisper transcribed each one back word for word;
+  - it answered a chat through Ollama.
+- The installed window opened and found the already-running dev backend, so it did not start a
+  second one. Closing it left that backend running.
+- Silent uninstall removed the program and the Start-menu entry and left the data folder alone.
+- **Not yet checked:** the installed window starting its own bundled backend when none is running
+  (the dev backend was in use during the test). The bundled backend itself was tested directly, as
+  above. To check: close the "KOCHERLA backend" terminal, then open KOCHERLA AI from the Start menu.
+- **Not yet checked:** a clean second computer.
+
 ## Licences
 
-Tauri and its Rust libraries are MIT / Apache-2.0. Before sharing an installer with anyone
-else, settle the open licence questions in the README (the project's own licence, piper-tts
-under GPL-3.0, and the non-commercial English and Hindi voices).
+Tauri and its Rust libraries are MIT / Apache-2.0. PyInstaller's bootloader licence allows
+bundling. **The installer contains piper-tts, which is GPL-3.0.** Distributing it together with
+KOCHERLA's "All rights reserved" code raises a licence conflict. So the installer is for this
+computer and personal use until the open licence questions in the README are settled (the
+project's own licence, piper-tts under GPL-3.0, and the non-commercial English and Hindi voices,
+which are downloaded separately and not bundled). Don't share it before then.

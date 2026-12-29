@@ -65,7 +65,9 @@ def music_folders(store: Store) -> list[Path]:
 def build_services(settings: Settings) -> Services:
     ollama = OllamaProvider(settings.ollama_url, settings.keep_alive, settings.request_timeout_s,
                             num_ctx=settings.num_ctx, num_threads=settings.num_threads)
-    providers = [ollama, *build_openai_compat_providers(settings), OpenVINOProvider(settings.models_dir)]
+    openvino = OpenVINOProvider(settings.models_dir, device=settings.openvino_device,
+                                cache_dir=settings.data_dir / "cache" / "openvino")
+    providers = [ollama, *build_openai_compat_providers(settings), openvino]
     store = Store(settings.db_path)
     router = InferenceRouter(
         providers,

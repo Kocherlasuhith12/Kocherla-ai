@@ -54,6 +54,17 @@ Apache-2.0) is not a runtime dependency.
 | Ollama | MIT | separate install |
 | Open WebUI 0.14.3 | Open WebUI Licence: BSD-3-Clause **plus a branding clause** | runs unmodified in its own venv; its name and logo must not be removed or altered unless ≤ 50 users in 30 days, with written permission, or under an enterprise licence |
 | Microsoft Edge WebView2 (for Tauri) | Microsoft software licence | part of Windows 11 |
+| llama.cpp `llama-server` (optional, b13762) | MIT | downloaded by `scripts/llama_server.py` from the official GitHub release, SHA-256 checked; not bundled |
+| OpenVINO, OpenVINO GenAI, OpenVINO Tokenizers 2026.5.1 (optional) | Apache-2.0 | `requirements-openvino.txt`; ships `openvino-telemetry` (Apache-2.0), opted out after install; not bundled |
+| OpenVINO/Qwen3-4B-int4-ov (optional, evaluated) | Apache-2.0 | Hugging Face, SHA-256 checked; not bundled |
+
+## Bundled in the Windows installer
+
+The installer (`docs/desktop-app.md`) contains the Tauri window (Tauri: MIT / Apache-2.0), a Python 3.11
+runtime (PSF licence) frozen with PyInstaller (GPL-2.0 with a bootloader exception that allows
+bundling), and the Python libraries listed below. **piper-tts is GPL-3.0**, so the installer must
+not be distributed with KOCHERLA's current "All rights reserved" licence until that is resolved.
+No model weights or voices are bundled.
 
 ## Python libraries (`requirements.txt`)
 

@@ -35,3 +35,8 @@ keystore.properties
 Thumbs.db
 .idea/
 .vscode/
+
+# Packaging output (scripts/build_installer.ps1)
+build/
+# Intel GPU compiler diagnostics written to the working folder by OpenVINO iGPU runs
+kernel.errors.txt

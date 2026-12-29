@@ -1,0 +1,106 @@
+{
+  "date": "2026-12-29",
+  "machine": {
+    "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "logical_cpus": 16,
+    "ram_gb": 15.6,
+    "os": "Windows-10-10.0.26300-SP0",
+    "on_battery": false
+  },
+  "runs": 1,
+  "max_tokens": 160,
+  "system": "KOCHERLA voice prompt (build_system_prompt)",
+  "results": [
+    {
+      "target": "ollama:gemma3:4b",
+      "provider": "ollama",
+      "model": "gemma3:4b",
+      "device": null,
+      "health": "running",
+      "load_s": 6.67,
+      "rows": [
+        {
+          "lang": "en",
+          "prompt": "Why is the sky blue?",
+          "reply": "The sky appears blue because of a phenomenon called Rayleigh scattering. Shorter wavelengths of light, like blue, are scattered more by the Earth’s atmosphere than longer wavelengths like red.",
+          "ttft_s": 4.322,
+          "wall_s": 7.657,
+          "completion_tokens": 37,
+          "tokens_per_s": 11.1,
+          "prompt_tokens": 304,
+          "script_share": null,
+          "run": 0
+        },
+        {
+          "lang": "en",
+          "prompt": "Give me three tips to sleep better.",
+          "reply": "Certainly! Here are three tips for helping you get a better night’s sleep. Try establishing a relaxing bedtime routine, ensuring your bedroom is dark and quiet, and avoiding screens before bed.",
+          "ttft_s": 4.393,
+          "wall_s": 7.986,
+          "completion_tokens": 39,
+          "tokens_per_s": 10.87,
+          "prompt_tokens": 306,
+          "script_share": null,
+          "run": 0
+        },
+        {
+          "lang": "te",
+          "prompt": "వర్షాకాలంలో ఆరోగ్యంగా ఉండటానికి ఏం చేయాలి?",
+          "reply": "అవును, వర్షాకాలంలో ఆరోగ్యంగా ఉండాలంటే నీకు కొన్ని చిట్కాలు చెప్పనా. ఎక్కువగా నీరు త్రాగడం, పండ్ల గురించి శ్రద్ధ తీసుకోవడం మంచిది.",
+          "ttft_s": 6.413,
+          "wall_s": 10.223,
+          "completion_tokens": 42,
+          "tokens_per_s": 11.03,
+          "prompt_tokens": 456,
+          "script_share": 1.0,
+          "run": 0
+        },
+        {
+          "lang": "te",
+          "prompt": "ఇంటర్వ్యూకి ఎలా సిద్ధం కావాలి?",
+          "reply": "సరే, ఇంటర్వ్యూకి ప్రిపేర్ అవ్వడానికి చాలా మార్గాలున్నాయి. నీకోసం కొన్ని చిట్కాలు చెబుతాను, నువ్వు బాగా రాణించాలని కోరుకుంటున్నాను!",
+          "ttft_s": 6.441,
+          "wall_s": 10.614,
+          "completion_tokens": 44,
+          "tokens_per_s": 10.55,
+          "prompt_tokens": 455,
+          "script_share": 1.0,
+          "run": 0
+        },
+        {
+          "lang": "hi",
+          "prompt": "सुबह जल्दी उठने के फायदे क्या हैं?",
+          "reply": "सुबह जल्दी उठने से कई फ़ायदे हो सकते हैं। यह आपको ज़्यादा समय देता है और आप अपने दिन को बेहतर तरीके से प्लान कर सकते हैं। अगर आप चाहें तो इस बारे में और जानकारी मांग सकते हैं।",
+          "ttft_s": 5.765,
+          "wall_s": 9.83,
+          "completion_tokens": 45,
+          "tokens_per_s": 11.08,
+          "prompt_tokens": 401,
+          "script_share": 1.0,
+          "run": 0
+        },
+        {
+          "lang": "hi",
+          "prompt": "पानी ज़्यादा पीना क्यों ज़रूरी है?",
+          "reply": "पानी ज़्यादा पीना ज़रूरी है क्योंकि ये हमारे शरीर के लिए बहुत अच्छा होता है। ये हमें हाइड्रेटेड रखता है और कई तरह की बीमारियों से बचाता है। माफ़ कीजिए, मुझे इस बारे में ज़्यादा जानकारी नहीं है।",
+          "ttft_s": 5.711,
+          "wall_s": 9.798,
+          "completion_tokens": 45,
+          "tokens_per_s": 11.02,
+          "prompt_tokens": 399,
+          "script_share": 1.0,
+          "run": 0
+        }
+      ],
+      "ttft_s": 5.738,
+      "tokens_per_s": 11.025,
+      "prompt_tokens": 400.0,
+      "wall_s": 9.814,
+      "ttft_en": 4.357,
+      "ttft_te": 6.427,
+      "ttft_hi": 5.738,
+      "script_share_te": 1.0,
+      "script_share_hi": 1.0
+    }
+  ]
+}
