@@ -83,6 +83,21 @@ BY_TIME = {
     },
 }
 
+# The first line of the daily briefing ("good morning" / "good afternoon" / "good evening" routine):
+# it follows the clock, not the words the user said ("good morning" at 8 pm is answered "Good evening!").
+BRIEFING_OPENER = {
+    "morning": {"en": "Good morning!", "te": "శుభోదయం!", "hi": "सुप्रभात!"},
+    "afternoon": {"en": "Good afternoon!", "te": "శుభ మధ్యాహ్నం!", "hi": "शुभ दोपहर!"},
+    "evening": {"en": "Good evening!", "te": "శుభ సాయంత్రం!", "hi": "शुभ संध्या!"},
+    "night": {"en": "Hello! It's late, so here's a quick update.", "te": "నమస్కారం! రాత్రి అయింది, ఇదిగో మీ అప్‌డేట్.",
+              "hi": "नमस्ते! रात हो गई है, यह रहा आपका अपडेट।"},
+}
+
+
+def briefing_opener(now: datetime | None = None) -> dict[str, str]:
+    return BRIEFING_OPENER[part_of_day((now or datetime.now()).hour)]
+
+
 _last: dict[str, str] = {}
 
 

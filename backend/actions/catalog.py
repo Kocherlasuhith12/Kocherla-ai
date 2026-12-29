@@ -63,15 +63,23 @@ class DeviceActions:
                  for s in r["steps"] if "tool" in s]
         return f"run {r['name']}: " + ", ".join(steps)
 
-    def run_routine(self, routine: str) -> dict:
+    def run_routine(self, routine: str, lang: str = "") -> dict:
         r = self._find_routine(routine)
         confirmed = self.reg.confirmed
         out, ok = [], True
         for st in r["steps"]:
             if "say" in st:
-                out.append({"say": st["say"]})
+                if st.get("by_time"):  # "Good morning!" in the morning, "Good evening!" in the evening
+                    from ..voice.greetings import briefing_opener
+
+                    out.append({"say": briefing_opener()})
+                else:
+                    out.append({"say": st["say"]})
                 continue
-            res = self.reg.run_step(st["tool"], st.get("args", {}), origin=f"routine:{r['id']}", confirmed=confirmed)
+            args = dict(st.get("args", {}))
+            if st["tool"] == "news" and not args.get("lang") and lang:
+                args["lang"] = lang  # headlines in the language KOCHERLA is answering in
+            res = self.reg.run_step(st["tool"], args, origin=f"routine:{r['id']}", confirmed=confirmed)
             if res["status"] != "ok" and st.get("optional"):
                 res["skipped"] = True  # e.g. weather while it is off, or no music to stop
             elif res["status"] != "ok":
@@ -529,7 +537,8 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
               "times": {"type": "integer", "minimum": 1, "maximum": 20}}, d.press_keys, verifies=True,
              category="desktop", routable=False),
         Tool("run_routine", "Run a named routine (Good Morning, Good Night, Coding Mode, Study Mode, "
-             "Entertainment Mode, or a custom one)", {"routine": {"type": "string", "maxLength": 60}},
+             "Entertainment Mode, or a custom one)", {"routine": {"type": "string", "maxLength": 60},
+                                                     "lang": {"type": "string", "enum": ["", "en", "te", "hi"]}},
              d.run_routine, verifies=True, category="routines", confirm_if=d._routine_needs_confirm,
              summarize=d._routine_summary),
         Tool("list_routines", "List the available routines", {},

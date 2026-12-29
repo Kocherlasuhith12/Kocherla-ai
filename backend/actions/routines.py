@@ -21,15 +21,21 @@ import re
 import unicodedata
 
 MAX_STEPS = 12
-MAX_TRIGGERS = 10
+MAX_TRIGGERS = 20
 
 DEFAULT_ROUTINES: list[dict] = [
     {"id": "good_morning", "name": "Good Morning", "enabled": True,
      "triggers": ["good morning", "గుడ్ మార్నింగ్", "శుభోదయం", "subhodayam", "सुप्रभात", "शुभ प्रभात",
-                  "गुड मॉर्निंग", "suprabhat"],
-     "steps": [{"say": {"en": "Good morning!", "te": "శుభోదయం!", "hi": "सुप्रभात!"}},
+                  "गुड मॉर्निंग", "suprabhat",
+                  # the same briefing at other times of day; its first line follows the clock
+                  "good afternoon", "good evening", "గుడ్ ఆఫ్టర్నూన్", "శుభ మధ్యాహ్నం", "గుడ్ ఈవినింగ్",
+                  "శుభ సాయంత్రం", "गुड आफ्टरनून", "शुभ दोपहर", "गुड इवनिंग", "शुभ संध्या"],
+     "steps": [{"say": {"en": "Good morning!", "te": "శుభోదయం!", "hi": "सुप्रभात!"}, "by_time": True},
                {"tool": "get_time", "args": {}},
                {"tool": "get_weather", "args": {"city": "", "day": "today"}, "optional": True},
+               # the daily briefing: open tasks, then the top headlines (news is skipped while off)
+               {"tool": "task_list", "args": {}, "optional": True},
+               {"tool": "news", "args": {}, "optional": True},
                {"tool": "volume_set", "args": {"level": 40}},
                {"tool": "media_play", "args": {"query": "", "shuffle": True}, "optional": True}]},
     {"id": "good_night", "name": "Good Night", "enabled": True,
@@ -113,7 +119,8 @@ def validate_routine(r: dict, tools: dict) -> dict:
             say = {k: str(v)[:300] for k, v in (st["say"] or {}).items() if k in ("en", "te", "hi") and v}
             if not say:
                 raise ValueError(f"step {i}: 'say' needs text in en, te or hi")
-            clean.append({"say": say})
+            # by_time: said as "Good morning!" / "Good afternoon!" / ... by the clock (the briefing)
+            clean.append({"say": say, **({"by_time": True} if st.get("by_time") else {})})
             continue
         name_ = st.get("tool")
         tool = tools.get(name_)

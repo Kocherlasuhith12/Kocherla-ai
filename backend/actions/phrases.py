@@ -627,7 +627,9 @@ def routine_phrase(r: dict, lang: str) -> str:
             continue
         if step.get("skipped"):
             continue
-        if step["status"] in ("ok", "unverified"):
+        if step["status"] in ("ok", "unverified") and step["tool"] == "news":
+            parts.append(news_phrase(step["result"] if "result" in step else step, lang, limit=3))  # briefing: top 3
+        elif step["status"] in ("ok", "unverified"):
             parts.append(phrase(step["tool"], step, lang))
         else:
             failed.append(step["tool"].replace("_", " "))

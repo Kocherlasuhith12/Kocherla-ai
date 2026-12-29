@@ -488,6 +488,8 @@ class VoiceSession:
                      if intent.kind == "multi" else []):
             if lang in ("en", "te", "hi"):
                 step.setdefault("lang", lang)
+        if intent.kind == "tool" and intent.tool == "run_routine" and lang in ("en", "te", "hi"):
+            intent.args.setdefault("lang", lang)  # the morning briefing's news, in the reply language
         if intent.kind == "stop":
             if self.s.media and self.s.media.player.active:
                 await asyncio.to_thread(self.s.media.player.stop, True)  # "stop" also stops music, as on a speaker

@@ -242,6 +242,61 @@ def test_routine_without_sensitive_steps_runs_directly(reg, monkeypatch):
     assert out["status"] == "ok"
 
 
+def test_good_morning_briefing_reads_tasks_and_news(reg, monkeypatch):
+    from backend.actions import system
+    from backend.tools import online
+
+    asked = []
+    monkeypatch.setattr(system, "set_volume", lambda level: {"level": level, "verified": True, "verification": ""})
+    monkeypatch.setattr(online, "news_headlines", lambda topic, lang, limit=5: asked.append(lang) or {
+        "provider": "google", "lang": lang, "topic": "",
+        "items": [{"title": f"Headline {i}", "source": "Paper"} for i in range(1, 6)]})
+    reg.store.set_setting("news_enabled", True)
+    reg.store.add_task("call the bank")
+    out = reg.request("run_routine", {"routine": "good_morning", "lang": "hi"})
+    assert out["status"] == "ok" and asked == ["hi"]  # the news follows the reply language
+    said = phrases.phrase("run_routine", out, "en")
+    assert "call the bank" in said and "Headline 3" in said and "Headline 4" not in said  # top 3 only
+
+
+@pytest.mark.parametrize("text", ["good afternoon", "Good evening Kocherla", "శుభ సాయంత్రం", "शुभ दोपहर",
+                                  "गुड इवनिंग"])
+def test_afternoon_and_evening_start_the_briefing(text):
+    assert match_routine(text, DEFAULT_ROUTINES)["id"] == "good_morning"
+
+
+@pytest.mark.parametrize("hour,en,te", [(8, "Good morning!", "శుభోదయం!"), (14, "Good afternoon!", "శుభ మధ్యాహ్నం!"),
+                                        (20, "Good evening!", "శుభ సాయంత్రం!"), (1, "Hello!", "నమస్కారం!")])
+def test_briefing_greets_by_the_clock(reg, monkeypatch, hour, en, te):
+    from datetime import datetime
+
+    from backend.actions import system
+    from backend.voice import greetings
+
+    monkeypatch.setattr(system, "set_volume", lambda level: {"level": level, "verified": True, "verification": ""})
+    real = greetings.briefing_opener
+    monkeypatch.setattr(greetings, "briefing_opener", lambda now=None: real(datetime(2026, 12, 29, hour, 5)))
+    out = reg.request("run_routine", {"routine": "good_morning"})  # said "good morning", whatever the time
+    assert phrases.phrase("run_routine", out, "en").startswith(en)
+    assert phrases.phrase("run_routine", out, "te").startswith(te)
+
+
+def test_by_time_survives_saving_the_routine(reg):
+    clean = validate_routine(DEFAULT_ROUTINES[0], reg.tools)
+    assert clean["steps"][0].get("by_time") is True
+
+
+def test_good_morning_skips_news_while_it_is_off(reg, monkeypatch):
+    from backend.actions import system
+
+    monkeypatch.setattr(system, "set_volume", lambda level: {"level": level, "verified": True, "verification": ""})
+    out = reg.request("run_routine", {"routine": "good_morning"})
+    news = next(s for s in out["result"]["steps"] if s.get("tool") == "news")
+    assert out["status"] == "ok" and news.get("skipped")
+    assert "no open tasks" in phrases.phrase("run_routine", out, "en").lower() or "task" in \
+        phrases.phrase("run_routine", out, "en").lower()
+
+
 # -- phrases ------------------------------------------------------------------------------
 def test_telugu_phrases_have_no_digits():
     import datetime as dt
