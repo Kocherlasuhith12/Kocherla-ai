@@ -12,7 +12,8 @@ with a frozen copy of the backend, in a self-contained installer:
    If not, starts one, with no console window, writing its output to
    `%LOCALAPPDATA%\KocherlaAI\logs\backend.log`:
    - **installed app:** the bundled `backend\kocherla-backend.exe`, working folder
-     `%LOCALAPPDATA%\KocherlaAI` (an optional `.env` there holds `KOCHERLA_*` settings);
+     `%LOCALAPPDATA%\KocherlaAI`. The optional `.env` there holds `KOCHERLA_*` settings. A project
+     checkout reads it too, so both use the same settings;
    - **development build:** `.venv\Scripts\python.exe -m backend` in the project folder, found from
      `KOCHERLA_HOME`, a `kocherla-home.txt` next to the program, or the folder it was built from.
      `KOCHERLA_HOME` also makes an installed app use a project folder instead.

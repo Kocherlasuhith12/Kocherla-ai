@@ -83,8 +83,8 @@ llama.cpp, Ollama, llama.cpp. "First audio" is the time from the end of speech t
 The voice turn is about 3 s faster in English and about 5 s faster in Telugu. Telugu
 speech-to-text (6–9 s, against ~4 s in English) is now the largest part of a Telugu turn. Both
 engines got the same mishearings ("ఒక" heard as "జోక"), and Telugu answer quality was weak on both.
-From 29 December 2026, this laptop's `.env` runs llama.cpp managed, with `llamacpp/gemma3:4b` as
-the default.
+From 29 December 2026 this laptop runs llama.cpp managed, with `llamacpp/gemma3:4b` as the default
+and Ollama as the fallback (settings in `%LOCALAPPDATA%\KocherlaAI\.env`).
 
 ## How to use
 
@@ -95,14 +95,19 @@ the default.
 ```
 
 Then either start it by hand (`scripts\llama_server.py run --model ollama:gemma3:4b`), or let the
-backend start and stop it. Put this in `.env` (project folder, or `%LOCALAPPDATA%\KocherlaAI\.env`
-for the installed app):
+backend start and stop it. Put this in `%LOCALAPPDATA%\KocherlaAI\.env`. Both the installed app and a
+project checkout read that file. A `.env` in the working folder is read after it and can override it.
 
 ```
 KOCHERLA_LLAMACPP_MANAGED=true
 KOCHERLA_LLAMACPP_VARIANT=vulkan
 KOCHERLA_LLAMACPP_MODEL=ollama:gemma3:4b
+KOCHERLA_FALLBACK_PROVIDERS=["ollama"]
 ```
+
+The last line matters. The chosen default engine is saved in the data folder, which every backend on
+this computer shares. Without a fallback, a backend that has not started llama.cpp would refuse to
+chat. With it, Ollama (also local) answers instead, and the reply's metrics say so (checked).
 
 Then, on the Models page, choose `gemma3:4b` under `llamacpp` → **Set default**.
 

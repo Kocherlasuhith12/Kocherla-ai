@@ -259,3 +259,29 @@ def test_managed_llama_server_refuses_non_loopback(tmp_path):
 
     with pytest.raises(ValueError):
         build_command(Path("s.exe"), Path("m.gguf"), "m", "192.168.1.5", 8080, variant="cpu", threads=4, ctx=2048)
+
+
+# --------------------------------------------------------------------------- shared settings file
+def test_settings_read_the_shared_env_file_and_the_local_one_wins(tmp_path, monkeypatch):
+    from backend import config
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    monkeypatch.delenv("KOCHERLA_IGNORE_ENV_FILES")
+    (tmp_path / "KocherlaAI").mkdir()
+    (tmp_path / "KocherlaAI" / ".env").write_text(
+        'KOCHERLA_LLAMACPP_MANAGED=true\nKOCHERLA_FALLBACK_PROVIDERS=["ollama"]\nKOCHERLA_NUM_CTX=2048\n')
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env").write_text("KOCHERLA_NUM_CTX=3072\n")
+    monkeypatch.chdir(work)
+    files = config._env_files()
+    assert files == (str(tmp_path / "KocherlaAI" / ".env"), ".env")
+    s = config.Settings(_env_file=files)
+    assert s.llamacpp_managed is True and s.fallback_providers == ["ollama"]
+    assert s.num_ctx == 3072  # the working folder's .env is read last
+
+
+def test_tests_ignore_env_files():
+    from backend import config
+
+    assert config._env_files() == ()

@@ -20,8 +20,17 @@ def _default_data_dir() -> Path:
     return Path(base) / "KocherlaAI" / "data"
 
 
+def _env_files() -> tuple[str, ...]:
+    """Settings files, later ones winning: %LOCALAPPDATA%\\KocherlaAI\\.env (shared by the installed
+    app and a project checkout on this computer), then .env in the working folder.
+    KOCHERLA_IGNORE_ENV_FILES=1 reads neither (the test suite sets it)."""
+    if os.environ.get("KOCHERLA_IGNORE_ENV_FILES"):
+        return ()
+    return (str(_default_data_dir().parent / ".env"), ".env")
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="KOCHERLA_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="KOCHERLA_", env_file=_env_files(), extra="ignore")
 
     # --- network -----------------------------------------------------------
     host: str = "127.0.0.1"  # never bind to 0.0.0.0 by default
