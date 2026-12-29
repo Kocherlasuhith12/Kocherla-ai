@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import logging
 import os
+import threading
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -108,6 +109,13 @@ async def lifespan(app: FastAPI):
         app.state.llama = ManagedLlamaServer(settings)
         if not app.state.llama.start():
             services.monitor.record_error("llamacpp", app.state.llama.error or "not started")
+    cpp = getattr(services.stt, "cpp", None)
+    if cpp is not None and not os.environ.get("PYTEST_CURRENT_TEST"):
+        # Load the whisper.cpp models once, in the background, so the first command is fast.
+        names = [settings.stt_model] + [services.stt.language_models[l] for l in settings.stt_languages
+                                        if l in services.stt.language_models]
+        threading.Thread(target=cpp.warm, args=(names, settings.stt_lid_model or None),
+                         name="whispercpp-warm", daemon=True).start()
     app.state.media_keys = None
     if services.music and not os.environ.get("PYTEST_CURRENT_TEST"):
         # Music Hub background work (never during tests, which must not read the real Music folder):
@@ -120,6 +128,8 @@ async def lifespan(app: FastAPI):
                                          lambda: bool(services.store.get_setting("music_media_keys", True)))
         app.state.media_keys.start()
     yield
+    if cpp is not None:
+        cpp.close()
     if app.state.llama:
         app.state.llama.stop()
     if app.state.media_keys:

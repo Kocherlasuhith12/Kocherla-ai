@@ -11,6 +11,7 @@ def stt_with(answers: dict, unsure: str) -> tuple[WhisperSTT, list]:
     s.allowed, s.lid_model, s.lid_threshold = ["en", "te", "hi"], "base", 0.9
     s.lid_languages, s.lid_trusted, s.lid_unsure = ("en", "hi"), ("te",), unsure
     s.lid_leave_threshold, s.lid_sticky = 0.98, ("te", "hi")
+    s.cpp = None
     s.available = lambda size: True
     s._get = lambda size: size
     s.catalog_id = WhisperSTT.catalog_id

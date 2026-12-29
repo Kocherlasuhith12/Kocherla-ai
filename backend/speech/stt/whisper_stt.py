@@ -148,19 +148,32 @@ class WhisperSTT:
         """
         lid = self.lid_model
         if lid and self.catalog_id(lid) != self.catalog_id(size) and self.available(lid):
-            lang, p, cands = self._rank(self._get(lid), audio)
+            lang, p, cands, decider = self._lid_rank(audio, lid)
             if lang in self.lid_trusted:
-                return lang, p, cands, self.catalog_id(lid)
+                return lang, p, cands, decider
             if p >= self.lid_threshold and lang in self.lid_languages and (hint is None or hint == lang):
-                return lang, p, cands, self.catalog_id(lid)
+                return lang, p, cands, decider
             if self.lid_unsure == "hint":
                 bar = self.lid_leave_threshold if hint in self.lid_sticky else self.lid_threshold
                 if p >= bar and lang in self.lid_languages:
-                    return lang, p, cands, self.catalog_id(lid)  # a sure switch to English / Hindi
+                    return lang, p, cands, decider  # a sure switch to English / Hindi
                 if hint in self.allowed:
                     return hint, cands.get(hint, 0.0), cands, "hint"
         lang, p, cands = self._rank(self._get(size), audio)
         return lang, p, cands, self.catalog_id(size)
+
+    def _lid_rank(self, audio: np.ndarray, lid: str) -> tuple[str, float, dict, str]:
+        """The light model's ranking: whisper.cpp's resident base server when it runs (short
+        window, ~0.4 s, alongside the transcription), else faster-whisper base (~0.7 s)."""
+        if self.cpp is not None:
+            try:
+                got = self.cpp.detect(audio, self.allowed, lid)
+                if got is not None:
+                    return (*got, "whisper.cpp-" + lid)
+            except WhisperCppError as e:
+                log.warning("whisper.cpp language check failed, using faster-whisper: %s", e)
+        lang, p, cands = self._rank(self._get(lid), audio)
+        return lang, p, cands, self.catalog_id(lid)
 
     def transcribe_sync(self, audio: np.ndarray, size: str, language: str | None = None,
                         beam_size: int = 1, initial_prompt: str | None = None,

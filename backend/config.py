@@ -93,6 +93,8 @@ class Settings(BaseSettings):
     # "faster-whisper": never use whisper.cpp.
     stt_engine: str = "auto"
     stt_cpp_min_ctx: int = 384  # smallest whisper.cpp encoder window (384 = 7.7 s); 0 = full 30 s
+    stt_cpp_threads: int = 6  # whisper.cpp transcription threads (runs beside the language check)
+    stt_cpp_lid_threads: int = 4  # whisper.cpp language-check threads
     wake_phrase: str = "hey kocherla"
     wake_stt_model: str = "base"  # light model used only for wake-word checks
     # Two voice sets; the Voice Assistant page switches between them (saved in the database).

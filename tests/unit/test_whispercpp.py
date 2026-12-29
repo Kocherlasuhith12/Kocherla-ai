@@ -109,3 +109,41 @@ def test_whispercpp_failure_falls_back_to_faster_whisper(tmp_path):
     stt._get = lambda size: Model()
     t = stt.transcribe_sync(AUDIO, "small", hint="en")
     assert t.engine == "faster-whisper" and t.text == "hello"
+
+
+class FakeServer:
+    def __init__(self, answer: dict):
+        self.answer, self.calls = answer, []
+
+    def infer(self, wav, language, prompt=None, timeout=15.0, probabilities=False):
+        self.calls.append((language, probabilities))
+        return self.answer
+
+
+def cpp_with_servers(tmp_path, servers: dict) -> WhisperCpp:
+    c = WhisperCpp(tmp_path / "whisper-cli.exe", tmp_path, use_servers=False)
+    c._server = lambda name, lid=False: servers.get(name + (":lid" if lid else ""))
+    return c
+
+
+def test_language_check_keeps_only_the_allowed_languages(tmp_path):
+    lid = FakeServer({"language_probabilities": {"ms": 0.4, "en": 0.3, "hi": 0.2, "te": 0.1}})
+    c = cpp_with_servers(tmp_path, {"base:lid": lid})
+    lang, p, cands = c.detect(np.zeros(16000, dtype=np.float32), ["en", "te", "hi"])
+    assert (lang, round(p, 2)) == ("en", 0.5) and list(cands) == ["en", "hi", "te"]
+    assert lid.calls == [("auto", True)]  # only the language check pays for probabilities
+
+
+def test_short_clips_use_the_resident_server_and_long_ones_the_cli(tmp_path, monkeypatch):
+    srv = FakeServer({"text": " गाना रोको "})
+    c = cpp_with_servers(tmp_path, {"hi-small": srv})
+    model = tmp_path / "ggml-hi-small-q8_0.bin"
+    assert c.transcribe(np.zeros(16000, dtype=np.float32), "hi", model) == "गाना रोको"
+    assert srv.calls == [("hi", False)]
+
+    class Done:
+        returncode, stdout, stderr = 0, "long one\n", ""
+
+    monkeypatch.setattr(whispercpp.subprocess, "run", lambda *a, **k: Done())
+    assert c.transcribe(np.zeros(16000 * 9, dtype=np.float32), "hi", model) == "long one"  # 9 s > 7.7 s window
+    assert len(srv.calls) == 1
