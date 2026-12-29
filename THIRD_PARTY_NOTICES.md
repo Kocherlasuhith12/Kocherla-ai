@@ -20,6 +20,10 @@ Licence details were checked on 2026-12-20.
 | Piper voice hi_IN-priyamvada-medium | Hindi speech | `rhasspy/piper-voices` | CC-BY-NC-SA-4.0 | **no**: non-commercial and share-alike; personal use only |
 | Piper voice hi_IN-rohan-medium | Hindi speech (catalog) | `rhasspy/piper-voices`, IIT Madras IndicTTS data | IndicTTS licence | **not until reviewed** |
 | Piper voice en_US-lessac-medium | English speech | `rhasspy/piper-voices`, Blizzard 2013 Lessac data | Blizzard Challenge licence (non-commercial) | **no** |
+| SYSPIN vits_Telugu_Male (`syspin-te-male`) | Telugu male speech (optional) | `SYSPIN/vits_Telugu_Male` on Hugging Face (revision `cf04058`), exported locally to ONNX | MIT | yes, with notice |
+| Piper voice en_US-ryan-medium | English male speech (optional) | `rhasspy/piper-voices`, RyanSpeech data | CC-BY-NC-SA-4.0 | **no**: non-commercial; personal use only |
+| Piper voice en_US-joe-medium | English male speech (optional) | `rhasspy/piper-voices`, OHF-Voice voice-datasets | CC0 | yes |
+| Piper voice en_US-norman-medium | English male speech (optional) | `rhasspy/piper-voices`, LibriVox recordings | Public domain | yes |
 | Silero VAD v6 | voice activity detection | `snakers4/silero-vad`, shipped inside faster-whisper | MIT | yes, with notice |
 | nomic-embed-text | RAG embeddings in Open WebUI | Nomic AI, via Ollama | Apache-2.0 | yes, with notice |
 
@@ -30,8 +34,9 @@ rhasspy/piper-voices project, trained on IndicVoices-R by AI4Bharat. Licensed un
 Science), MIT licence. KOCHERLA converts the published checkpoint to ONNX on the user's machine
 (`scripts/tts_eval/export_vits_onnx.py`) and does not modify the weights.
 
-**Evaluated, not used:** Meta `facebook/mms-tts-tel` (CC-BY-NC-4.0, non-commercial) and SYSPIN
-vits_Telugu_Male (MIT) were compared on 2026-12-20 and are not part of KOCHERLA. The
+**Evaluated, not used:** Meta `facebook/mms-tts-tel` (CC-BY-NC-4.0, non-commercial) was compared
+on 2026-12-20 and is not part of KOCHERLA. (SYSPIN vits_Telugu_Male was compared then too and was
+added on 2026-12-29 as an optional male voice, converted the same way as the female voice.) The
 evaluation-only Python environment (`coqui-tts` MPL-2.0, `torch` BSD-3-Clause, `transformers`
 Apache-2.0) is not a runtime dependency.
 

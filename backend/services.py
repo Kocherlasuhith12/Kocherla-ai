@@ -77,8 +77,16 @@ def build_services(settings: Settings) -> Services:
         min_free_ram_gb=settings.min_free_ram_gb,
         first_token_timeout_s=settings.request_timeout_s,
     )
-    voices = {"en": settings.tts_voice_en, "te": settings.tts_voice_te, "hi": settings.tts_voice_hi}
-    voices.update(store.get_setting("voices", {}))
+    female = {"en": settings.tts_voice_en, "te": settings.tts_voice_te, "hi": settings.tts_voice_hi}
+    female.update(store.get_setting("voices", {}))  # per-language picks saved before profiles existed
+    female.update(store.get_setting("voices_female", {}))
+    male = {"en": settings.tts_male_voice_en, "te": settings.tts_male_voice_te, "hi": settings.tts_male_voice_hi}
+    male.update(store.get_setting("voices_male", {}))
+    voice_profiles = {
+        "male": {"voices": male, "pitch": settings.tts_male_pitch, "bass_db": settings.tts_male_bass_db},
+        "female": {"voices": female, "pitch": settings.tts_female_pitch, "bass_db": settings.tts_female_bass_db},
+    }
+    voice_gender = store.get_setting("voice_gender", settings.tts_gender)
     tools = ToolRegistry(store)
 
     def download_default() -> Path:
@@ -110,7 +118,7 @@ def build_services(settings: Settings) -> Services:
         stt=WhisperSTT(settings.models_dir, settings.stt_threads, settings.stt_languages,
                        lid_model=settings.stt_lid_model or None, lid_threshold=settings.stt_lid_threshold,
                        lid_trusted=tuple(settings.stt_lid_trusted)),
-        tts=PiperTTS(settings.models_dir, voices),
+        tts=PiperTTS(settings.models_dir, {}, profiles=voice_profiles, gender=voice_gender),
         tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
         media=media, devices=devices, llm_router=llm_router, music=music,
     )

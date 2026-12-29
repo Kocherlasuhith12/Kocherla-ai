@@ -27,7 +27,9 @@ Requests with a non-loopback `Host`, or a foreign `Origin`, get `403`.
 | DELETE | `/api/speech/models/{id}?confirm=true` | delete model files |
 | POST | `/api/speech/transcribe` | multipart `file`, optional `language` (en/te/hi), `model` |
 | POST | `/api/speech/speak` | `{text, language?, voice?, speed?}` → `audio/wav` |
-| PUT | `/api/speech/voices` | `{en?, te?, hi?}` default voice per language |
+| GET | `/api/speech/voices` | `{gender, voices, profiles: {male, female}}`; each profile has its voices, `pitch`, `bass_db` and which voices are installed |
+| PUT | `/api/speech/voices` | `{en?, te?, hi?}` voice per language for the active profile (male or female) |
+| PUT | `/api/speech/gender` | `{gender: "male" \| "female"}` switches all languages to that voice set; saved |
 | POST | `/api/language/detect` | `{text, previous?}` → language, script, transliterated, code_switched |
 | GET/POST | `/api/memory` | list / add `{text, category: fact|preference, ttl_days?}` |
 | PUT/DELETE | `/api/memory/{id}` | edit / delete |

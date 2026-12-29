@@ -85,5 +85,10 @@ proxy but was judged less native.
   Telugu words is not implemented yet.
 - **Slower than Piper** (RTF 0.16 compared with about 0.04). It is still more than six times
   faster than real time, and replies are spoken sentence by sentence.
-- One speaker only. The SYSPIN male voice (also MIT) scored lower in testing and is not in the
-  catalog.
+- One speaker per model. The SYSPIN male voice (also MIT) scored lower on the STT proxy on
+  2026-12-20, but it was added to the catalog on 2026-12-29 as `syspin-te-male` for users who
+  want a deeper voice. Export it with the same steps, using `SYSPIN/vits_Telugu_Male` at
+  revision `cf04058b94123801f7742ebe1b604af160c4f677` (best_model.pth SHA-256
+  `214d77ee7bea202b12a2315254d88af601b49ff1d2776a49ad43b933d6d91f32`) and
+  `--name syspin-te-male`. ONNX matched PyTorch to 2.7e-05. See "A deeper voice" in
+  [user-guide.md](user-guide.md).

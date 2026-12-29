@@ -80,6 +80,12 @@ export const STRINGS: Record<string, [string, string]> = {
   "audio stays on this device": ["ఆడియో ఈ పరికరంలోనే ఉంటుంది", "ऑडियो इसी डिवाइस पर रहता है"],
   "Hold to talk (or hold Space)": ["మాట్లాడటానికి నొక్కి పట్టుకోండి (లేదా Space)", "बोलने के लिए दबाए रखें (या Space)"],
   "Hold to talk": ["నొక్కి మాట్లాడండి", "दबाकर बोलें"],
+  "Male": ["పురుష స్వరం", "पुरुष आवाज़"],
+  "Female": ["స్త్రీ స్వరం", "महिला आवाज़"],
+  "This voice is not installed for {langs}. Download it in AI Models; another voice is used until then.": [
+    "{langs} కోసం ఈ స్వరం ఇన్‌స్టాల్ కాలేదు. AI Models లో డౌన్‌లోడ్ చేయండి; అప్పటివరకు మరో స్వరం వాడుతాము.",
+    "{langs} के लिए यह आवाज़ इंस्टॉल नहीं है। AI Models में डाउनलोड करें; तब तक दूसरी आवाज़ इस्तेमाल होगी।",
+  ],
   "Stop": ["ఆపు", "रोकें"],
   "Conversation language": ["సంభాషణ భాష", "बातचीत की भाषा"],
   "Auto": ["ఆటో", "ऑटो"],

@@ -47,15 +47,85 @@ def script_language(text: str, fallback: str = "en") -> str:
     return "te" if te >= hi else "hi"
 
 
+def bass_boost(x: np.ndarray, sr: int, gain_db: float, corner_hz: float = 220.0) -> np.ndarray:
+    """Low-shelf boost below ``corner_hz`` (smooth cosine roll-off up to 2x the corner).
+
+    Done in the frequency domain over one sentence, which is how replies are synthesised.
+    The result is scaled back to the input's peak so the boost never clips."""
+    if gain_db <= 0 or len(x) < 16:
+        return x
+    spec = np.fft.rfft(x)
+    f = np.fft.rfftfreq(len(x), 1.0 / sr)
+    g = 10 ** (gain_db / 20)
+    t = np.clip((f - corner_hz) / corner_hz, 0.0, 1.0)  # 0 below the corner, 1 at 2x the corner
+    gain = 1 + (g - 1) * 0.5 * (1 + np.cos(np.pi * t))
+    gain[f < 40] = 1.0  # leave rumble below 40 Hz alone; laptop speakers cannot play it
+    y = np.fft.irfft(spec * gain, n=len(x)).astype(np.float32)
+    peak_in, peak_out = float(np.max(np.abs(x))), float(np.max(np.abs(y)))
+    return y * (peak_in / peak_out) if peak_out > 0 else y
+
+
+def _clamp_depth(pitch, bass_db) -> tuple[float, float]:
+    return max(0.75, min(float(pitch), 1.0)), max(0.0, min(float(bass_db), 12.0))
+
+
+def deepen(pcm: bytes, sr: int, pitch: float, bass_db: float) -> bytes:
+    """Lower the pitch by ``pitch`` (0.75..1.0) and add ``bass_db`` of low-shelf boost.
+
+    The caller synthesises ``1/pitch`` times faster; stretching the audio back to its normal
+    length lowers pitch and formants together, which sounds like a larger, deeper speaker."""
+    x = np.frombuffer(pcm, dtype=np.int16).astype(np.float32) / 32768.0
+    if pitch < 1.0:
+        n = int(round(len(x) / pitch))
+        x = np.interp(np.linspace(0, len(x) - 1, n), np.arange(len(x)), x).astype(np.float32)
+    x = bass_boost(x, sr, bass_db)
+    return (np.clip(x, -1.0, 1.0) * 32767).astype(np.int16).tobytes()
+
+
 class PiperTTS:
     """Offline TTS with per-language voices. Engines: Piper and VITS-ONNX (see catalog.engine)."""
 
-    def __init__(self, models_root: Path, voices: dict[str, str], threads: int = 4) -> None:
+    def __init__(self, models_root: Path, voices: dict[str, str], threads: int = 4,
+                 pitch: float = 1.0, bass_db: float = 0.0,
+                 profiles: dict[str, dict] | None = None, gender: str | None = None) -> None:
         self.models_root = models_root
         self.threads = threads
-        self.voices = dict(voices)  # language -> voice id
+        self.voices = dict(voices)  # language -> voice id (the active set)
         self._loaded: dict[str, object] = {}
         self._lock = threading.Lock()
+        # Depth used when no voice profiles are given: 1.0 / 0.0 = the voice as trained.
+        self.pitch, self.bass_db = _clamp_depth(pitch, bass_db)
+        # Voice profiles, e.g. {"male": {"voices": {...}, "pitch": 0.9, "bass_db": 6}, "female": {...}}.
+        # Each profile has its own voices and depth; set_gender() switches the active one.
+        self.profiles = {g: {"voices": dict(p.get("voices", {})),
+                             "pitch": _clamp_depth(p.get("pitch", 1.0), 0)[0],
+                             "bass_db": _clamp_depth(1.0, p.get("bass_db", 0.0))[1]}
+                         for g, p in (profiles or {}).items()}
+        self.gender: str | None = None
+        if self.profiles:
+            self.set_gender(gender if gender in self.profiles else next(iter(self.profiles)))
+
+    def set_gender(self, gender: str) -> None:
+        if gender not in self.profiles:
+            raise ValueError(f"unknown voice profile '{gender}'")
+        self.gender = gender
+        self.voices = self.profiles[gender]["voices"]
+
+    def depth_for(self, voice_id: str) -> tuple[float, float]:
+        """(pitch, bass_db) for a voice: from the profile that lists it (the active one first)."""
+        if not self.profiles:
+            return self.pitch, self.bass_db
+        order = [self.gender] + [g for g in self.profiles if g != self.gender]
+        for g in order:
+            p = self.profiles[g]
+            if voice_id in p["voices"].values():
+                return p["pitch"], p["bass_db"]
+        return 1.0, 0.0
+
+    def profile_status(self) -> dict:
+        return {g: {"voices": dict(p["voices"]), "pitch": p["pitch"], "bass_db": p["bass_db"],
+                    "installed": {lang: self.voice_available(v) for lang, v in p["voices"].items()}}
+                for g, p in self.profiles.items()}
 
     def voice_available(self, voice_id: str) -> bool:
         m = CATALOG.get(voice_id)
@@ -102,14 +172,19 @@ class PiperTTS:
         with self._lock:
             v = self._voice(voice_id)
             t0 = time.perf_counter()
+            speed = max(0.5, min(speed, 2.0))
+            pitch, bass_db = self.depth_for(voice_id)
+            syn_speed = speed / pitch  # faster here, stretched back by deepen()
             if hasattr(v, "tokenizer"):  # VITS (ONNX)
-                pcm, sr = v.synthesize(text, speed=speed), v.sample_rate
+                pcm, sr = v.synthesize(text, speed=syn_speed), v.sample_rate
             else:  # Piper
                 from piper import SynthesisConfig
-                cfg = SynthesisConfig(length_scale=1.0 / max(0.5, min(speed, 2.0)))
+                cfg = SynthesisConfig(length_scale=1.0 / syn_speed)
                 chunks = list(v.synthesize(text, syn_config=cfg))
                 pcm = b"".join(c.audio_int16_bytes for c in chunks)
                 sr = chunks[0].sample_rate if chunks else 22050
+            if pcm and (pitch < 1.0 or bass_db > 0):
+                pcm = deepen(pcm, sr, pitch, bass_db)
             dt = time.perf_counter() - t0
         if not pcm:
             raise TTSUnavailable("voice produced no audio")

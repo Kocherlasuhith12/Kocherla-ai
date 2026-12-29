@@ -145,6 +145,48 @@ On the **Voice Assistant** page:
 | Model | which local LLM answers |
 | Speed slider (0.7×–1.4×) | speed of spoken replies |
 | New conversation | starts a fresh conversation |
+| Male / Female | the voice for all three languages; saved for the next start |
+
+### Male and female voices
+
+The **Male / Female** switch on the Voice Assistant page changes the voice for English, Telugu
+and Hindi together. **Male is the default.** The male voices are made deeper: the pitch is
+lowered to 0.9 and 6 dB of bass is added. The female voices play as trained.
+
+| Language | Male (default, deepened) | Female | Other male voices in the catalog |
+|---|---|---|---|
+| English | `en_US-joe-medium` (CC0) | `en_US-lessac-medium` | `en_US-ryan-medium` (CC BY-NC-SA 4.0, personal use only), `en_US-norman-medium` (public domain) |
+| Telugu | `syspin-te-male` (MIT; exported like the female voice, see [telugu-voice.md](telugu-voice.md)) | `syspin-te-female` | `te_IN-venkatesh-medium` (CC BY 4.0) |
+| Hindi | `hi_IN-rohan-medium` (IIT Madras IndicTTS licence, review before redistributing) | `hi_IN-priyamvada-medium` | |
+
+Install the voices from **AI Models**. If a voice of the chosen set is missing, the page says
+so, and another installed voice for that language is used until you download it.
+
+To change the voices or the depth, edit the settings file (`%LOCALAPPDATA%\KocherlaAI\.env`)
+and restart the backend:
+
+```
+KOCHERLA_TTS_MALE_VOICE_EN=en_US-joe-medium
+KOCHERLA_TTS_MALE_PITCH=0.9      # 0.75..1.0; lower = deeper (1.0 = off)
+KOCHERLA_TTS_MALE_BASS_DB=6      # 0..12 dB of extra bass below ~220 Hz (0 = off)
+KOCHERLA_TTS_FEMALE_PITCH=1.0    # the same two settings exist for the female set
+KOCHERLA_TTS_FEMALE_BASS_DB=0
+```
+
+How the depth works: the sentence is synthesised slightly faster and then stretched back to its
+normal length. That lowers pitch and voice resonance together, like a larger speaker, and the
+speaking speed stays the same. The bass boost is scaled so it never clips. Small laptop speakers
+play little bass; headphones show it best.
+
+Measured on 29 December 2026 (median pitch of one sentence, live backend):
+
+| | English | Telugu | Hindi |
+|---|---|---|---|
+| Female | 190 Hz | 214 Hz | 193 Hz |
+| Male, deepened | 107 Hz | 136 Hz | 126 Hz |
+
+Pitch 0.9 lowers a voice by about 10% and pitch 0.84 by about 17%. Below about 0.8 the voice starts
+to sound processed. The effect itself is quick: a 2.5 s English sentence with Joe took 0.15 s in total to make.
 
 On the **Settings** page:
 

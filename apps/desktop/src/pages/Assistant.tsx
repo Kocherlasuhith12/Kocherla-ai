@@ -42,6 +42,18 @@ const LANGS = [
   { id: 'hi', label: 'हिन्दी' },
 ]
 
+type Gender = 'male' | 'female'
+
+interface VoiceState_ {
+  gender: Gender | null
+  profiles: Record<Gender, { installed: Record<string, boolean> }>
+}
+
+const GENDERS: { id: Gender; label: string }[] = [
+  { id: 'male', label: 'Male' },
+  { id: 'female', label: 'Female' },
+]
+
 let lineId = 0
 
 export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; status: Status | null; onStatusChange: () => void }) {
@@ -56,6 +68,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
   const [models, setModels] = useState<ModelInfo[]>([])
   const [model, setModel] = useState<string>('')
   const [speed, setSpeed] = useState(1)
+  const [voice, setVoice] = useState<VoiceState_ | null>(null)
   const [typed, setTyped] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [connLost, setConnLost] = useState(false)
@@ -153,8 +166,24 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
     client.current = c
     c.connect().catch(() => setConnLost(true)) // it keeps retrying by itself
     api.get<ModelInfo[]>('/api/models').then((ms) => setModels(ms.filter((m) => !m.id.includes('embed')))).catch(() => {})
+    api.get<VoiceState_>('/api/speech/voices').then(setVoice).catch(() => {})
     return () => c.close()
   }, [onEvent])
+
+  const chooseGender = async (g: Gender) => {
+    if (voice?.gender === g) return
+    try {
+      setVoice(await api.put<VoiceState_>('/api/speech/gender', { gender: g }))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+  // Languages whose voice for the chosen set is not installed (another installed voice is used).
+  const voiceMissing = voice?.gender
+    ? Object.entries(voice.profiles[voice.gender]?.installed ?? {})
+        .filter(([, ok]) => !ok)
+        .map(([lang]) => LANGS.find((l) => l.id === lang)?.label ?? lang)
+    : []
 
   useEffect(() => {
     if (!status) return
@@ -338,7 +367,31 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
             </span>
             “Hey Kocherla”
           </button>
+          {voice?.gender && (
+            <div className="flex rounded-full border border-line bg-contrast/[0.03] p-1" role="radiogroup" aria-label={L('Voice')}>
+              {GENDERS.map((g) => (
+                <button
+                  key={g.id}
+                  role="radio"
+                  aria-checked={voice.gender === g.id}
+                  onClick={() => void chooseGender(g.id)}
+                  className={`rounded-full px-3.5 py-1 transition ${
+                    voice.gender === g.id ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg'
+                  }`}
+                >
+                  {L(g.label)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
+        {voiceMissing.length > 0 && (
+          <p className="relative max-w-md text-center text-xs text-muted">
+            {L('This voice is not installed for {langs}. Download it in AI Models; another voice is used until then.', {
+              langs: voiceMissing.join(', '),
+            })}
+          </p>
+        )}
 
         {speechMissing && (
           <p className="relative max-w-md text-center text-sm text-saffron">

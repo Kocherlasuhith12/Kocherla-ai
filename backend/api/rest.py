@@ -185,13 +185,38 @@ class VoiceSettings(BaseModel):
 
 @router.put("/speech/voices")
 async def set_voices(request: Request, body: VoiceSettings):
+    """Change the voice of the active profile (male or female) for some languages."""
     s = svc(request)
     for lang, v in body.model_dump(exclude_none=True).items():
         if v not in CATALOG or CATALOG[v].kind != "tts" or lang not in CATALOG[v].languages:
             raise HTTPException(400, f"'{v}' is not a {lang} voice")
         s.tts.voices[lang] = v
-    s.store.set_setting("voices", s.tts.voices)
+    s.store.set_setting(f"voices_{s.tts.gender}" if s.tts.gender else "voices", s.tts.voices)
     return s.tts.voices
+
+
+def _voice_state(s) -> dict:
+    return {"gender": s.tts.gender, "voices": dict(s.tts.voices), "profiles": s.tts.profile_status()}
+
+
+@router.get("/speech/voices")
+async def get_voices(request: Request):
+    return _voice_state(svc(request))
+
+
+class GenderBody(BaseModel):
+    gender: str
+
+
+@router.put("/speech/gender")
+async def set_gender(request: Request, body: GenderBody):
+    """Switch every language to the male or the female voice set (saved for the next start)."""
+    s = svc(request)
+    if body.gender not in s.tts.profiles:
+        raise HTTPException(400, f"voice must be one of {sorted(s.tts.profiles)}")
+    s.tts.set_gender(body.gender)
+    s.store.set_setting("voice_gender", body.gender)
+    return _voice_state(s)
 
 
 # -- language -------------------------------------------------------------------------------

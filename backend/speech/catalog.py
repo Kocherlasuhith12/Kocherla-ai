@@ -62,6 +62,19 @@ PIPER = [
                 "English voice. Dataset licence restricts commercial use.", PIPER_REPO,
                 (("en/en_US/lessac/medium/en_US-lessac-medium.onnx", 63201294, "2fc642b535197b6305c7c8f92dc8b24f"),
                  ("en/en_US/lessac/medium/en_US-lessac-medium.onnx.json", 4885, "c1f2b7bddefe113f3255ff9ef234cfd3"))),
+    # Male English voices (added 2026-12-29 for a deeper voice). Licences from each voice's MODEL_CARD.
+    SpeechModel("en_US-ryan-medium", "tts", ("en",), 64, "CC-BY-NC-SA-4.0 (RyanSpeech)", False,
+                "Deep male English voice. NON-COMMERCIAL: personal use only.", PIPER_REPO,
+                (("en/en_US/ryan/medium/en_US-ryan-medium.onnx", 63221984, "6431a4a167687c60044d9768a47befa3"),
+                 ("en/en_US/ryan/medium/en_US-ryan-medium.onnx.json", 6382, "d419c3b6ca92515179541f9e6facc266"))),
+    SpeechModel("en_US-joe-medium", "tts", ("en",), 64, "CC0 (OHF-Voice voice-datasets)", True,
+                "Male English voice.", PIPER_REPO,
+                (("en/en_US/joe/medium/en_US-joe-medium.onnx", 63221984, "8dd388e2a102cbde27ca3fba4e78f488"),
+                 ("en/en_US/joe/medium/en_US-joe-medium.onnx.json", 6284, "52d70146e7b2340ff5fee410f2dc9041"))),
+    SpeechModel("en_US-norman-medium", "tts", ("en",), 64, "Public domain (LibriVox)", True,
+                "Male English voice.", PIPER_REPO,
+                (("en/en_US/norman/medium/en_US-norman-medium.onnx", 63531379, "829cea515dc724d694b83b71e8083f9f"),
+                 ("en/en_US/norman/medium/en_US-norman-medium.onnx.json", 4968, "975830d6f230f6eccf657d265de99eba"))),
 ]
 
 WHISPER = [
@@ -92,6 +105,10 @@ VITS = [
                 "once to a 114 MB ONNX model: scripts/tts_eval/fetch_file.py + scripts/tts_eval/export_vits_onnx.py "
                 "(see docs/telugu-voice.md). Speaks Telugu script only.",
                 "SYSPIN/vits_Telugu_Female", install="convert", engine="vits"),
+    SpeechModel("syspin-te-male", "tts", ("te",), 115, "MIT (SYSPIN/vits_Telugu_Male)", True,
+                "Native Telugu male voice (VITS, 22 kHz), exported to ONNX the same way as syspin-te-female "
+                "(docs/telugu-voice.md). Speaks Telugu script only.",
+                "SYSPIN/vits_Telugu_Male", install="convert", engine="vits"),
 ]
 
 CATALOG: dict[str, SpeechModel] = {m.id: m for m in PIPER + VITS + WHISPER}

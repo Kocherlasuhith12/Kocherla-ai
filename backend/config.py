@@ -88,9 +88,22 @@ class Settings(BaseSettings):
     stt_lid_trusted: list[str] = ["te"]
     wake_phrase: str = "hey kocherla"
     wake_stt_model: str = "base"  # light model used only for wake-word checks
+    # Two voice sets; the Voice Assistant page switches between them (saved in the database).
+    tts_gender: str = "male"  # male | female
+    # Female voices, as trained.
     tts_voice_en: str = "en_US-lessac-medium"
     tts_voice_te: str = "syspin-te-female"  # falls back to te_IN-padmavathi-medium if not installed
     tts_voice_hi: str = "hi_IN-priyamvada-medium"
+    tts_female_pitch: float = 1.0
+    tts_female_bass_db: float = 0.0
+    # Male voices, deepened: pitch 0.75..1.0 lowers pitch and formants (1.0 = off); bass_db 0..12
+    # adds a low-shelf boost below ~220 Hz (0 = off). 0.9 / 6 dB was chosen by the owner on
+    # 2026-12-29 (docs/user-guide.md, "A deeper voice").
+    tts_male_voice_en: str = "en_US-joe-medium"
+    tts_male_voice_te: str = "syspin-te-male"
+    tts_male_voice_hi: str = "hi_IN-rohan-medium"
+    tts_male_pitch: float = 0.9
+    tts_male_bass_db: float = 6.0
 
     # --- privacy -----------------------------------------------------------
     memory_enabled: bool = True
