@@ -307,7 +307,51 @@ fn show_error(win: &WebviewWindow, text: &str) {
     let _ = win.eval(&format!("window.showError && window.showError({msg})"));
 }
 
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn CreateMutexW(attrs: *const core::ffi::c_void, owner: i32, name: *const u16) -> isize;
+    fn GetLastError() -> u32;
+}
+
+#[cfg(windows)]
+#[link(name = "user32")]
+extern "system" {
+    fn FindWindowW(class: *const u16, title: *const u16) -> isize;
+    fn SetForegroundWindow(hwnd: isize) -> i32;
+}
+
+/// Only one KOCHERLA runs at a time: a second start would find the backend's port taken, talk to
+/// the first copy's (possibly older) backend, and show a second overlay. If a copy is already
+/// running, bring its window up and exit. The mutex lives as long as this process.
+#[cfg(windows)]
+fn already_running() -> bool {
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let name = wide("Local\\KocherlaAI.Desktop.SingleInstance");
+    unsafe {
+        let h = CreateMutexW(core::ptr::null(), 0, name.as_ptr());
+        if h == 0 || GetLastError() != 183 {
+            return false; // 183 = ERROR_ALREADY_EXISTS
+        }
+        let title = wide("KOCHERLA AI");
+        let hwnd = FindWindowW(core::ptr::null(), title.as_ptr());
+        if hwnd != 0 {
+            ShowWindow(hwnd, 9); // SW_RESTORE: shows it if hidden to the tray or minimised
+            SetForegroundWindow(hwnd);
+        }
+    }
+    true
+}
+
+#[cfg(not(windows))]
+fn already_running() -> bool {
+    false
+}
+
 fn main() {
+    if already_running() {
+        return;
+    }
     tauri::Builder::default()
         .manage(Backend(Mutex::new(None)))
         .setup(|app| {

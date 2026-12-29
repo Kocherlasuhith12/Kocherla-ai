@@ -23,7 +23,10 @@ SR = 16000
 PROMPTS = {
     "te": "ఇది తెలుగు సంభాషణ.",
     "hi": "यह हिंदी बातचीत है।",
-    "en": "This is a conversation with KOCHERLA AI.",
+    # Command vocabulary: on 40 synthetic commands (4 voices) this fixed "Open WATER" (WhatsApp),
+    # "Often YouTube", "Play a Psalm" (song): 32/40 -> 36/40 exact (2026-12-29).
+    "en": ("Voice commands for KOCHERLA AI: open Spotify, open YouTube, open Instagram, open WhatsApp, "
+           "open Chrome, play a song, pause, volume up, what's the time?"),
 }
 
 

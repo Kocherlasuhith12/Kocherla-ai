@@ -416,7 +416,7 @@ export function Overlay() {
 
   return (
     <div ref={box} className="inline-block">
-      <div className={`${closing ? 'ov-close' : 'ov-open'} w-[600px] origin-top rounded-b-[28px] border border-t-0 border-line bg-canvas px-5 pb-5 pt-3 text-fg shadow-2xl`}>
+      <div className={`${closing ? 'ov-close' : 'ov-open'} w-[600px] origin-top rounded-b-[28px] border border-t-0 border-line bg-canvas px-5 pb-5 pt-5 text-fg shadow-2xl`}>
         <div className="flex items-center justify-between">
           <button onClick={openApp} title="Open KOCHERLA" className="grid size-8 place-items-center rounded-full transition-transform duration-200 hover:scale-110 active:scale-90">
             <FireDot size={20} busy={state === 'thinking'} active={state === 'listening' || state === 'speaking'} />

@@ -1,6 +1,7 @@
-// The "I'm listening" chime played when the wake phrase is heard. It is synthesised with the Web
-// Audio API (no sound file, nothing licensed): two soft bell partials rising a fifth, a quiet
-// shimmer an octave up, and a short echo tail, about 0.7 s in all.
+// The "I'm listening" sound played when the wake phrase is heard: a short robotic chirp,
+// synthesised with the Web Audio API (no sound file, nothing licensed). Three quick square-wave
+// blips step up in pitch, a metallic ring modulation and a bit-crush give them a digital voice,
+// and a short rising servo glide ends it, about 0.45 s in all.
 
 let ctx: AudioContext | null = null
 
@@ -14,49 +15,69 @@ function context(): AudioContext | null {
   }
 }
 
-function bell(ac: AudioContext, out: AudioNode, freq: number, at: number, gain: number, decay: number) {
-  for (const [mult, g, type] of [
-    [1, 1, 'sine'],
-    [2.01, 0.25, 'sine'],
-    [3.0, 0.08, 'triangle'],
-  ] as const) {
-    const o = ac.createOscillator()
-    const env = ac.createGain()
-    o.type = type
-    o.frequency.setValueAtTime(freq * mult, at)
-    env.gain.setValueAtTime(0.0001, at)
-    env.gain.exponentialRampToValueAtTime(gain * g, at + 0.012)
-    env.gain.exponentialRampToValueAtTime(0.0001, at + decay)
-    o.connect(env).connect(out)
-    o.start(at)
-    o.stop(at + decay + 0.05)
+/** A staircase curve: quantises the signal to a few levels, like a low-bit sound chip. */
+function crusher(ac: AudioContext, steps = 12): WaveShaperNode {
+  const n = 1024
+  const curve = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1
+    curve[i] = Math.round(x * steps) / steps
   }
+  const ws = ac.createWaveShaper()
+  ws.curve = curve
+  return ws
 }
 
-export function playWakeChime(volume = 0.22) {
+function blip(ac: AudioContext, out: AudioNode, freq: number, at: number, len: number, glideTo?: number) {
+  const o = ac.createOscillator()
+  const env = ac.createGain()
+  o.type = 'square'
+  o.frequency.setValueAtTime(freq, at)
+  if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, at + len)
+  env.gain.setValueAtTime(0.0001, at)
+  env.gain.exponentialRampToValueAtTime(1, at + 0.006)
+  env.gain.setValueAtTime(1, at + len * 0.7)
+  env.gain.exponentialRampToValueAtTime(0.0001, at + len)
+  o.connect(env).connect(out)
+  o.start(at)
+  o.stop(at + len + 0.02)
+}
+
+export function playWakeChime(volume = 0.16) {
   const ac = context()
   if (!ac) return
   const t = ac.currentTime + 0.01
 
   const master = ac.createGain()
   master.gain.value = volume
-  const tone = ac.createBiquadFilter()
-  tone.type = 'lowpass'
-  tone.frequency.value = 5200
-  master.connect(tone).connect(ac.destination)
+  // Band-pass keeps it small and electronic rather than harsh.
+  const band = ac.createBiquadFilter()
+  band.type = 'bandpass'
+  band.frequency.value = 1800
+  band.Q.value = 0.9
+  master.connect(band).connect(ac.destination)
 
-  // A short feedback echo gives the chime some air without a reverb file.
-  const echo = ac.createDelay(0.5)
-  echo.delayTime.value = 0.13
-  const fb = ac.createGain()
-  fb.gain.value = 0.28
-  const wet = ac.createGain()
-  wet.gain.value = 0.35
-  master.connect(echo)
-  echo.connect(fb).connect(echo)
-  echo.connect(wet).connect(tone)
+  // Ring modulation: the voice is multiplied by a 70 Hz sine, the classic metallic robot timbre.
+  const ring = ac.createGain()
+  ring.gain.value = 0
+  const mod = ac.createOscillator()
+  mod.frequency.value = 70
+  const depth = ac.createGain()
+  depth.gain.value = 1
+  mod.connect(depth).connect(ring.gain)
+  mod.start(t)
+  mod.stop(t + 0.6)
 
-  bell(ac, master, 659.25, t, 0.9, 0.55) // E5
-  bell(ac, master, 987.77, t + 0.085, 0.8, 0.7) // B5
-  bell(ac, master, 1975.5, t + 0.17, 0.12, 0.45) // B6 shimmer
+  const voice = ac.createGain()
+  voice.gain.value = 0.9
+  voice.connect(crusher(ac)).connect(ring).connect(master)
+  // A little of the dry signal keeps the pitch clear under the ring modulation.
+  const dry = ac.createGain()
+  dry.gain.value = 0.35
+  voice.connect(dry).connect(master)
+
+  blip(ac, voice, 660, t, 0.06) // bee
+  blip(ac, voice, 990, t + 0.08, 0.06) // dee
+  blip(ac, voice, 1320, t + 0.16, 0.07) // dee
+  blip(ac, voice, 520, t + 0.27, 0.16, 1560) // servo glide up
 }
