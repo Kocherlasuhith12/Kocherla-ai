@@ -28,7 +28,7 @@ and where the log is.
 
 | | |
 |---|---|
-| File | `apps\desktop\src-tauri\target\release\bundle\nsis\KOCHERLA AI_0.1.0_x64-setup.exe` |
+| File | `%LOCALAPPDATA%\KocherlaAI\build\tauri-target\release\bundle\nsis\KOCHERLA AI_0.1.0_x64-setup.exe` |
 | Size | ~109 MB download, ~334 MB installed |
 | Install | per user, no administrator rights; Start-menu entry; uninstaller |
 | Contains | the window, Python 3.11 and the backend frozen with PyInstaller, its libraries (faster-whisper, CTranslate2, ONNX Runtime, Piper with espeak-ng data, PyAV, …) and the built interface |
@@ -59,11 +59,18 @@ powershell -ExecutionPolicy Bypass -File scripts\build_installer.ps1
 The script builds the interface, freezes the backend (`packaging\kocherla-backend.spec`), runs the
 frozen backend's `--self-check` (it imports every speech and device library and checks the VAD
 model, Piper's espeak-ng data and the interface are inside), then runs
-`tauri build --config src-tauri\tauri.installer.conf.json` and prints the installer's SHA-256.
-Tauri downloads the free NSIS tool from GitHub the first time.
+`tauri build` with `src-tauri\tauri.installer.conf.json` and the frozen backend added as a resource,
+and prints the installer's SHA-256. Tauri downloads the free NSIS tool from GitHub the first time.
 
-`npm run tauri build` without the extra config still makes the thin development window
-(`target\release\kocherla-desktop.exe`), which uses the project folder.
+All build output (about 3 GB with the Rust build) goes to `%LOCALAPPDATA%\KocherlaAI\build`, or
+to the folder given with `-BuildDir`, not to the project folder. The project lives in OneDrive on
+the development laptop, and OneDrive was uploading the build output and slowing the computer down
+(measured on 29 December 2026: about a third of the CPU).
+
+`npm run tauri build` run by hand still makes the thin development window in
+`apps\desktop\src-tauri\target`, which is inside the project folder. To keep it out of OneDrive,
+set `CARGO_TARGET_DIR` first, for example
+`$env:CARGO_TARGET_DIR="$env:LOCALAPPDATA\KocherlaAI\build\tauri-target"`.
 
 ## Security
 

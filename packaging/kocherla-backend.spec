@@ -1,7 +1,8 @@
 # PyInstaller spec for the self-contained backend. Build with scripts/build_installer.ps1
 # (or: .venv\Scripts\pyinstaller packaging\kocherla-backend.spec --noconfirm).
 #
-# Output: build/pyinstaller/dist/kocherla-backend/ (one folder: kocherla-backend.exe + _internal).
+# Output (via the script): %LOCALAPPDATA%\KocherlaAI\build\pyinstaller\dist\kocherla-backend\
+# (one folder: kocherla-backend.exe + _internal).
 # Bundled: Python, the backend, its Python libraries and the built interface (apps/desktop/dist).
 # Not bundled: speech models and voices (downloaded from the Models page into
 # %LOCALAPPDATA%\KocherlaAI\data\models), Ollama and its models, and the optional OpenVINO engine.
