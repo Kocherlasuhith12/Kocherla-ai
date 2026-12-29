@@ -130,9 +130,15 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         })
         break
       }
-      case 'wake':
-        playWakeChime()
+      case 'wake': {
+        const secs = playWakeChime()
+        client.current?.holdPlayback(secs)
+        if (e.ack === 'sound') setTimeout(() => client.current?.soundDone(), secs * 1000)
         push({ role: 'system', text: Lr.current('Wake phrase detected (“{heard}”)', { heard: String(e.heard) }) })
+        break
+      }
+      case 'greeting':
+        push({ role: 'assistant', text: String(e.text) })
         break
       case 'email_draft':
         // the spoken reply that follows is appended to this line, above the card
@@ -232,6 +238,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
     const [provider, ...rest] = model.split('/')
     client.current?.configure({
       wake_enabled: wake,
+      wake_sound: true, // the page plays the wake intro (or chirp) in place of a spoken acknowledgement
       language,
       speed,
       provider: provider || 'auto',

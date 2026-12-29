@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { playWakeChime, preloadWakeSound } from '../lib/chime'
+import { playWakeChime, preloadWakeSound, wakeBands } from '../lib/chime'
 import { api } from '../lib/api'
 import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
 import { EmailCard, type EmailDraft } from '../components/EmailCard'
@@ -186,6 +186,16 @@ export function Overlay() {
     }, HIDE_AFTER_MS)
   }, [collapse])
 
+  // The wake intro's animation: a light sweep and a burst, timed to the sound's length; the orb
+  // and the bars follow the sound itself (wakeBands) in the frame loop.
+  const [intro, setIntro] = useState<{ key: number; secs: number } | null>(null)
+  const orbBox = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!intro) return
+    const t = setTimeout(() => setIntro(null), intro.secs * 1000 + 200)
+    return () => clearTimeout(t)
+  }, [intro])
+
   const expand = () => {
     cancelHide()
     if (closeTimer.current) {
@@ -207,10 +217,21 @@ export function Overlay() {
           } else if (s !== 'off') cancelHide()
           break
         }
-        case 'wake':
+        case 'wake': {
           // Only open the card: what it shows (an email draft above all) stays until a new
           // request replaces it, so a stray wake (a TV, a word that sounds alike) wipes nothing.
-          playWakeChime()
+          const secs = playWakeChime()
+          // No reply audio over the intro; when the intro is the acknowledgement, say when it ends.
+          client.current?.holdPlayback(secs)
+          if (e.ack === 'sound') setTimeout(() => client.current?.soundDone(), secs * 1000)
+          setIntro({ key: Date.now(), secs: Math.max(secs, 0.6) })
+          expand()
+          break
+        }
+        case 'greeting':
+          // spoken after the wake intro; a new request replaces it
+          setHeard('')
+          setReply(e.text as string)
           expand()
           break
         case 'transcript':
@@ -237,7 +258,7 @@ export function Overlay() {
         }
         case 'connected':
           setState('idle')
-          client.current?.configure({ wake_enabled: true })
+          client.current?.configure({ wake_enabled: true, wake_sound: true })
           break
         case 'disconnected':
           setState('off')
@@ -267,7 +288,7 @@ export function Overlay() {
         const want = cfg.background_wake && mainVisible === false
         if (want && !c.micOn) {
           await c.startMic()
-          c.configure({ wake_enabled: true })
+          c.configure({ wake_enabled: true, wake_sound: true })
         } else if (!want && c.micOn && !openRef.current && !ptt.current.want) {
           c.stopMic()
         }
@@ -288,7 +309,7 @@ export function Overlay() {
           try {
             if (!c.micOn) {
               await c.startMic()
-              c.configure({ wake_enabled: true })
+              c.configure({ wake_enabled: true, wake_sound: true })
             }
             if (p.want && !p.started) {
               p.started = true
@@ -320,6 +341,24 @@ export function Overlay() {
     let raf = 0
     let smooth = 0
     const frame = (now: number) => {
+      const bands = wakeBands(BARS.length)
+      const orb = orbBox.current
+      if (bands) {
+        // The intro is playing: the bars are its spectrum, the orb swells and glows with it.
+        const lvl = bands.reduce((a, b) => a + b, 0) / bands.length
+        bands.forEach((v, i) => bars.current[i]?.style.setProperty('height', `${(4 + 14 * v).toFixed(1)}px`))
+        if (orb) {
+          orb.style.transform = `scale(${(1 + lvl * 0.45).toFixed(3)})`
+          orb.style.filter = `brightness(${(1 + lvl * 0.9).toFixed(2)}) saturate(${(1 + lvl * 0.5).toFixed(2)})`
+        }
+        smooth = lvl
+        raf = requestAnimationFrame(frame)
+        return
+      }
+      if (orb && orb.style.transform) {
+        orb.style.transform = ''
+        orb.style.filter = ''
+      }
       const s = live.current.state
       const raw =
         s === 'listening' || ptt.current.started
@@ -405,7 +444,9 @@ export function Overlay() {
             title="KOCHERLA is listening for “Hey Kocherla”"
             className="ov-pill flex h-[38px] w-[200px] items-center justify-center gap-3 rounded-b-2xl border border-t-0 border-line bg-canvas transition-transform duration-200 ease-out hover:scale-[1.04] active:scale-95"
           >
-            <FireDot size={14} active={state === 'listening' || state === 'speaking'} />
+            <span ref={orbBox} className="inline-grid transition-transform duration-150">
+              <FireDot size={14} active={!!intro || state === 'listening' || state === 'speaking'} />
+            </span>
             <span className="flex h-4 items-center gap-[3px]">
               {BARS.map((_, i) => (
                 <span key={i} ref={(el) => { bars.current[i] = el }} className="w-[3px] rounded-full bg-saffron" style={{ height: 4 }} />
@@ -419,10 +460,20 @@ export function Overlay() {
 
   return (
     <div ref={box} className="inline-block">
-      <div className={`${closing ? 'ov-close' : 'ov-open'} w-[600px] origin-top rounded-b-[28px] border border-t-0 border-line bg-canvas px-5 pb-5 pt-5 text-fg shadow-2xl`}>
+      <div className={`${closing ? 'ov-close' : 'ov-open'} ov-card relative w-[600px] origin-top overflow-hidden rounded-b-[28px] border border-t-0 border-line bg-canvas px-5 pb-5 pt-5 text-fg shadow-2xl`}>
+        {intro && (
+          <>
+            {/* a band of fire light sweeping across the card, and a glow rising from the top edge */}
+            <span key={`s${intro.key}`} aria-hidden className="ov-sweep" style={{ animationDuration: `${intro.secs}s` }} />
+            <span key={`g${intro.key}`} aria-hidden className="ov-glow" style={{ animationDuration: `${intro.secs}s` }} />
+          </>
+        )}
         <div className="flex items-center justify-between">
           <button onClick={openApp} title="Open KOCHERLA" className="grid size-8 place-items-center rounded-full transition-transform duration-200 hover:scale-110 active:scale-90">
-            <FireDot size={20} busy={state === 'thinking'} active={state === 'listening' || state === 'speaking'} />
+            <span ref={orbBox} className="relative inline-grid transition-transform duration-150">
+              {intro && <span key={intro.key} aria-hidden className="ov-burst" style={{ animationDuration: `${intro.secs}s` }} />}
+              <FireDot size={20} busy={state === 'thinking'} active={!!intro || state === 'listening' || state === 'speaking'} />
+            </span>
           </button>
           <span className="flex h-4 items-center gap-[3px]">
             {BARS.map((_, i) => (

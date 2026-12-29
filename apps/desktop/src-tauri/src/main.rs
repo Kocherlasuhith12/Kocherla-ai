@@ -330,8 +330,12 @@ fn already_running() -> bool {
     let name = wide("Local\\KocherlaAI.Desktop.SingleInstance");
     unsafe {
         let h = CreateMutexW(core::ptr::null(), 0, name.as_ptr());
-        if h == 0 || GetLastError() != 183 {
-            return false; // 183 = ERROR_ALREADY_EXISTS
+        let err = GetLastError();
+        // 183 = ERROR_ALREADY_EXISTS. 5 = ERROR_ACCESS_DENIED: a copy started "as administrator"
+        // owns the mutex and a normal copy may not open it, but it is running all the same.
+        let running = (h != 0 && err == 183) || (h == 0 && err == 5);
+        if !running {
+            return false;
         }
         let title = wide("KOCHERLA AI");
         let hwnd = FindWindowW(core::ptr::null(), title.as_ptr());

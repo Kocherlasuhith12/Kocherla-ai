@@ -238,6 +238,46 @@ html:not(.dark) .orb-glass {
   to { transform: translateY(0); opacity: 1; }
 }
 .ov-pill { animation: ov-pill-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+/* The wake intro (its length comes from the sound): a band of fire light crosses the card, a glow
+   rises from the top edge and fades, and a burst spreads from the orb. */
+/* the card's content stays above the intro's light */
+.ov-card > :not(.ov-sweep):not(.ov-glow) { position: relative; z-index: 1; }
+.ov-sweep {
+  position: absolute; inset: 0 auto 0 0; width: 45%; pointer-events: none; z-index: 0;
+  background: linear-gradient(100deg, transparent 0%, rgb(255 122 26 / 0.0) 20%, rgb(255 150 60 / 0.22) 45%,
+    rgb(255 210 122 / 0.35) 50%, rgb(225 29 42 / 0.18) 58%, transparent 80%);
+  filter: blur(6px);
+  animation: ov-sweep 2.35s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+@keyframes ov-sweep {
+  0% { transform: translateX(-110%); opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateX(260%); opacity: 0; }
+}
+.ov-glow {
+  position: absolute; left: 0; right: 0; top: -40px; height: 120px; pointer-events: none; z-index: 0;
+  background: radial-gradient(60% 100% at 50% 0%, rgb(255 122 26 / 0.45), rgb(225 29 42 / 0.15) 45%, transparent 75%);
+  animation: ov-glow 2.35s ease-out both;
+}
+@keyframes ov-glow {
+  0% { opacity: 0; transform: scaleX(0.4); }
+  18% { opacity: 1; transform: scaleX(1); }
+  70% { opacity: 0.6; }
+  100% { opacity: 0; transform: scaleX(1.1); }
+}
+.ov-burst {
+  position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px;
+  border-radius: 9999px; pointer-events: none;
+  background: radial-gradient(circle, rgb(255 210 122 / 0.9), rgb(255 122 26 / 0.5) 40%, rgb(225 29 42 / 0) 70%);
+  animation: ov-burst 2.35s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes ov-burst {
+  0% { transform: scale(0.4); opacity: 0; }
+  10% { transform: scale(2.2); opacity: 1; }
+  55% { transform: scale(3.4); opacity: 0.35; }
+  100% { transform: scale(4.5); opacity: 0; }
+}
 @keyframes orb-spin {
   to { transform: rotate(360deg); }
 }

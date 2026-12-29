@@ -46,7 +46,41 @@ function blip(ac: AudioContext, out: AudioNode, freq: number, at: number, len: n
 // The user's own wake sound, if they put one in <data_dir>/sounds/wake.mp3 (served by
 // /api/sounds/wake, never shipped with the app). Loaded ahead of time so it plays at once; looked
 // for again every minute, so a newly added file is picked up without a restart.
-const CUSTOM_MAX_S = 2
+// Everything the wake sound plays goes through one analyser, so the overlay can move the orb and
+// the bars with the sound itself (wakeBands), in step to the frame.
+let analyser: AnalyserNode | null = null
+let freq: Uint8Array<ArrayBuffer> | null = null
+let playingUntil = 0 // performance.now() when the current wake sound ends
+
+function tap(ac: AudioContext): AudioNode {
+  if (!analyser) {
+    analyser = ac.createAnalyser()
+    analyser.fftSize = 512
+    analyser.smoothingTimeConstant = 0.55
+    analyser.connect(ac.destination)
+    freq = new Uint8Array(analyser.frequencyBinCount)
+  }
+  return analyser
+}
+
+/** n loudness bands (0..1, low to high pitch) of the wake sound playing now; null when none is. */
+export function wakeBands(n: number): number[] | null {
+  if (!analyser || !freq || performance.now() > playingUntil) return null
+  analyser.getByteFrequencyData(freq)
+  const top = Math.floor(freq.length * 0.6) // ~13 kHz: little above that in UI sounds
+  const out: number[] = []
+  for (let i = 0; i < n; i++) {
+    // log-spaced bands, so the low end is not one bar
+    const a = Math.max(1, Math.floor(Math.pow(top, i / n)))
+    const b = Math.max(a + 1, Math.floor(Math.pow(top, (i + 1) / n)))
+    let m = 0
+    for (let j = a; j < b; j++) m = Math.max(m, freq[j])
+    out.push(m / 255)
+  }
+  return out
+}
+
+const CUSTOM_MAX_S = 2.5 // an intro of 2-2.5 s plays whole; a longer file fades out here
 let custom: AudioBuffer | null = null
 let lookedAt = 0
 
@@ -75,15 +109,22 @@ function playCustom(ac: AudioContext, buf: AudioBuffer, volume: number) {
   g.gain.setValueAtTime(volume, t)
   g.gain.setValueAtTime(volume, t + Math.max(0, len - 0.15))
   g.gain.linearRampToValueAtTime(0.0001, t + len) // fade out instead of a hard cut at 2 s
-  src.connect(g).connect(ac.destination)
+  src.connect(g).connect(tap(ac))
   src.start(t, 0, len)
+  return len
 }
 
-export function playWakeChime(volume = 0.16) {
+/** Plays the wake sound; returns how long it lasts in seconds (0 if no audio is possible). */
+export function playWakeChime(volume = 0.16): number {
   const ac = context()
-  if (!ac) return
+  if (!ac) return 0
   void loadCustom() // refresh for next time
-  if (custom) return playCustom(ac, custom, 0.8)
+  const secs = custom ? playCustom(ac, custom, 0.8) : robot(ac, volume)
+  playingUntil = performance.now() + secs * 1000 + 30
+  return secs
+}
+
+function robot(ac: AudioContext, volume: number): number {
   const t = ac.currentTime + 0.01
 
   const master = ac.createGain()
@@ -93,7 +134,7 @@ export function playWakeChime(volume = 0.16) {
   band.type = 'bandpass'
   band.frequency.value = 1800
   band.Q.value = 0.9
-  master.connect(band).connect(ac.destination)
+  master.connect(band).connect(tap(ac))
 
   // Ring modulation: the voice is multiplied by a 70 Hz sine, the classic metallic robot timbre.
   const ring = ac.createGain()
@@ -118,4 +159,5 @@ export function playWakeChime(volume = 0.16) {
   blip(ac, voice, 990, t + 0.08, 0.06) // dee
   blip(ac, voice, 1320, t + 0.16, 0.07) // dee
   blip(ac, voice, 520, t + 0.27, 0.16, 1560) // servo glide up
+  return 0.45
 }

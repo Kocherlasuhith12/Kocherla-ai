@@ -41,6 +41,7 @@ from ..speech.stt.whisper_stt import STTUnavailable
 from ..speech.tts.piper_tts import TTSUnavailable, script_language
 from ..speech.vad import FRAME, SR, EndpointConfig, Endpointer, StreamingVAD, pcm16_to_float
 from ..speech.wakeword import WAKE_PROMPT, match_wake
+from .greetings import greeting
 from ..actions.autosearch import auto_search_query, followup_query, is_search_followup
 from ..actions.phrases import confirm_summary, native_search_result, search_phrase, spoken_source
 from ..actions.phrases import phrase as action_phrase
@@ -85,6 +86,9 @@ class VoiceConfig:
     wake_model: str = "base"
     save_history: bool = True
     max_tokens: int = 320
+    # The page plays its own wake sound (an intro); it then stands in for the spoken "listening"
+    # acknowledgement, and the page sends playback_done when the sound has finished.
+    wake_sound: bool = False
 
 
 @dataclass
@@ -190,6 +194,9 @@ class VoiceSession:
             await self.set_state("idle")
         elif t == "playback_done":
             self.played_seq = max(self.played_seq, int(msg.get("seq") or 0))
+            if getattr(self, "greet_pending", False):
+                await self._greet()  # the wake intro ended: greet, then listen
+                return
             if self.state == "speaking" and self.played_seq >= self.audio_seq and (
                     self.turn_task is None or self.turn_task.done()):
                 await self._after_reply()
@@ -257,16 +264,47 @@ class VoiceSession:
             return
         # the score and length only: what was heard is not written to the log
         log.info("wake phrase matched (score %.2f, %.1f s of audio)", m.score, len(audio) / SR)
-        await self.emit("wake", heard=tr.text, score=m.score)
+        sound = self.cfg.wake_sound and len(m.remainder.split()) < 2
+        await self.emit("wake", heard=tr.text, score=m.score, ack="sound" if sound else "voice")
         self._warm_llm()
         if len(m.remainder.split()) >= 2:
             # "Hey Kocherla, <command>": transcribe the whole utterance with the main model
             self._start_turn(audio, strip_wake=True)
+        elif sound:
+            # The page's intro is the acknowledgement. Stay in "speaking" so the mic does not take
+            # the intro for the user's voice; playback_done from the page opens the listening window.
+            await self.set_state("speaking")
+            self.greet_pending = True
+            self.wake_task = asyncio.create_task(self._wake_sound_timeout())
         else:
             await self.set_state("listening")
             # Stays in "speaking" while the acknowledgement plays; playback_done then
             # opens the listening window, so the mic does not hear the assistant itself.
             await self._speak_short(say("listening", self.language), self.language)
+
+    async def _wake_sound_timeout(self, wait_s: float = 4.0) -> None:
+        """If the page never reports the intro finished (its tab closed, the sound failed), open
+        the listening window anyway instead of staying in "speaking"."""
+        await asyncio.sleep(wait_s)
+        if getattr(self, "greet_pending", False) and self.state == "speaking":
+            await self._greet()
+            return
+        if self.state == "speaking" and self.played_seq >= self.audio_seq and (
+                self.turn_task is None or self.turn_task.done()):
+            await self._after_reply()
+
+    async def _greet(self) -> None:
+        """Speak a greeting after the wake intro (see greetings.py). Its playback_done opens the
+        listening window; with no voice installed, the window opens straight away."""
+        self.greet_pending = False
+        if self.state != "speaking":
+            return  # interrupted meanwhile (Esc, push-to-talk, a typed message)
+        text = greeting(self.language)
+        await self.emit("greeting", text=text, language=self.language)
+        before = self.audio_seq
+        await self._speak_short(text, self.language)
+        if self.audio_seq == before:
+            await self._after_reply()
 
     # -- model warm-up -----------------------------------------------------------
     def _reply_model(self) -> str | None:
@@ -725,6 +763,7 @@ class VoiceSession:
 
     # -- control -----------------------------------------------------------------
     async def interrupt(self, reason: str) -> None:
+        self.greet_pending = False
         busy = self.state in ("thinking", "speaking")
         if self.request_id:
             self.s.router.cancel(self.request_id)

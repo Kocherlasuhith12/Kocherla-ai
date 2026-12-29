@@ -49,6 +49,7 @@ export class VoiceClient {
   private levelBuf: Float32Array<ArrayBuffer> | null = null
   private playing = new Set<AudioBufferSourceNode>()
   private nextTime = 0
+  private holdUntil = 0 // performance.now(): no reply audio starts before this (the wake intro)
   private lastSeq = 0
   private pttHeld = false
   state: VoiceState = 'off'
@@ -197,6 +198,16 @@ export class VoiceClient {
     this.send({ type: 'text', text })
   }
 
+  /** Keep reply audio from starting during the next `seconds` (the wake intro is playing). */
+  holdPlayback(seconds: number) {
+    this.holdUntil = Math.max(this.holdUntil, performance.now() + seconds * 1000)
+  }
+
+  /** The wake intro finished: tell the session, which then opens the listening window. */
+  soundDone() {
+    this.send({ type: 'playback_done', seq: this.lastSeq })
+  }
+
   interrupt() {
     this.stopPlayback()
     this.send({ type: 'interrupt' })
@@ -245,7 +256,8 @@ export class VoiceClient {
     const src = ctx.createBufferSource()
     src.buffer = audio
     src.connect(this.analyser ?? ctx.destination)
-    const start = Math.max(ctx.currentTime + 0.03, this.nextTime)
+    const hold = Math.max(0, (this.holdUntil - performance.now()) / 1000)
+    const start = Math.max(ctx.currentTime + 0.03 + hold, this.nextTime)
     src.start(start)
     this.nextTime = start + audio.duration
     this.lastSeq = seq
