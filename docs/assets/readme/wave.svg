@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="40" viewBox="0 0 1200 40" role="img" aria-label="Section divider">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1">
+      <stop offset="0" stop-color="#ff9933" stop-opacity="0"/>
+      <stop offset="0.2" stop-color="#ff9933"/>
+      <stop offset="0.5" stop-color="#ff4d8d"/>
+      <stop offset="0.8" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fade" x1="0" x2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="0.2" stop-color="#fff"/>
+      <stop offset="0.8" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="m">
+      <rect width="1200" height="40" fill="url(#fade)"/>
+    </mask>
+    <style>
+      .w { fill: none; stroke-linecap: round; animation: slide 3s linear infinite; }
+      .w2 { animation-duration: 5s; }
+      @keyframes slide { from { transform: translateX(0); } to { transform: translateX(-120px); } }
+      @media (prefers-reduced-motion: reduce) { .w { animation: none; } }
+    </style>
+  </defs>
+  <g mask="url(#m)">
+    <path class="w" stroke="url(#g)" stroke-width="2.5" d="M0 20 q30 -14 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0"/>
+    <path class="w w2" stroke="#8b5cf6" stroke-opacity="0.6" stroke-width="1.5" d="M0 20 q30 10 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0"/>
+  </g>
+</svg>

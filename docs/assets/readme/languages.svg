@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="250" viewBox="0 0 1200 250" role="img" aria-labelledby="t d">
+  <title id="t">Speak the way you speak</title>
+  <desc id="d">Example requests in English, Telugu, Hindi, Tenglish and Hinglish, shown one after another.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0f172a"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff9933"/>
+      <stop offset="1" stop-color="#ff4d8d"/>
+    </linearGradient>
+    <style>
+      .font { font-family: 'Segoe UI', 'Nirmala UI', 'Noto Sans', 'Noto Sans Telugu', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif; }
+      .p { opacity: 0; transform-box: fill-box; animation: show 15s ease-in-out infinite; }
+      @keyframes show { 0% { opacity: 0; transform: translateX(-18px); } 3%,17% { opacity: 1; transform: translateX(0); } 20%,100% { opacity: 0; transform: translateX(18px); } }
+      .hl { opacity: 0; animation: chip 15s ease-in-out infinite; }
+      @keyframes chip { 0% { opacity: 0; } 3%,17% { opacity: 1; } 20%,100% { opacity: 0; } }
+      .d2 { animation-delay: 3s; } .d3 { animation-delay: 6s; } .d4 { animation-delay: 9s; } .d5 { animation-delay: 12s; }
+      .mic { animation: pulse 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+      @keyframes pulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.12); opacity: 0.75; } }
+      .dot { animation: typing 1.2s ease-in-out infinite; }
+      .dot.b { animation-delay: 0.2s; } .dot.c { animation-delay: 0.4s; }
+      @keyframes typing { 0%,60%,100% { opacity: 0.25; } 30% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) {
+        * { animation: none !important; }
+        .d1 { opacity: 1; }
+      }
+    </style>
+  </defs>
+
+  <rect width="1200" height="250" rx="22" fill="url(#bg)"/>
+
+  <g class="font">
+    <!-- microphone -->
+    <g class="mic">
+      <circle cx="80" cy="100" r="36" fill="url(#bubble)"/>
+      <rect x="72" y="80" width="16" height="28" rx="8" fill="#ffffff"/>
+      <path d="M64 100 a16 16 0 0 0 32 0" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+      <line x1="80" y1="116" x2="80" y2="124" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+    </g>
+
+    <!-- speech bubble -->
+    <path d="M140 52 h860 a22 22 0 0 1 22 22 v52 a22 22 0 0 1 -22 22 h-860 a22 22 0 0 1 -22 -22 v-30 l-14 -10 l14 -6 v-6 a22 22 0 0 1 22 -22 z" fill="#ffffff" fill-opacity="0.06" stroke="#ffffff" stroke-opacity="0.18"/>
+
+    <!-- utterances -->
+    <g font-size="30" font-weight="700" fill="#f8fafc">
+      <g class="p d1"><text x="150" y="104">“Hey Kocherla, what’s on my screen?”</text><text x="150" y="134" font-size="16" font-weight="400" fill="#94a3b8">English</text></g>
+      <g class="p d2"><text x="150" y="104">“ఇప్పుడు టైమ్ ఎంత?”</text><text x="150" y="134" font-size="16" font-weight="400" fill="#94a3b8">Telugu · “What’s the time now?”</text></g>
+      <g class="p d3"><text x="150" y="104">“कल सुबह 7 बजे का अलार्म लगा दो”</text><text x="150" y="134" font-size="16" font-weight="400" fill="#94a3b8">Hindi · “Set an alarm for 7 tomorrow morning”</text></g>
+      <g class="p d4"><text x="150" y="104">“Naa phone battery entha undi?”</text><text x="150" y="134" font-size="16" font-weight="400" fill="#94a3b8">Tenglish · Telugu typed in English letters · “How much battery is left on my phone?”</text></g>
+      <g class="p d5"><text x="150" y="104">“Meri favourite playlist chalao”</text><text x="150" y="134" font-size="16" font-weight="400" fill="#94a3b8">Hinglish · “Play my favourite playlist”</text></g>
+    </g>
+
+    <!-- thinking dots -->
+    <g fill="#ff9933">
+      <circle class="dot"   cx="1060" cy="100" r="6"/>
+      <circle class="dot b" cx="1082" cy="100" r="6"/>
+      <circle class="dot c" cx="1104" cy="100" r="6"/>
+    </g>
+
+    <!-- language chips -->
+    <g font-size="16" font-weight="600" text-anchor="middle">
+      <g transform="translate(150 182)">
+        <rect width="150" height="38" rx="19" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.15"/>
+        <rect class="hl d1" width="150" height="38" rx="19" fill="url(#bubble)"/>
+        <text x="75" y="25" fill="#f8fafc">English</text>
+      </g>
+      <g transform="translate(316 182)">
+        <rect width="150" height="38" rx="19" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.15"/>
+        <rect class="hl d2" width="150" height="38" rx="19" fill="url(#bubble)"/>
+        <text x="75" y="25" fill="#f8fafc">తెలుగు</text>
+      </g>
+      <g transform="translate(482 182)">
+        <rect width="150" height="38" rx="19" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.15"/>
+        <rect class="hl d3" width="150" height="38" rx="19" fill="url(#bubble)"/>
+        <text x="75" y="25" fill="#f8fafc">हिन्दी</text>
+      </g>
+      <g transform="translate(648 182)">
+        <rect width="150" height="38" rx="19" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.15"/>
+        <rect class="hl d4" width="150" height="38" rx="19" fill="url(#bubble)"/>
+        <text x="75" y="25" fill="#f8fafc">Tenglish</text>
+      </g>
+      <g transform="translate(814 182)">
+        <rect width="150" height="38" rx="19" fill="#ffffff" fill-opacity="0.05" stroke="#ffffff" stroke-opacity="0.15"/>
+        <rect class="hl d5" width="150" height="38" rx="19" fill="url(#bubble)"/>
+        <text x="75" y="25" fill="#f8fafc">Hinglish</text>
+      </g>
+      <text x="1050" y="207" fill="#94a3b8" font-size="14" font-weight="400">answers in the</text>
+      <text x="1050" y="225" fill="#94a3b8" font-size="14" font-weight="400">language you used</text>
+    </g>
+  </g>
+</svg>
