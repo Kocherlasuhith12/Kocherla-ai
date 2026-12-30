@@ -34,11 +34,17 @@
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- See the apps that have a launcher icon (to open them by name); no access to their data. -->
+    <!-- See the apps that have a launcher icon (to open them by name), and the web browsers (to
+         check that a store's website came up); no access to their data. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
         </intent>
     </queries>
 

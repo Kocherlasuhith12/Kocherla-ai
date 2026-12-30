@@ -61,8 +61,9 @@ class MainActivity : Activity() {
         }
         root.addView(text("KOCHERLA Companion", 24f, Color.WHITE, bold = true))
         root.addView(text("Lets KOCHERLA on your PC wake, unlock (with Smart Lock or your face), lock and open " +
-            "apps, change the volume and brightness, and make or decline calls on this phone over your home Wi-Fi. " +
-            "KOCHERLA never stores or types your PIN.", 14f, muted))
+            "apps, change the volume and brightness, make or decline calls, and open Swiggy, Zomato or Blinkit on " +
+            "a search on this phone over your home Wi-Fi. You order and pay in the app yourself. KOCHERLA never " +
+            "stores or types your PIN.", 14f, muted))
         status = text("", 16f, Color.WHITE, bold = true).also { it.setPadding(0, dp(18), 0, dp(2)) }
         pcLine = text("", 13f, muted)
         root.addView(status)

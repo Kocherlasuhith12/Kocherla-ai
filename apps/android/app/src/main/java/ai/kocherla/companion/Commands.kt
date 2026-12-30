@@ -32,7 +32,8 @@ class CmdError(val code: String, message: String) : Exception(message)
  * The fixed list of things the PC may ask for. Anything else is refused. None of them read
  * messages, contacts or the call log, type text or touch the lock screen's PIN: "unlock" asks
  * Android to dismiss the lock screen, which it does only when Smart Lock or face recognition allows.
- * "call" dials only the number the PC sends, after the user said yes on the PC.
+ * "call" dials only the number the PC sends, after the user said yes on the PC. "shop" opens a store
+ * from the fixed list in Shop.kt on a search; it never orders or pays.
  */
 object Commands {
     private val PACKAGE = Regex("^[A-Za-z][\\w]*(\\.[A-Za-z_][\\w]*)+$")
@@ -50,6 +51,7 @@ object Commands {
         "dial" -> dial(ctx, args.optString("number"))
         "call" -> call(ctx, args.optString("number"))
         "end_call" -> endCall(ctx)
+        "shop" -> shop(ctx, args.optString("store"), args.optString("query"))
         else -> throw CmdError("bad_command", "unknown command")
     }
 
@@ -137,12 +139,14 @@ object Commands {
         return JSONObject().put("screen_on", screenOn(ctx)).put("info", info(ctx))
     }
 
-    private fun startUnlockActivity(ctx: Context, mode: String, id: String?, pkg: String?) {
+    /** [then]: what to open once the lock screen is gone (built here, never from the PC's text). */
+    private fun startUnlockActivity(ctx: Context, mode: String, id: String?, pkg: String?, then: Intent? = null) {
         val i = Intent(ctx, UnlockActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
             .putExtra("mode", mode)
         if (id != null) i.putExtra("id", id)
         if (pkg != null) i.putExtra("package", pkg)
+        if (then != null) i.putExtra("then", then)
         ctx.startActivity(i)
     }
 
@@ -160,12 +164,12 @@ object Commands {
     }
 
     /** Ask Android to dismiss the lock screen; the answer comes from UnlockActivity. */
-    private fun askToDismiss(ctx: Context, pkg: String?): String {
+    private fun askToDismiss(ctx: Context, pkg: String?, then: Intent? = null): String {
         val km = ctx.getSystemService(KeyguardManager::class.java)
         val id = UUID.randomUUID().toString()
         val q = UnlockActivity.expect(id)
         try {
-            startUnlockActivity(ctx, "unlock", id, pkg)
+            startUnlockActivity(ctx, "unlock", id, pkg, then)
             // A trusted device or the face answer within a second or two. Without them Android shows
             // the PIN screen and the answer only comes once the user unlocks, so stop waiting then.
             val first = q.poll(5, TimeUnit.SECONDS)
@@ -233,6 +237,67 @@ object Commands {
         if (Foreground.allowed(ctx)) r.put("in_front", waitFor(3000) { Foreground.app(ctx) == pkg })
         return r
     }
+
+    /**
+     * "Order biryani on Swiggy": open the store's app on its search page; the app when it does not take
+     * the search link (or for Zomato, which has none); the store's website when the app is not
+     * installed. Nothing is added to a cart, ordered or paid: the user does that in the app.
+     */
+    private fun shop(ctx: Context, store: String, query: String): JSONObject {
+        val s = Shop.STORES[store] ?: throw CmdError("bad_command", "unknown store")
+        if (!Shop.validQuery(query)) throw CmdError("bad_command", "bad search words")
+        if (!Settings.canDrawOverlays(ctx)) {
+            throw CmdError("needs_overlay", "Allow 'Display over other apps' for the Companion app.")
+        }
+        val (where, searched, open) = shopIntent(ctx, s, query)
+        val km = ctx.getSystemService(KeyguardManager::class.java)
+        wakeScreen(ctx)
+        if (km.isKeyguardLocked) {
+            // Opened after the lock screen is dismissed (trusted device / face), or once the user unlocks.
+            val state = askToDismiss(ctx, null, open)
+            return JSONObject().put("state", if (state == "unlocked") "started" else "waiting_for_unlock")
+                .put("where", where).put("searched", searched)
+        }
+        try {
+            ctx.startActivity(open)
+        } catch (e: ActivityNotFoundException) {
+            throw CmdError("no_browser", "This phone has no app that opens web pages.")
+        }
+        val r = JSONObject().put("state", "started").put("where", where).put("searched", searched)
+        val front = if (where == "app") s.pkg else browserPackage(ctx)
+        if (Foreground.allowed(ctx) && front != null) r.put("in_front", waitFor(4000) { Foreground.app(ctx) == front })
+        return r
+    }
+
+    private data class Opening(val where: String, val searched: Boolean, val intent: Intent)
+
+    @Suppress("DEPRECATION") // resolveActivity(Intent, Int): the flags form is API 33+
+    private fun shopIntent(ctx: Context, s: Shop.Store, query: String): Opening {
+        val pm = ctx.packageManager
+        val url = Shop.searchUrl(s, query)
+        val launch = pm.getLaunchIntentForPackage(s.pkg)
+        if (launch != null) {
+            // the search page in the app; else the store's own page in it (Instamart's tab); else the app
+            for ((link, searched) in listOf(url to true, s.appLink to false)) {
+                if (link == null) continue
+                val i = Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(s.pkg)
+                if (pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                    return Opening("app", searched, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            return Opening("app", false, launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        val web = Intent(Intent.ACTION_VIEW, Uri.parse(url ?: s.web)).addCategory(Intent.CATEGORY_BROWSABLE)
+        return Opening("browser", url != null, web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** The phone's default browser, or null when Android would ask which one to use. */
+    @Suppress("DEPRECATION")
+    private fun browserPackage(ctx: Context): String? =
+        ctx.packageManager.resolveActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com/")).addCategory(Intent.CATEGORY_BROWSABLE),
+            PackageManager.MATCH_DEFAULT_ONLY,
+        )?.activityInfo?.packageName?.takeIf { it != "android" }
 
     /**
      * "Close YouTube": Android does not let one app close another (since Android 14 not even its

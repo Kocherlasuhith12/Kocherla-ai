@@ -70,8 +70,12 @@ def parse_intent(text: str) -> Intent | None:
         return Intent("confirm")
     if NO.match(t):
         return Intent("deny")
+    from ..actions.shopping import shop_intent
     from ..phone.intents import phone_intent
 
+    # "order biryani on swiggy": a store's search, before "search X" becomes a web search
+    if not t.lower().startswith("type ") and (it := shop_intent(text)):
+        return it
     # the paired Android phone: every such command names the phone, so it is checked before the PC's
     # own commands ("lock my phone" is not "lock my PC"); text to type is left to desktop control
     if not t.lower().startswith("type ") and (it := phone_intent(text)):

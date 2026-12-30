@@ -287,6 +287,10 @@ class FakePhone:
                 elif cmd == "end_call":
                     res = {"state": {"ringing": "declined", "active": "ended", None: "no_call"}[self.call]}
                     self.call = None
+                elif cmd == "shop":  # Swiggy is installed and takes the search link; Zomato has none
+                    a = m["args"]
+                    res = {"state": "started", "where": "app", "searched": a["store"] != "zomato" and "query" in a,
+                           **({"in_front": True} if self.front is not None else {})}
                 elif cmd == "close_app":
                     if self.front is None:
                         res = {"state": "home"}
@@ -383,6 +387,13 @@ def test_live_phone_pairs_connects_and_runs_commands(lan):  # noqa: F811
     assert r["status"] == "ok" and r["result"]["state"] == "declined"
     r = pc.post("/api/phone/command", json={"tool": "phone_end_call"}).json()
     assert r["status"] == "unverified" and r["result"]["state"] == "no_call"
+    # a store search goes to the connected phone as a store name and words only; nothing is ordered
+    r = pc.post("/api/tools/request", json={"tool": "shop_search", "args": {"store": "swiggy",
+                                                                             "query": "chicken biryani"}}).json()
+    assert r["status"] == "ok" and r["result"]["device"] == "phone" and r["result"]["searched"] is True
+    assert (phone.seen[-1]["cmd"], phone.seen[-1]["args"]) == ("shop", {"store": "swiggy", "query": "chicken biryani"})
+    r = pc.post("/api/tools/request", json={"tool": "shop_search", "args": {"store": "zomato", "query": "pizza"}}).json()
+    assert r["status"] == "ok" and r["result"]["searched"] is False
     r = pc.post("/api/phone/command", json={"tool": "phone_lock"}).json()
     assert r["status"] == "ok" and r["result"]["locked"] is True and r["result"]["method"] == "side_key"
     r = pc.post("/api/phone/command", json={"tool": "phone_status"}).json()

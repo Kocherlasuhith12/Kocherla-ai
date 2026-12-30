@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .actions.catalog import DeviceActions, register_device_actions
 from .phone.hub import PhoneHub
+from .actions.shopping import register_shop_actions
 from .phone.tools import register_phone_actions
 from .actions.media import LocalPlayer, MediaActions, default_music_folders
 from .actions.router import LLMRouter
@@ -112,6 +113,7 @@ def build_services(settings: Settings) -> Services:
     devices = register_device_actions(tools, media)
     phone = PhoneHub(store)
     register_phone_actions(tools, phone)
+    register_shop_actions(tools, phone)
     from .tools import online
 
     music = MusicHub(store, media, index, lambda: online._client(), download_default,

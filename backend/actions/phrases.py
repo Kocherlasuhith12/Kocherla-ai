@@ -371,6 +371,11 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         from ..phone.phrases import phone_phrase
 
         return phone_phrase(tool, res, lang)
+    if tool == "shop_search":
+        from .shopping import shop_phrase
+
+        if (said := shop_phrase(res, lang)) is not None:
+            return said
     status = res.get("status")
     if status == "error":
         code = res.get("code", "")

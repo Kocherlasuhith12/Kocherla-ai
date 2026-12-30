@@ -7,8 +7,12 @@ connection (`tests/unit/test_phone.py`), and on one real phone (Samsung Galaxy A
 - unlock worked with Extend Unlock (the PC as a trusted Bluetooth device);
 - after the admin lock, unlock needed the PIN, which led to the side-key lock below.
 
-Not yet tested on the phone: the side-key lock (app 0.2.0), closing apps (0.3.0), and volume,
+Not yet tested on the phone: the side-key lock (app 0.2.0), closing apps (0.3.0), volume,
 brightness, the dialer, calls and declining calls (0.4.0).
+
+Store searches (0.5.0) were checked on the same phone on 2026-12-31 (see "Food and groceries").
+Not yet tested there: Zomato, a locked phone, a phone without the store's app, and the laptop's
+browser.
 
 The Companion app lets KOCHERLA on your PC control your Android phone over your home Wi-Fi.
 KOCHERLA, its AI model and its voice keep running on the PC. The phone only runs the small
@@ -29,6 +33,7 @@ app (`apps/android`, Kotlin, about 3 MB).
 | "open the dialer", "open calls on my phone", "dial 98765 43210" | Opens the Phone app's dialer, with the number typed in. Nothing is called |
 | "call Amma", "Amma ki call cheyyi", "papa ko call karo", "call 98765 43210" | Asks "Shall I call Amma on your phone?", and calls only after you say yes (see "Calls") |
 | "decline the call", "hang up", "call cut cheyyi", "कॉल काटो" | Declines a ringing call, or ends the call that is on |
+| "order biryani on Swiggy", "blinkit lo milk kavali", "स्विगी से बिरयानी मंगाओ" | Opens the store's app on a search for it. You add to the cart and pay yourself (see "Food and groceries") |
 
 The **Mobile Companion** page on the PC shows:
 - the phone, with battery, network and screen state;
@@ -110,6 +115,54 @@ same words without the phone ("volume up") still change the PC.
 
 Calls need the **Phone calls** permission (one Android prompt: make calls, see whether a call is
 ringing or on, and end calls).
+
+### Food and groceries
+
+"Order biryani on Swiggy", "get milk from Blinkit", "swiggy lo biryani order cheyyi", "zomato se
+pizza mangao", "on Instamart, find eggs": KOCHERLA opens the store on a search for what you said.
+
+- **KOCHERLA never adds to a cart, orders or pays.** You pick, add to the cart and pay in the app.
+  When you choose UPI, the store's checkout opens PhonePe (or your other UPI app), and your
+  fingerprint or UPI PIN approves the payment there. KOCHERLA never sees or types a PIN.
+- **Where it opens.** On the phone when it is connected (the store apps and the UPI apps are
+  there), otherwise in the laptop's browser. Say "on my phone" or "on my laptop" to choose.
+- **What opens on the phone:**
+  - the store's app on its search page, when the app takes the search link (Swiggy and Blinkit
+    do);
+  - for Instamart, the Swiggy app's Instamart tab: the app has no link for an Instamart search, so
+    you type what you want there;
+  - for Zomato, which has no public search link, the Zomato app. You type the dish there;
+  - the store's website in the browser, when the app is not installed.
+- **Naming a restaurant.** "Open Swiggy and order biryani from Paradise" searches Swiggy for
+  "Paradise biryani". The restaurant goes first because Swiggy lists it first that way: "biryani
+  from Paradise" showed only nearby biryani places. "Paradise nundi biryani" and "Paradise se
+  biryani" work the same way.
+- **Restaurant names in Telugu or Hindi script may not be found.** When speech comes out in script,
+  the search goes in script. For "పారడైజ్ నుండి బిర్యానీ" and "पैराडाइज़ की बिरयानी", Swiggy showed
+  nearby biryani places without Paradise. Latin spellings made from the script ("paradaij
+  biryani") did not find it either, so KOCHERLA does not convert the script. A restaurant named in
+  English letters is found.
+- If the phone is locked, it opens after Android's own unlock (Extend Unlock or your face), or
+  once you unlock it yourself.
+- **Only a store name and the words go to the phone.** The app builds the link itself, from a
+  fixed list of four stores (`Shop.kt`), so the PC can never make the phone open a link of its own.
+- With Usage access, KOCHERLA checks that the store's app (or the browser) came to the front. It
+  cannot check the search results inside the app.
+- **Checked on a real phone (2026-12-31):**
+  - "open swiggy and order biriyani from paradise", sent through KOCHERLA's command rules and its
+    tool API, opened the Swiggy app on its results with Paradise Biryani first, and KOCHERLA saw
+    the app in front. Saying it aloud has not been tested yet;
+  - the Telugu-script and Hindi-script orders above, through the same path;
+  - the Blinkit search link and the Instamart tab, opened directly over USB.
+- The phone needs Companion **0.5.0**. An older app answers "update the Companion app".
+
+**Ordering by voice is not built in:**
+- Swiggy has an official ordering service for assistants (Swiggy Builders Club), but it needs
+  Swiggy's approval, and orders through it are capped at ₹1000.
+- Zomato's ordering service accepts only the apps it lists.
+- Blinkit has no public ordering service.
+- Tapping through the store apps for you would break their terms, and would spend money on
+  guessed taps, so it is not done either.
 
 ### Locking
 
@@ -227,6 +280,8 @@ A53 5G, Android 15.
   - `volume` and `brightness`, with a whole number (0 to 100, or a change of -100 to 100);
   - `dial` and `call`, with a validated phone number. `call` is sent only after you say yes on
     the PC.
+  - `shop`, with a store from a fixed list (Swiggy, Instamart, Zomato, Blinkit) and at most 80
+    characters of search words. The app builds the link itself.
   - Nothing the phone sends is run: app names and device details are trimmed text.
 - **Stopping it:**
   - **Emergency disconnect** on the PC cuts the phone off at once and turns phone control off.
@@ -258,7 +313,7 @@ Libraries (both Apache-2.0):
 
 ## Tests
 
-- **PC side (`tests/unit/test_phone.py`):**
+- **PC side (`tests/unit/test_phone.py`, and `tests/unit/test_shopping.py` for store searches):**
   - command and argument validation;
   - cleaning of what the phone reports;
   - voice commands in three languages, plus talk about phones that must stay conversation;
@@ -267,10 +322,12 @@ Libraries (both Apache-2.0):
     - pairing, connecting, unlock with and without trust, opening, closing apps and locking;
     - volume, brightness and the dialer;
     - a call that is sent only after "yes", and declining and ending calls;
+    - a store search, sent as a store name and words only;
     - emergency disconnect (close code 4403) and removal (4401);
     - browser devices refused.
 - **App (`apps/android/app/src/test`):**
   - pairing-link checks (home addresses only, fingerprint required);
   - the brightness slider curve;
+  - the store search links (words cannot change the link);
   - the QR scanner's runtime libraries.
 - **Real phone:** see the status at the top.

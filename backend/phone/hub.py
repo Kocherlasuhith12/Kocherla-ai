@@ -35,6 +35,8 @@ log = logging.getLogger("kocherla.phone")
 
 PACKAGE_RX = re.compile(r"^[A-Za-z][\w]*(?:\.[A-Za-z_][\w]*)+$")
 NUMBER_RX = re.compile(r"^\+?\d{3,15}$")
+STORE_RX = re.compile(r"^(?:swiggy|instamart|zomato|blinkit)\Z")  # the phone builds the search link itself
+QUERY_RX = re.compile(r"^(?=.*\S)[^\x00-\x1f\x7f]{1,80}\Z")
 LEVEL = range(0, 101)
 DELTA = range(-100, 101)
 # command -> allowed argument names and their checks: a pattern for text, a range for whole numbers
@@ -51,9 +53,10 @@ COMMANDS: dict[str, dict] = {
     "dial": {"number": NUMBER_RX},
     "call": {"number": NUMBER_RX},
     "end_call": {},
+    "shop": {"store": STORE_RX, "query": QUERY_RX},
 }
 # arguments that may be left out; "level" / "delta" are a pair of which exactly one is given
-OPTIONAL = {"volume": {"level", "delta"}, "brightness": {"level", "delta"}, "dial": {"number"}}
+OPTIONAL = {"volume": {"level", "delta"}, "brightness": {"level", "delta"}, "dial": {"number"}, "shop": {"query"}}
 EXACTLY_ONE = {"volume": ("level", "delta"), "brightness": ("level", "delta")}
 CALL_TIMEOUT_S = 15.0
 UNLOCK_TIMEOUT_S = 20.0

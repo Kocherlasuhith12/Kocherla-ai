@@ -2,6 +2,8 @@ package ai.kocherla.companion
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -64,11 +66,23 @@ class UnlockActivity : Activity() {
         })
     }
 
+    /** Open the app (by package), or the store search the Companion built (Commands.shop), then go. */
     private fun openThenFinish(pkg: String?) {
-        if (pkg != null) {
-            packageManager.getLaunchIntentForPackage(pkg)?.let {
-                startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        val then = if (Build.VERSION.SDK_INT >= 33) {
+            intent.getParcelableExtra("then", Intent::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra("then")
+        }
+        try {
+            when {
+                then != null -> startActivity(then)
+                pkg != null -> packageManager.getLaunchIntentForPackage(pkg)?.let {
+                    startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
             }
+        } catch (e: ActivityNotFoundException) {
+            // the app was removed meanwhile; the PC was already told what was asked
         }
         finish()
     }
