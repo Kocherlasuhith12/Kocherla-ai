@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .actions.catalog import DeviceActions, register_device_actions
+from .phone.hub import PhoneHub
+from .phone.tools import register_phone_actions
 from .actions.media import LocalPlayer, MediaActions, default_music_folders
 from .actions.router import LLMRouter
 from .config import Settings
@@ -40,6 +42,7 @@ class Services:
     devices: DeviceActions | None = None
     llm_router: LLMRouter | None = None
     music: MusicHub | None = None
+    phone: PhoneHub | None = None
     sessions: set = field(default_factory=set)
     # "Close KOCHERLA" by voice: time.time() after which the desktop overlay quits the app (once the
     # goodbye has played). In memory only, so a restart never quits straight away.
@@ -107,6 +110,8 @@ def build_services(settings: Settings) -> Services:
     index = MusicIndex(store, library_roots)
     media = MediaActions(index, LocalPlayer())
     devices = register_device_actions(tools, media)
+    phone = PhoneHub(store)
+    register_phone_actions(tools, phone)
     from .tools import online
 
     music = MusicHub(store, media, index, lambda: online._client(), download_default,
@@ -134,5 +139,5 @@ def build_services(settings: Settings) -> Services:
                             if settings.stt_engine == "auto" else None)),
         tts=PiperTTS(settings.models_dir, {}, profiles=voice_profiles, gender=voice_gender),
         tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
-        media=media, devices=devices, llm_router=llm_router, music=music,
+        media=media, devices=devices, llm_router=llm_router, music=music, phone=phone,
     )

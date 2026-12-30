@@ -363,6 +363,10 @@ def p(_key: str, lang: str, **kw) -> str:
 
 def phrase(tool: str, res: dict, lang: str) -> str:
     """The spoken reply for one action result."""
+    if tool.startswith("phone_"):
+        from ..phone.phrases import phone_phrase
+
+        return phone_phrase(tool, res, lang)
     status = res.get("status")
     if status == "error":
         code = res.get("code", "")

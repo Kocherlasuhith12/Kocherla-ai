@@ -24,8 +24,8 @@ from typing import Callable
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 COOKIE = "kocherla_device"
-OPEN_PATHS = {"/health", "/lan/pair", "/lan/ca.cer", "/lan/welcome", "/favicon.svg"}
-PC_ONLY_PREFIXES = ("/api/lan", "/docs", "/redoc", "/openapi.json", "/tools-api", "/v1", "/spotify/callback")
+OPEN_PATHS = {"/health", "/lan/pair", "/lan/pair-app", "/lan/ca.cer", "/lan/welcome", "/favicon.svg"}
+PC_ONLY_PREFIXES = ("/api/lan", "/api/phone", "/docs", "/redoc", "/openapi.json", "/tools-api", "/v1", "/spotify/callback")
 RECHECK_S = 2.0
 
 

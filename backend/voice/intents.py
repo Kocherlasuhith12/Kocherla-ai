@@ -70,6 +70,12 @@ def parse_intent(text: str) -> Intent | None:
         return Intent("confirm")
     if NO.match(t):
         return Intent("deny")
+    from ..phone.intents import phone_intent
+
+    # the paired Android phone: every such command names the phone, so it is checked before the PC's
+    # own commands ("lock my phone" is not "lock my PC"); text to type is left to desktop control
+    if not t.lower().startswith("type ") and (it := phone_intent(text)):
+        return it
     from ..actions.desktop_intents import desktop_intent
 
     # desktop control: first, because text to type can hold any words ("type remind me at 5")

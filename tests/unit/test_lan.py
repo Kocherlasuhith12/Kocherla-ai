@@ -300,3 +300,37 @@ def test_live_voice_socket_for_paired_device_only(lan, monkeypatch):
             for _ in range(50):
                 ws.recv(10)
         assert ex.value.rcvd is not None and ex.value.rcvd.code == 4401, ex.value
+
+
+# -- following the PC's address (phone hotspot / router gives it a new one) -----------------
+
+def test_sharing_follows_a_new_address(lan, monkeypatch):
+    pc, server, _ = lan
+    new_ip = "192.168.77.8"
+    monkeypatch.setattr(LanServer, "_ips", lambda self: [new_ip])
+
+    async def follow():
+        return await server.follow_network()
+
+    assert pc.portal.call(follow) == "restarted"
+    st = pc.get("/api/lan/status").json()
+    assert st["running"] and st["url"] == f"https://{new_ip}:{server.port}" and not st["address_changed"]
+    assert pc.portal.call(follow) is None  # nothing to do while the address stays the same
+
+
+def test_sharing_waits_for_a_network_and_never_starts_when_off(app_client, monkeypatch):
+    server = app_client.app.app.state.lan
+    server.bind_host = "127.0.0.1"
+    server.port = _free_port()
+
+    async def follow():
+        return await server.follow_network()
+
+    portal = app_client.portal
+    assert portal.call(follow) is None  # turned off: nothing happens
+    server.store.set_setting("lan_enabled", True)
+    monkeypatch.setattr(LanServer, "_ips", lambda self: [])
+    assert portal.call(follow) is None and not server.running  # no network yet
+    monkeypatch.setattr(LanServer, "_ips", lambda self: [FAKE_IP])
+    assert portal.call(follow) == "started" and server.running
+    app_client.put("/api/lan/enabled", json={"enabled": False})

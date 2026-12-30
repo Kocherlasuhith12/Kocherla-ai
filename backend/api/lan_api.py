@@ -65,12 +65,19 @@ async def restart(request: Request):
 
 
 @router.post("/pair")
-async def pair_code(request: Request):
+async def pair_code(request: Request, kind: str = "browser"):
+    """A one-time pairing QR code: for a browser (iPad, phone browser) or, with kind=app, for the
+    KOCHERLA Companion Android app, whose link also carries the home certificate's SHA-256 to pin."""
     lan = _lan(request)
     if not lan.running:
         raise HTTPException(409, "Turn on iPad & phone access first.")
     c = lan.pairing.new_code()
-    url = f"{lan.url()}/lan/pair?code={c['code']}"
+    if kind == "app":
+        ip = lan.ips[0]
+        url = (f"kocherla://pair?h={ip}&p={lan.port}&c={c['code']}"
+               f"&f={certs.ca_sha256(lan.cert_dir)}")
+    else:
+        url = f"{lan.url()}/lan/pair?code={c['code']}"
     qr = segno.make(url, error="m").svg_data_uri(scale=6, border=2, dark="#000", light="#fff")
     return {"url": url, "qr": qr, "expires_in": c["expires_in"]}
 

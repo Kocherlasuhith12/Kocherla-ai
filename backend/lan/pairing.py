@@ -21,6 +21,7 @@ MAX_BAD_CODES = 20  # wrong codes before the current code is thrown away
 SEEN_EVERY_S = 600  # how often "last used" is written to the database
 NAME_RE = re.compile(r"[^\w .'()-]", re.UNICODE)
 SETTING = "lan_devices"
+KINDS = ("browser", "android_app")
 
 
 def _hash(token: str) -> str:
@@ -58,8 +59,9 @@ class Pairing:
     def code_valid(self, code: str) -> bool:
         return bool(code) and self.code_active() and hmac.compare_digest(code.encode(), self._code.encode())  # type: ignore[union-attr]
 
-    def redeem(self, code: str, name: str) -> tuple[dict, str] | None:
-        """Pair a device. Returns (device, device key) or None for a wrong or expired code."""
+    def redeem(self, code: str, name: str, kind: str = "browser") -> tuple[dict, str] | None:
+        """Pair a device. Returns (device, device key) or None for a wrong or expired code.
+        kind: "browser" (iPad / phone browser) or "android_app" (the KOCHERLA Companion app)."""
         if not self.code_valid(code):
             if self.code_active():
                 self._bad += 1
@@ -70,7 +72,7 @@ class Pairing:
         token = secrets.token_urlsafe(32)
         now = self.clock()
         dev = {"id": uuid.uuid4().hex[:12], "name": clean_name(name), "hash": _hash(token),
-               "paired_at": now, "last_seen": now}
+               "paired_at": now, "last_seen": now, "kind": kind if kind in KINDS else "browser"}
         self.store.set_setting(SETTING, self._all() + [dev])
         return self._public(dev), token
 
@@ -81,7 +83,8 @@ class Pairing:
 
     @staticmethod
     def _public(d: dict) -> dict:
-        return {k: d[k] for k in ("id", "name", "paired_at", "last_seen") if k in d}
+        return {**{k: d[k] for k in ("id", "name", "paired_at", "last_seen") if k in d},
+                "kind": d.get("kind", "browser")}
 
     def devices(self) -> list[dict]:
         return [self._public(d) for d in self._all()]

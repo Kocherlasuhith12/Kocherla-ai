@@ -11,6 +11,7 @@ import { RemindersPage } from './pages/Reminders'
 import { NotesPage } from './pages/Notes'
 import { RoutinesPage } from './pages/Routines'
 import { MusicPage } from './pages/Music'
+import { MobilePage } from './pages/Mobile'
 import { PlayerBar } from './components/PlayerBar'
 import { ReminderAlert } from './components/ReminderAlert'
 
@@ -22,6 +23,7 @@ const NAV = [
   { id: 'reminders', label: 'Reminders & Alarms', icon: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM12 9v4l2.5 2M5 3 2 6M19 3l3 3' },
   { id: 'notes', label: 'Notes', icon: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6ZM14 3v6h6M8 13h8M8 17h5' },
   { id: 'routines', label: 'Routines', icon: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4' },
+  { id: 'mobile', label: 'Mobile Companion', icon: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 18h2' },
   { id: 'contacts', label: 'Contacts', icon: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM21 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8' },
   { id: 'memory', label: 'Personal Memory', icon: 'M12 3a7 7 0 0 0-4 12.7V20h8v-4.3A7 7 0 0 0 12 3Z' },
   { id: 'models', label: 'AI Models', icon: 'M4 7l8-4 8 4-8 4-8-4Zm0 5l8 4 8-4M4 17l8 4 8-4' },
@@ -154,6 +156,7 @@ export default function App() {
             {page === 'notes' && <NotesPage />}
             {page === 'routines' && <RoutinesPage />}
             {page === 'contacts' && <ContactsPage />}
+            {page === 'mobile' && <MobilePage />}
             {page === 'memory' && <MemoryPage onChange={refresh} />}
             {page === 'models' && <Models status={status} onChange={refresh} />}
             {page === 'engines' && <Engines />}

@@ -160,6 +160,33 @@ class LanServer:
         log.info("home-network sharing on at %s", self.url())
         return True
 
+    async def follow_network(self) -> str | None:
+        """Keep sharing on the PC's current address (called every few seconds while it is turned on).
+
+        A phone hotspot or a router can give the PC a new address, or the network can come back after
+        it was gone. Then sharing restarts on the new address (with a certificate for it), and the
+        Companion app finds the PC again by itself. Returns what was done, or None.
+        """
+        if not self.store.get_setting("lan_enabled", False):
+            return None
+        ips = self._ips()
+        if not ips:
+            return None
+        if self.running:
+            if ips[0] in self.ips:
+                return None
+            old = self.ips[0] if self.ips else "?"
+            await self.stop()
+            ok = await self.start()
+            log.info("PC address changed %s -> %s; sharing restarted: %s", old, ips[0], ok)
+            return "restarted" if ok else "restart_failed"
+        if self.error in (None, "no_network"):  # a network is back; a busy port is left to the user
+            ok = await self.start()
+            if ok:
+                log.info("network available; sharing started at %s", self.url())
+            return "started" if ok else None
+        return None
+
     async def stop(self) -> None:
         if self._server is not None:
             self._server.should_exit = True

@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .api import music as music_api
-from .api import lan_api, openai_api, rest, spotify_api, tool_server, voice_ws
+from .api import lan_api, openai_api, phone_api, rest, spotify_api, tool_server, voice_ws
 from .config import get_settings
 from .lan.server import LanServer
 from .multilingual.detect import detect_language
@@ -101,6 +101,16 @@ async def _idle_unload_loop(app: FastAPI) -> None:
             app.state.services.monitor.record_error("idle_unload", str(e))
 
 
+async def _lan_follow_loop(app: FastAPI) -> None:
+    """iPad & phone sharing follows the PC's address (phone hotspot or router gave it a new one)."""
+    while True:
+        await asyncio.sleep(10)
+        try:
+            await app.state.lan.follow_network()
+        except Exception as e:  # noqa: BLE001
+            app.state.services.monitor.record_error("lan", str(e))
+
+
 async def _first_music_scan(s) -> None:
     try:
         n = await asyncio.to_thread(s.music.index.scan)
@@ -161,6 +171,8 @@ async def lifespan(app: FastAPI):
     if services.store.get_setting("lan_enabled", False) and not os.environ.get("PYTEST_CURRENT_TEST"):
         if not await app.state.lan.start():
             services.monitor.record_error("lan", app.state.lan.error or "not started")
+    if not os.environ.get("PYTEST_CURRENT_TEST"):
+        tasks.append(asyncio.create_task(_lan_follow_loop(app)))
     yield
     await app.state.lan.stop()
     if cpp is not None:
@@ -192,6 +204,8 @@ def create_app() -> FastAPI:
     app.include_router(spotify_api.callback_router)
     app.include_router(lan_api.router)
     app.include_router(lan_api.pages)
+    app.include_router(phone_api.router)
+    app.include_router(phone_api.pages)
     app.mount("/tools-api", tool_server.app)
 
     @app.get("/health")

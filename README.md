@@ -149,7 +149,8 @@ docs/                architecture, ADRs, API, voice protocol, guides
   [Roadmap](docs/roadmap.md) · [Compatibility matrix](docs/compatibility-matrix.md)
 - [REST API](docs/api.md) · [Voice WebSocket protocol](docs/voice-protocol.md) ·
   [Environment report](docs/environment-report.md)
-- [Android plan (deferred)](docs/android-plan.md)
+- [Android Companion app (phone control, experimental)](docs/android-companion.md) ·
+  [Android plan (on-device, deferred)](docs/android-plan.md)
 
 ## Security
 

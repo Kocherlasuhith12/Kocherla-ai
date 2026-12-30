@@ -94,6 +94,12 @@ def ca_fingerprint(folder: Path) -> str:
     return " ".join(h[i:i + 4] for i in range(0, 16, 4))
 
 
+def ca_sha256(folder: Path) -> str:
+    """The CA certificate's full SHA-256 (hex, lower case), which the Android app pins."""
+    cert, _ = ensure_ca(folder)
+    return cert.fingerprint(hashes.SHA256()).hex()
+
+
 def server_names(cert: x509.Certificate) -> tuple[set[str], set[str]]:
     try:
         san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value

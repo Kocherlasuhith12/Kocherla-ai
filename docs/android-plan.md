@@ -1,8 +1,13 @@
 # Android plan (deferred)
 
-**Status: deferred.** On 2026-12-20 the project owner decided an Android app is not needed for
-now. No Android code exists yet. This page records the intended design, so the desktop work
-does not close the door on it.
+**Status: deferred.** On 2026-12-20 the project owner decided an on-device Android app is not
+needed for now. This page records its intended design, so the desktop work does not close the
+door on it.
+
+Since 2026-12-31 a different, smaller app exists: the **KOCHERLA Companion**
+([android-companion.md](android-companion.md), `apps/android`). It lets KOCHERLA on the PC
+control the phone over the home Wi-Fi. The design below (everything on the phone, no PC) is
+still deferred.
 
 ## Principles
 
