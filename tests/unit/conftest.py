@@ -22,7 +22,7 @@ def no_device_side_effects(monkeypatch):
         monkeypatch.setattr(system, name, forbidden(f"system.{name}"))
     for name in ("windows", "find_window", "focus_window", "window_action", "show_desktop", "list_windows", "lock_pc",
                  "screenshot", "set_dark_mode", "open_settings_page", "power", "power_cancel", "type_text", "press_keys",
-                 "_send", "_bring_to_front", "_grab", "_suspend"):
+                 "close_youtube", "_send", "_bring_to_front", "_grab", "_suspend"):
         monkeypatch.setattr(desktop, name, forbidden(f"desktop.{name}"))
     # nor the internet: online lookups get a fake HTTP transport from the test itself
     monkeypatch.setattr(online, "_client", forbidden("the internet (online._client)"))

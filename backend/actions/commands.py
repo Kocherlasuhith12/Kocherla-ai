@@ -533,6 +533,32 @@ def _level_intent(t: str, set_tool: str, change_tool: str, step: int) -> Intent 
     return None
 
 
+_CLOSE_WORD = rf"(?<![\w-])(?:{CLOSE_V})(?![\w-])"
+_CLOSE_REST = (r"(?<![\w-])(?:please|the|app|application|window|tab|video|it|now|kocherla|hey|ni|nu|ko|"
+               r"cheyyandi|cheyandi|chey|cheyyi|karo|kar|do|ippudu|abhi)(?![\w-])|"
+               r"(?<!\w)(?:ని|ను|యాప్|ట్యాబ్|ఇప్పుడు|చేయి|చేయండి|चेयि|को|ऐप|टैब|अभी|करो|कर|दो)(?!\w)")
+
+
+def close_intent(text: str) -> Intent | None:
+    """A whole command that closes one app: only the close verb, the app's name and small words, so
+    "play closer on spotify" or "play band baaja on youtube" are not closes."""
+    t = text.strip().rstrip("?.!। ")
+    if not re.search(_CLOSE_WORD, t, re.I):
+        return None
+    yt = re.search(YT_N, t, re.I)
+    app = None if yt else _app_in(t)
+    if not yt and not app:
+        return None
+    rest = re.sub(_CLOSE_WORD, " ", t, flags=re.I)
+    rest = re.sub(YT_N, " ", rest, flags=re.I)
+    for name in APPS.get(app or "", []):
+        rest = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", rest, flags=re.I)
+    rest = re.sub(_CLOSE_REST, " ", rest, flags=re.I)
+    if re.sub(r"[\s,.!?।]+", "", rest):
+        return None
+    return Intent("tool", "youtube_close") if yt else Intent("tool", "close_app", {"app": app})
+
+
 def parse_command(text: str, player_active: bool = False, player_paused: bool = False) -> Intent | None:
     t = text.strip()
     if not t or len(t) > 200:
@@ -552,6 +578,10 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
         if re.search(r"\b(?:like|save|heart)\s+(?:this|the|that)\s+(?:song|track)\b|\badd\s+(?:this|it)\s+to\s+"
                      r"(?:my\s+)?liked\b|ఈ\s*పాట\s*లైక్|इस\s*गाने\s*को\s*लाइक", t, re.I):
             return Intent("tool", "spotify_like")
+
+    # "close youtube", "youtube close cheyyi", "notepad band karo": before the YouTube / Spotify search rules
+    if it := close_intent(t):
+        return it
 
     # Music Hub: favourites, playlists, downloads, shuffle/repeat, music volume (backend/music/intents.py)
     from ..music.intents import music_intent

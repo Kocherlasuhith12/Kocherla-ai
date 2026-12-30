@@ -48,7 +48,10 @@ class EndpointConfig:
     start_threshold: float = 0.5
     end_threshold: float = 0.35
     start_frames: int = 3  # ~96 ms of speech to open an utterance
-    end_silence_ms: int = 700  # silence that closes an utterance
+    # Silence that closes an utterance. 700 ms cut people off while they paused to think ("Can
+    # you...", "My mobile." in real use, 2026-12-31); 1000 ms costs 0.3 s per reply. A sentence that
+    # still sounds unfinished gets more time in the voice session (backend/voice/hearing.py).
+    end_silence_ms: int = 1000
     preroll_ms: int = 600  # speech just before VAD is sure (and words said as a reply ends) is kept
     max_utterance_s: float = 20.0
     min_utterance_ms: int = 250
@@ -69,6 +72,8 @@ class Endpointer:
         self.speech_run = 0
         self.silence_run = 0
         self.forced = False  # push-to-talk: ignore VAD end-pointing
+        self.speech_frames = 0
+        self.last_speech_s = 0.0  # seconds of clear speech in the utterance just finished (not noise)
 
     @property
     def _end_frames(self) -> int:
@@ -89,9 +94,11 @@ class Endpointer:
         self.forced = False
         self.frames = []
         self.speech_run = self.silence_run = 0
+        self.speech_frames = 0
 
     def _finish(self) -> np.ndarray | None:
         audio = np.concatenate(self.frames) if self.frames else None
+        self.last_speech_s = self.speech_frames * FRAME / SR
         self.cancel()
         if audio is None or len(audio) < self.cfg.min_utterance_ms * SR // 1000:
             return None
@@ -106,9 +113,12 @@ class Endpointer:
                 self.active = True
                 self.frames = list(self.preroll)
                 self.silence_run = 0
+                self.speech_frames = self.speech_run
                 events.append(("start", None))
             return events
         self.frames.append(frame)
+        if prob >= self.cfg.start_threshold:
+            self.speech_frames += 1
         if self.forced:
             if len(self.frames) * FRAME / SR >= self.cfg.max_utterance_s * 3:
                 events.append(("end", self.force_end()))

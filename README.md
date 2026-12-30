@@ -114,8 +114,8 @@ devices you pair can connect, and it is **off by default**. See [docs/ipad.md](d
 <td valign="top">
 
 ### 🤖 Control your Android phone <sub>(experimental)</sub>
-With the **KOCHERLA Companion** app, say *"unlock my phone"*, *"open YouTube on my phone"* or
-*"what's my phone battery"*, in any of the three languages. [More below ↓](#android-companion)
+With the **KOCHERLA Companion** app, say *"unlock my phone"*, *"open YouTube on my phone"*,
+*"call Amma"* or *"phone volume up"*, in any of the three languages. [More below ↓](#android-companion)
 
 </td>
 </tr>
@@ -182,8 +182,11 @@ See [docs/music-hub.md](docs/music-hub.md).
 <summary><b>🤖 Android Companion (experimental)</b></summary>
 <br/>
 
-- Say *"unlock my phone"*, *"lock my phone"*, *"open YouTube on my phone"* or *"what's my phone
-  battery"*, in any of the three languages.
+- Say *"unlock my phone"*, *"lock my phone"*, *"open YouTube on my phone"*, *"close YouTube on my
+  phone"*, *"phone volume up"*, *"phone brightness 40"*, *"call Amma"*, *"decline the call"* or
+  *"what's my phone battery"*, in any of the three languages.
+- Calls always ask first (*"Shall I call Amma on your phone?"*), and go only to a contact saved in
+  KOCHERLA or a number you say. The app does not read your phone's contacts or call log.
 - KOCHERLA **never stores or types your PIN**. Unlocking relies on Android's own Extend Unlock
   (Smart Lock) or face unlock.
 - It works even when the PC is on the phone's own hotspot.

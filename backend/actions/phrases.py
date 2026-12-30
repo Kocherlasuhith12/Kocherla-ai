@@ -116,6 +116,10 @@ P: dict[str, dict[str, str]] = {
     "muted": {"en": "Muted.", "te": "మ్యూట్ చేశాను.", "hi": "म्यूट कर दिया।"},
     "unmuted": {"en": "Unmuted.", "te": "మ్యూట్ తీసేశాను.", "hi": "म्यूट हटा दिया।"},
     "closed": {"en": "Closed {app}.", "te": "{app} మూసేశాను.", "hi": "{app} बंद कर दिया।"},
+    "yt_closed": {"en": "Closed YouTube.", "te": "యూట్యూబ్ మూసేశాను.", "hi": "यूट्यूब बंद कर दिया।"},
+    "yt_close_unconfirmed": {"en": "I tried to close the YouTube tab, but I couldn't confirm it closed.",
+                             "te": "యూట్యూబ్ ట్యాబ్ మూసేయడానికి ప్రయత్నించాను, కానీ మూసిందో లేదో తెలియలేదు.",
+                             "hi": "मैंने यूट्यूब टैब बंद करने की कोशिश की, पर पक्का नहीं हो पाया कि बंद हुआ।"},
     "close_pending": {"en": "I asked {app} to close, but it is still open. It may be asking to save your work.",
                       "te": "{app} మూసేయమని చెప్పాను, కానీ ఇంకా తెరిచే ఉంది. సేవ్ చేయమని అడుగుతుందేమో చూడు.",
                       "hi": "{app} को बंद करने को कहा, लेकिन वह अभी भी खुला है। शायद सेव करने के लिए पूछ रहा है।"},
@@ -313,7 +317,7 @@ ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "music_online_off"
                "power_cancel_failed", "lock_failed", "screenshot_failed", "bad_key", "spotify_premium",
                "spotify_no_device", "spotify_not_found", "spotify_not_connected", "spotify_nothing_playing",
                "spotify_offline", "spotify_error", "spotify_rate_limited", "spotify_login_failed",
-               "screen_minimised", "screen_empty", "screen_failed", "screen_no_ocr"}
+               "screen_minimised", "screen_empty", "screen_failed", "screen_no_ocr", "youtube_not_open"}
 
 
 def _win(res: dict, lang: str) -> str:
@@ -381,6 +385,8 @@ def phrase(tool: str, res: dict, lang: str) -> str:
             return p("media_key", lang, key=KEY_WORDS.get(r["key"], (r["key"],) * 3)[_LANG_I.get(lang, 0)])
         if tool == "close_app":
             return p("close_pending", lang, app=app_name(r.get("closed", ""), lang))
+        if tool == "youtube_close":
+            return p("yt_closed" if r.get("closed_tabs") else "yt_close_unconfirmed", lang)
         if tool == "whatsapp_send":
             return p("wa_unsent", lang)
         if tool == "spotify_open" and r.get("mode") == "play":
@@ -464,6 +470,8 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return say("opened", lang, app=app_name(r.get("opened", ""), lang))
     if tool == "close_app":
         return p("closed", lang, app=app_name(r.get("closed", ""), lang))
+    if tool == "youtube_close":
+        return p("yt_closed", lang)
     if tool == "youtube_open":
         return p("youtube", lang, query=r["query"]) if r.get("query") else p("youtube_home", lang)
     if tool in ("brightness_set", "brightness_change"):
@@ -651,6 +659,10 @@ def confirm_summary(tool: str, args: dict, lang: str, routine_name: str = "") ->
         n, m = args.get("contact", ""), args.get("message", "")
         return {"en": f"send “{m}” to {n} on WhatsApp", "te": f"{n}కి వాట్సాప్‌లో “{m}” అని సెండ్",
                 "hi": f"{n} को व्हाट्सएप पर “{m}” सेंड"}.get(lang, f"send {m} to {n}")
+    if tool == "phone_call":
+        n = args.get("contact", "")
+        return {"en": f"call {n} on your phone", "te": f"మీ ఫోన్ నుండి {n}కి కాల్", "hi": f"फ़ोन से {n} को कॉल"
+                }.get(lang, f"call {n}")
     if tool == "contact_save":
         n = args.get("name", "")
         return {"en": f"change {n}'s number", "te": f"{n} నంబర్ మార్చడం", "hi": f"{n} का नंबर बदल"}.get(lang, n)

@@ -106,6 +106,9 @@ T: dict[str, dict[str, str]] = {
                      "te": "{app} అనుమతి ఉన్న యాప్స్‌లో లేదు. టూల్స్ పేజీలో అనుమతి ఇవ్వొచ్చు.",
                      "hi": "{app} अनुमति वाले ऐप्स में नहीं है। टूल्स पेज में अनुमति दे सकते हैं।"},
     "app_not_running": {"en": "{app} isn't open.", "te": "{app} తెరిచి లేదు.", "hi": "{app} खुला नहीं है।"},
+    "youtube_not_open": {"en": "YouTube isn't open in a browser tab I can see.",
+                         "te": "కనిపించే బ్రౌజర్ ట్యాబ్‌లో యూట్యూబ్ తెరిచి లేదు.",
+                         "hi": "दिखने वाले किसी ब्राउज़र टैब में यूट्यूब खुला नहीं है।"},
     # desktop control
     "window_not_found": {"en": "{app} isn't open.", "te": "{app} తెరిచి లేదు.", "hi": "{app} खुला नहीं है।"},
     "window_none": {"en": "There's no other window open.", "te": "వేరే విండో ఏదీ తెరిచి లేదు.",

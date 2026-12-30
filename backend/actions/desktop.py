@@ -226,6 +226,45 @@ def _bring_to_front(hwnd: int) -> bool:
     return _wait(lambda: _foreground() == hwnd, 1.0, 0.05)
 
 
+BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe"}
+_YT_TITLE = re.compile(r"(?<![\w-])YouTube(?![\w-])", re.I)
+
+
+def _title(hwnd: int) -> str:
+    u = _user32()
+    n = u.GetWindowTextLengthW(hwnd)
+    buf = ctypes.create_unicode_buffer(n + 1)
+    u.GetWindowTextW(hwnd, buf, n + 1)
+    return buf.value
+
+
+def close_youtube() -> dict:
+    """Close the YouTube tab: in each browser window whose open tab is YouTube (the title shows the open
+    tab), bring it to the front, check it is still that tab, and press Ctrl+W, which closes only that tab.
+    A YouTube tab behind another tab cannot be seen in the title, so it is left alone."""
+    _need_windows("closing YouTube")
+    wins = [w for w in windows() if w["process"] in BROWSERS and not w["self"] and _YT_TITLE.search(w["title"])]
+    if not wins:
+        raise ActionError("YouTube is not the open tab in any browser window", "youtube_not_open")
+    u = _user32()
+    closed = 0
+    for w in wins:
+        hwnd, before = w["hwnd"], w["title"]
+        if not _bring_to_front(hwnd):
+            continue
+        time.sleep(0.15)
+        if _foreground() != hwnd or _title(hwnd) != before:  # something else is in front now: press nothing
+            continue
+        _send([_key(0x11), _key(0x57), _key(0x57, up=True), _key(0x11, up=True)])  # Ctrl+W
+        if _wait(lambda h=hwnd, b=before: not u.IsWindow(h) or not u.IsWindowVisible(h) or _title(h) != b, 2.0, 0.05):
+            closed += 1
+    if closed == 0:
+        return {"closed_tabs": 0, "browser": _label(wins[0]), "verified": False,
+                "verification": "the YouTube tab could not be brought to the front, or did not close"}
+    return {"closed_tabs": closed, "browser": _label(wins[0]), "verified": closed == len(wins),
+            "verification": f"{closed} of {len(wins)} YouTube tab(s) closed: the window's title changed or it closed"}
+
+
 def focus_window(target: str) -> dict:
     w = find_window(target)
     ok = _bring_to_front(w["hwnd"])

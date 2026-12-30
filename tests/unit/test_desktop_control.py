@@ -18,6 +18,7 @@ from backend.memory.store import Store
 from backend.tools.registry import ToolRegistry
 
 ctx = RouteContext()
+REAL_CLOSE_YOUTUBE = desktop.close_youtube
 REAL_TYPE_TEXT = desktop.type_text  # conftest replaces it with a guard for every test; these call it with fakes
 
 
@@ -288,3 +289,90 @@ def test_background_wake_is_off_until_turned_on(app_client):
     rows = audit if isinstance(audit, list) else audit.get("entries", audit.get("items", []))
     assert any("background_wake=True" in json.dumps(r) for r in rows)
     assert app_client.put("/api/tools/settings", json={"background_wake": False}).json()["background_wake"] is False
+
+
+# -- closing apps and the YouTube tab ----------------------------------------------------------
+
+@pytest.mark.parametrize("text,tool,args", [
+    ("close youtube", "youtube_close", {}),
+    ("close the youtube tab", "youtube_close", {}),
+    ("youtube close cheyyi", "youtube_close", {}),
+    ("youtube band karo", "youtube_close", {}),
+    ("యూట్యూబ్ మూసేయి", "youtube_close", {}),
+    ("यूट्यूब बंद करो", "youtube_close", {}),
+    ("close notepad", "close_app", {"app": "notepad"}),
+    ("spotify close cheyyi", "close_app", {"app": "spotify"}),
+    ("spotify band karo", "close_app", {"app": "spotify"}),
+    ("close chrome please", "close_app", {"app": "chrome"}),
+    # a close verb inside a search or a song name is not a close
+    ("play closer on spotify", "spotify_open", {"query": "closer"}),
+    ("play band baaja on youtube", "youtube_play", {"query": "band baaja"}),
+    ("youtube lo close up magic chupinchu", "youtube_open", {"query": "close up magic"}),
+])
+def test_close_commands(text, tool, args):
+    it = route_rules(text, RouteContext())
+    assert it is not None and (it.tool, it.args) == (tool, args), it
+
+
+def _browser(hwnd, title, process="chrome.exe"):
+    return _win(hwnd=hwnd, title=title, process=process, **{"class": "Chrome_WidgetWin_1"})
+
+
+def _fake_screen(monkeypatch, titles, front_ok=True, closes=True):
+    """Fake browser windows: hwnd -> title. Ctrl+W on the front window changes its title."""
+    state = {"front": 0, "keys": []}
+    monkeypatch.setattr(desktop, "IS_WINDOWS", True)
+    monkeypatch.setattr(desktop, "windows", lambda: [_browser(h, t) for h, t in titles.items()] +
+                        [_win(hwnd=99, title="Untitled - Notepad")])
+    monkeypatch.setattr(desktop, "_bring_to_front", lambda h: state.update(front=h) or front_ok)
+    monkeypatch.setattr(desktop, "_foreground", lambda: state["front"])
+    monkeypatch.setattr(desktop, "_title", lambda h: titles.get(h, ""))
+
+    def send(ev):
+        state["keys"].append((state["front"], [e.u.ki.wVk for e in ev]))
+        if closes:
+            titles[state["front"]] = "New Tab - Google Chrome"
+        return len(ev)
+
+    monkeypatch.setattr(desktop, "_send", send)
+
+    class U:
+        def IsWindow(self, h):  # noqa: N802
+            return True
+
+        def IsWindowVisible(self, h):  # noqa: N802
+            return True
+
+    monkeypatch.setattr(desktop, "_user32", lambda: U())
+    monkeypatch.setattr(desktop.time, "sleep", lambda s: None)
+    return state
+
+
+def test_close_youtube_closes_only_the_youtube_tab(monkeypatch):
+    titles = {1: "Believer - YouTube - Google Chrome", 2: "Inbox - Gmail - Google Chrome"}
+    st = _fake_screen(monkeypatch, titles)
+    res = REAL_CLOSE_YOUTUBE()
+    assert res["closed_tabs"] == 1 and res["verified"] is True
+    assert st["keys"] == [(1, [0x11, 0x57, 0x57, 0x11])]  # Ctrl+W, only in the YouTube window
+    assert titles[2] == "Inbox - Gmail - Google Chrome"
+
+
+def test_close_youtube_presses_nothing_unless_that_window_is_in_front(monkeypatch):
+    st = _fake_screen(monkeypatch, {1: "Believer - YouTube - Google Chrome"}, front_ok=False)
+    res = REAL_CLOSE_YOUTUBE()
+    assert st["keys"] == [] and res["closed_tabs"] == 0 and res["verified"] is False
+
+
+def test_close_youtube_says_when_it_is_not_open(monkeypatch):
+    _fake_screen(monkeypatch, {1: "Inbox - Gmail - Google Chrome"})
+    with pytest.raises(ActionError) as e:
+        REAL_CLOSE_YOUTUBE()
+    assert e.value.code == "youtube_not_open"
+    reply = phrases.phrase("youtube_close", {"status": "error", "code": "youtube_not_open", "error": "x"}, "en")
+    assert "YouTube isn't open" in reply
+
+
+def test_close_youtube_reply_never_claims_more_than_seen():
+    assert phrases.phrase("youtube_close", {"status": "ok", "result": {"closed_tabs": 1}}, "en") == "Closed YouTube."
+    unconfirmed = {"status": "unverified", "result": {"closed_tabs": 0}}
+    assert "couldn't confirm" in phrases.phrase("youtube_close", unconfirmed, "en")

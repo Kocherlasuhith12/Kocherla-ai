@@ -53,6 +53,30 @@ installer: the ggml models are MIT, and the vasista22 fine-tunes are Apache-2.0.
 | `stt_lid_unsure` | `hint` | when the language check is unsure, keep the conversation's language |
 | `stt_lid_leave_threshold` | `0.98` | confidence needed to switch away from Telugu or Hindi; their commands are full of English names ("नोटपैड खोलो" scored up to 0.97 English) |
 
+## Listening until you finish, and ignoring noise
+
+These rules work the same for every speaker. Nothing is trained on one person's voice
+(`backend/voice/hearing.py`, `backend/speech/vad.py`).
+
+- **A pause is not the end.** An utterance ends after 1.0 s of silence (it was 0.7 s, which cut
+  people off while they thought: "Can you...", "My mobile."). This adds about 0.3 s to each reply.
+- **Unfinished sentences wait for the rest.** Some transcripts end on a word that needs more:
+  - "Can you...", "Open.", "Amma ki", "phone lo";
+  - "Open YouTube and", "..., " (a joining word or a trailing comma).
+
+  KOCHERLA then keeps listening for up to 3 s. When you go on, both parts are transcribed together.
+  If nothing more comes, it answers what you said. A known command ("Play", "Lock my phone") is
+  answered at once, unless it ends in a joining word. Typed text is never held.
+- **Background sound is ignored:**
+  - less than 0.3 s of clear speech, as counted by the voice detector (a fan, a tap, a click);
+  - transcripts made only of tags like "[music]", "[inaudible]", "(fan noise)" or "♪";
+  - phrases Whisper invents from noise ("Thanks for watching!", a lone "you"), when there was
+    little real speech.
+
+  Each one shows as a notice instead of being answered.
+- **Command words Whisper confuses** in real use are corrected: "Log my phone" → "Lock my phone";
+  "Player <song> on YouTube" → "Play …".
+
 ## Measured (2026-12-29, i5-1340P, 36 synthetic commands, conversation already in that language)
 
 Time from audio to text, language check included:

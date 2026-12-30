@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Talk to KOCHERLA on the PC over the home Wi-Fi (encrypted, pinned to the PC's certificate). -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -14,10 +15,24 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Lets the app bring up the lock screen and open apps when asked from the PC (granted by hand). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Optional "Usage access" (granted in Settings): which app is in front, to check open/close. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Only to scan the pairing QR code. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Only for scanning the pairing QR code; a link can be entered instead. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Optional "Phone calls" (one Android prompt): call a number after you say yes on the PC, see
+         whether a call is ringing or on, and decline or end it. No contacts or call log are read. -->
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <!-- Optional "Modify system settings" (granted in Settings): change the screen brightness. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- See the apps that have a launcher icon (to open them by name); no access to their data. -->
     <queries>

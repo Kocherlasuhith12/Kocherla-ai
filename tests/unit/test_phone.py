@@ -30,6 +30,19 @@ def test_only_listed_commands_and_arguments_are_sent():
             check_command(cmd, args)
 
 
+def test_levels_and_numbers_are_checked():
+    assert check_command("volume", {"level": 50}) == {"level": 50}
+    assert check_command("brightness", {"delta": -20}) == {"delta": -20}
+    assert check_command("dial", {}) == {} and check_command("dial", {"number": "+919876543210"})
+    assert check_command("call", {"number": "+919876543210"}) and check_command("end_call", {}) == {}
+    for cmd, args in [("volume", {}), ("volume", {"level": 50, "delta": 10}), ("volume", {"level": 101}),
+                      ("volume", {"level": "50"}), ("volume", {"level": True}), ("brightness", {"delta": -101}),
+                      ("call", {}), ("call", {"number": "12"}), ("call", {"number": "*#06#"}),
+                      ("call", {"number": "98765 43210"}), ("dial", {"number": "tel:123"}), ("end_call", {"x": 1})]:
+        with pytest.raises(PhoneError):
+            check_command(cmd, args)
+
+
 def test_what_the_phone_reports_is_trimmed_to_known_fields():
     info = clean_info({"battery": 87, "charging": True, "model": "SM-A515F\x00" + "x" * 500, "evil": "run me",
                        "screen_on": "yes", "sdk": True, "can_side_lock": True})
@@ -63,6 +76,51 @@ def test_what_the_phone_reports_is_trimmed_to_known_fields():
     ("phone lo youtube open cheyyi", "phone_open_app", {"app": "youtube"}),
     ("ఫోన్‌లో ఇన్‌స్టాగ్రామ్ ఓపెన్ చేయి", "phone_open_app", {"app": "instagram"}),
     ("फ़ोन पर इंस्टाग्राम खोलो", "phone_open_app", {"app": "instagram"}),
+    ("close youtube on my phone", "phone_close_app", {"app": "youtube"}),
+    ("on my phone, close WhatsApp", "phone_close_app", {"app": "WhatsApp"}),
+    ("close the camera app on my phone", "phone_close_app", {"app": "camera"}),
+    ("phone lo youtube close cheyyi", "phone_close_app", {"app": "youtube"}),
+    ("mobile lo whatsapp ni moosey", "phone_close_app", {"app": "whatsapp"}),
+    ("ఫోన్‌లో యూట్యూబ్ మూసేయి", "phone_close_app", {"app": "youtube"}),
+    ("phone par youtube band karo", "phone_close_app", {"app": "youtube"}),
+    ("मोबाइल पर व्हाट्सएप को बंद करो", "phone_close_app", {"app": "whatsapp"}),
+    ("phone volume up", "phone_volume", {"delta": 10}),
+    ("increase the volume on my phone", "phone_volume", {"delta": 10}),
+    ("set phone volume to 50", "phone_volume", {"level": 50}),
+    ("phone lo sound penchu", "phone_volume", {"delta": 10}),
+    ("ఫోన్‌లో వాల్యూమ్ తగ్గించు", "phone_volume", {"delta": -10}),
+    ("मोबाइल की आवाज़ कम करो", "phone_volume", {"delta": -10}),
+    ("phone volume full", "phone_volume", {"level": 100}),
+    ("phone brightness 40", "phone_brightness", {"level": 40}),
+    ("reduce the brightness on my phone", "phone_brightness", {"delta": -20}),
+    ("increase brightness on my phone", "phone_brightness", {"delta": 20}),
+    ("phone screen dim cheyyi", "phone_brightness", {"delta": -20}),
+    ("ఫోన్ బ్రైట్‌నెస్ తగ్గించు", "phone_brightness", {"delta": -20}),
+    ("फ़ोन की ब्राइटनेस बढ़ाओ", "phone_brightness", {"delta": 20}),
+    ("open the dialer", "phone_dialer", {}),
+    ("open calls on my phone", "phone_dialer", {}),
+    ("open the phone app", "phone_dialer", {}),
+    ("phone lo dialer open cheyyi", "phone_dialer", {}),
+    ("डायलर खोलो", "phone_dialer", {}),
+    ("Open call on my mobile.", "phone_dialer", {}),
+    ("Open phone on my mobile.", "phone_dialer", {}),
+    ("dial 98765 43210", "phone_dialer", {"number": "98765 43210"}),
+    ("call Amma", "phone_call", {"contact": "Amma"}),
+    ("call my mom on my phone", "phone_call", {"contact": "mom"}),
+    ("call 98765 43210", "phone_call", {"contact": "98765 43210"}),
+    ("make a call to Ravi", "phone_call", {"contact": "Ravi"}),
+    ("Amma ki call cheyyi", "phone_call", {"contact": "Amma"}),
+    ("అమ్మకి కాల్ చేయి", "phone_call", {"contact": "అమ్మ"}),
+    ("phone lo Ravi ki call cheyyi", "phone_call", {"contact": "Ravi"}),
+    ("papa ko call karo", "phone_call", {"contact": "papa"}),
+    ("मम्मी को फ़ोन लगाओ", "phone_call", {"contact": "मम्मी"}),
+    ("decline the call", "phone_end_call", {}),
+    ("reject the call", "phone_end_call", {}),
+    ("hang up", "phone_end_call", {}),
+    ("end the call on my phone", "phone_end_call", {}),
+    ("call cut cheyyi", "phone_end_call", {}),
+    ("కాల్ కట్ చేయి", "phone_end_call", {}),
+    ("कॉल काटो", "phone_end_call", {}),
 ])
 def test_phone_commands(text, tool, args):
     it = parse_intent(text)
@@ -70,14 +128,23 @@ def test_phone_commands(text, tool, args):
 
 
 @pytest.mark.parametrize("text", ["my phone fell yesterday", "how do I unlock my phone", "open my phone",
-                                  "I lost my mobile", "phone lo emundi"])
+                                  "I lost my mobile", "phone lo emundi", "call me later", "call it a day",
+                                  "how do I call a function in python", "call of duty", "what is a phone call",
+                                  "who called me", "I will call you back", "how to increase volume on my phone",
+                                  "call center jobs in hyderabad"])
 def test_talk_about_phones_stays_conversation(text):
     assert phone_intent(text) is None
 
 
 def test_pc_commands_are_unchanged():
+    from backend.actions.router import RouteContext, route_rules
+
     assert parse_intent("lock my screen").tool == "lock_pc"
     assert parse_intent("lock the computer").tool == "lock_pc"
+    # volume and brightness without the phone named still change the PC
+    for text, tool in [("volume up", "volume_change"), ("brightness 40", "brightness_set"),
+                       ("dim the screen", "brightness_change"), ("సౌండ్ తగ్గించు", "volume_change")]:
+        assert route_rules(text, RouteContext()).tool == tool, text
 
 
 # -- replies ---------------------------------------------------------------------------------
@@ -100,8 +167,53 @@ def test_replies_never_claim_more_than_the_phone_said():
     for lang in ("en", "te", "hi"):
         assert "PIN" in phone_phrase("phone_lock", admin, lang)
     assert "did not lock" in phone_phrase("phone_lock", {"status": "unverified", "result": {"locked": False}}, "en")
+    # closing: "closed" only when the phone saw the app leave the screen; otherwise say what happened
+    def close(state):
+        return phone_phrase("phone_close_app", {"status": "ok", "result": {"state": state, "app": "YouTube"}}, "en")
+    assert close("closed") == "Closed YouTube on your phone."
+    assert "home screen" in close("home") and "Usage access" in close("home")
+    assert close("not_in_front") == "YouTube is not open on your phone's screen."
+    assert "locked" in close("locked")
+    assert "couldn't confirm" in close("home_failed") and "couldn't confirm" in close("unknown")
+    for lang in ("te", "hi"):
+        assert "YouTube" in phone_phrase("phone_close_app", {"status": "ok", "result": {"state": "closed",
+                                                                                       "app": "YouTube"}}, lang)
     nf = {"status": "error", "code": "phone_app_not_found", "args": {"app": "Snapchat"}}
     assert "Snapchat" in phone_phrase("phone_open_app", nf, "en")
+
+
+def test_call_volume_and_brightness_replies():
+    def ph(tool, result, lang="en", status="ok"):
+        return phone_phrase(tool, {"status": status, "result": result}, lang)
+
+    assert ph("phone_volume", {"level": 40, "verified": True}) == "Your phone's media volume is 40 percent."
+    assert "headphones" in ph("phone_volume", {"level": 60, "verified": False}, status="unverified")
+    assert ph("phone_brightness", {"level": 30, "verified": True, "auto_off": False}) == \
+        "Your phone's brightness is 30 percent."
+    assert "adaptive brightness" in ph("phone_brightness", {"level": 30, "verified": True, "auto_off": True})
+    assert "did not keep" in ph("phone_brightness", {"level": 30, "verified": False}, status="unverified")
+    assert ph("phone_dialer", {"state": "started", "number": ""}) == "Opened the dialer on your phone."
+    assert "Tap call" in ph("phone_dialer", {"state": "started", "number": "+919876543210"})
+    assert "locked" in ph("phone_dialer", {"state": "locked", "number": ""})
+    # a call is "calling" only when the phone reports one; a number is not read out as a huge number
+    assert ph("phone_call", {"state": "calling", "name": "Amma", "names": ["Amma", "అమ్మ"], "contact": "Amma"}) == \
+        "Calling Amma on your phone."
+    assert "అమ్మ" in ph("phone_call", {"state": "calling", "name": "Amma", "names": ["Amma", "అమ్మ"],
+                                     "contact": "Amma"}, "te")
+    assert ph("phone_call", {"state": "calling", "name": "", "number": "+919876543210"}) == \
+        "Calling that number on your phone."
+    assert "SIM" in ph("phone_call", {"state": "not_started"}, status="unverified")
+    assert "already" in ph("phone_call", {"state": "busy"}, status="unverified")
+    assert ph("phone_end_call", {"state": "declined"}) == "Declined the call."
+    assert ph("phone_end_call", {"state": "ended"}) == "Ended the call."
+    assert "no call" in ph("phone_end_call", {"state": "no_call"}, status="unverified")
+    assert "still on" in ph("phone_end_call", {"state": "?"}, status="unverified")
+    for code, word in [("phone_needs_call_permission", "Phone calls"),
+                       ("phone_needs_write_settings", "Modify system settings")]:
+        for lang in ("en", "te", "hi"):
+            assert word in phone_phrase("phone_call", {"status": "error", "code": code}, lang)
+    nf = {"status": "error", "code": "phone_contact_not_found", "args": {"contact": "Ravi"}}
+    assert "Ravi" in phone_phrase("phone_call", nf, "en") and "Contacts" in phone_phrase("phone_call", nf, "en")
 
 
 def test_actions_report_offline_without_a_phone(app_client):
@@ -123,6 +235,9 @@ class FakePhone:
         self.ws = connect(f"wss://{FAKE_IP}:{server.port}/ws/phone", sock=sock, ssl=ctx,
                           additional_headers={"Cookie": f"kocherla_device={key}"}, open_timeout=10).__enter__()
         self.locked, self.trusted, self.screen = locked, trusted, False
+        self.front: str | None = None  # the app in front; None = no Usage access
+        self.levels = {"volume": 40, "brightness": 50}
+        self.call: str | None = None  # None, "ringing" or "active"
         self.seen: list[dict] = []
         self.closed_code = None
         self.ws.send(json.dumps({"type": "hello", "app_version": "0.1.0", "info": self.info()}))
@@ -155,7 +270,30 @@ class FakePhone:
                     self.locked, self.screen = True, False
                     res = {"locked": True, "method": "side_key"}
                 elif cmd == "open_app":
+                    res = {"state": "started", **({"in_front": True} if self.front is not None else {})}
+                    if self.front is not None:
+                        self.front = m["args"]["package"]
+                elif cmd in ("volume", "brightness"):
+                    a = m["args"]
+                    before = self.levels[cmd]
+                    self.levels[cmd] = a["level"] if "level" in a else max(0, min(100, before + a["delta"]))
+                    res = {"before": before, "level": self.levels[cmd], "set": True,
+                           **({"auto_off": False} if cmd == "brightness" else {})}
+                elif cmd == "dial":
                     res = {"state": "started"}
+                elif cmd == "call":
+                    self.call = "active"
+                    res = {"state": "calling"}
+                elif cmd == "end_call":
+                    res = {"state": {"ringing": "declined", "active": "ended", None: "no_call"}[self.call]}
+                    self.call = None
+                elif cmd == "close_app":
+                    if self.front is None:
+                        res = {"state": "home"}
+                    elif self.front == m["args"]["package"]:
+                        self.front, res = "launcher", {"state": "closed"}
+                    else:
+                        res = {"state": "not_in_front"}
                 else:
                     res = {}
                 self.ws.send(json.dumps({"type": "result", "id": m["id"], "ok": True, "result": {**res, "info": self.info()}}))
@@ -198,8 +336,53 @@ def test_live_phone_pairs_connects_and_runs_commands(lan):  # noqa: F811
     r = pc.post("/api/phone/command", json={"tool": "phone_open_app", "args": {"app": "insta"}}).json()
     assert r["status"] == "unverified" and r["result"]["package"] == "com.instagram.android"
     assert phone.seen[-1]["args"] == {"package": "com.instagram.android"}
+    # close: without Usage access the phone goes home and says it could not check
+    r = pc.post("/api/phone/command", json={"tool": "phone_close_app", "args": {"app": "instagram"}}).json()
+    assert r["status"] == "unverified" and r["result"]["state"] == "home"
+    assert phone.seen[-1]["cmd"] == "close_app" and phone.seen[-1]["args"] == {"package": "com.instagram.android"}
+    # with Usage access: opening is checked, and only the app in front is closed
+    phone.front = "launcher"
+    r = pc.post("/api/phone/command", json={"tool": "phone_open_app", "args": {"app": "insta"}}).json()
+    assert r["status"] == "ok" and r["result"]["verified"] is True
+    r = pc.post("/api/phone/command", json={"tool": "phone_close_app", "args": {"app": "whatsapp"}}).json()
+    assert r["status"] == "unverified" and r["result"]["state"] == "not_in_front"
+    r = pc.post("/api/phone/command", json={"tool": "phone_close_app", "args": {"app": "instagram"}}).json()
+    assert r["status"] == "ok" and r["result"]["state"] == "closed"
     r = pc.post("/api/phone/command", json={"tool": "phone_open_app", "args": {"app": "Snapchat"}}).json()
     assert r["status"] == "error" and r["code"] == "phone_app_not_found"
+    # volume and brightness: a level, or a change from what the phone reports
+    r = pc.post("/api/phone/command", json={"tool": "phone_volume", "args": {"delta": 10}}).json()
+    assert r["status"] == "ok" and r["result"]["level"] == 50 and phone.seen[-1]["args"] == {"delta": 10}
+    r = pc.post("/api/phone/command", json={"tool": "phone_brightness", "args": {"level": 20}}).json()
+    assert r["status"] == "ok" and r["result"]["level"] == 20
+    r = pc.post("/api/phone/command", json={"tool": "phone_volume", "args": {}}).json()
+    assert r["status"] == "error" and r["code"] == "bad_args"
+    # the dialer gets the number with the country code; nothing is called
+    r = pc.post("/api/phone/command", json={"tool": "phone_dialer", "args": {"number": "98765 43210"}}).json()
+    assert r["result"]["state"] == "started"
+    assert (phone.seen[-1]["cmd"], phone.seen[-1]["args"]) == ("dial", {"number": "+919876543210"})
+    # a call to a saved contact asks first, and only "yes" sends the number to the phone
+    pc.post("/api/contacts", json={"name": "Amma", "phone": "98765 43210", "aliases": "అమ్మ"})
+    sent = len(phone.seen)
+    r = pc.post("/api/phone/command", json={"tool": "phone_call", "args": {"contact": "amma"}}).json()
+    assert r["status"] == "needs_confirmation" and "+919876543210" in r["summary"] and len(phone.seen) == sent
+    assert pc.post("/api/tools/confirm", json={"action_id": r["action_id"], "approve": False}).json()["status"] \
+        == "declined"
+    assert len(phone.seen) == sent
+    r = pc.post("/api/phone/command", json={"tool": "phone_call", "args": {"contact": "అమ్మ"}}).json()
+    r = pc.post("/api/tools/confirm", json={"action_id": r["action_id"], "approve": True}).json()
+    assert r["status"] == "ok" and r["result"]["state"] == "calling" and r["result"]["name"] == "Amma"
+    assert phone.seen[-1]["cmd"] == "call" and phone.seen[-1]["args"] == {"number": "+919876543210"}
+    # nobody to call: said at once, nothing sent
+    r = pc.post("/api/phone/command", json={"tool": "phone_call", "args": {"contact": "Ravi"}}).json()
+    assert r["status"] == "error" and r["code"] == "phone_contact_not_found" and phone.seen[-1]["cmd"] == "call"
+    r = pc.post("/api/phone/command", json={"tool": "phone_end_call"}).json()
+    assert r["status"] == "ok" and r["result"]["state"] == "ended"
+    phone.call = "ringing"
+    r = pc.post("/api/phone/command", json={"tool": "phone_end_call"}).json()
+    assert r["status"] == "ok" and r["result"]["state"] == "declined"
+    r = pc.post("/api/phone/command", json={"tool": "phone_end_call"}).json()
+    assert r["status"] == "unverified" and r["result"]["state"] == "no_call"
     r = pc.post("/api/phone/command", json={"tool": "phone_lock"}).json()
     assert r["status"] == "ok" and r["result"]["locked"] is True and r["result"]["method"] == "side_key"
     r = pc.post("/api/phone/command", json={"tool": "phone_status"}).json()

@@ -40,6 +40,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private val CALL_PERMS = arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE,
+        Manifest.permission.ANSWER_PHONE_CALLS)
+    private var askedCalls = false
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        buildPerms()
+    }
+
     private val orange = Color.parseColor("#F97316")
     private val muted = Color.parseColor("#A1A1AA")
 
@@ -52,7 +61,8 @@ class MainActivity : Activity() {
         }
         root.addView(text("KOCHERLA Companion", 24f, Color.WHITE, bold = true))
         root.addView(text("Lets KOCHERLA on your PC wake, unlock (with Smart Lock or your face), lock and open " +
-            "apps on this phone over your home Wi-Fi. KOCHERLA never stores or types your PIN.", 14f, muted))
+            "apps, change the volume and brightness, and make or decline calls on this phone over your home Wi-Fi. " +
+            "KOCHERLA never stores or types your PIN.", 14f, muted))
         status = text("", 16f, Color.WHITE, bold = true).also { it.setPadding(0, dp(18), 0, dp(2)) }
         pcLine = text("", 13f, muted)
         root.addView(status)
@@ -98,7 +108,7 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Pair with this PC?")
-            .setMessage("KOCHERLA at ${link.host}:${link.port} will be able to wake, lock and open apps on this phone. " +
+            .setMessage("KOCHERLA at ${link.host}:${link.port} will be able to wake, lock and open apps on this phone, and make calls after asking you. " +
                 "Only do this with your own PC.")
             .setPositiveButton("Pair") { _, _ -> doPair(link) }
             .setNegativeButton("Cancel", null)
@@ -183,6 +193,27 @@ class MainActivity : Activity() {
         perm("Display over other apps", "Needed to bring up the lock screen and open apps when you ask from the PC.",
             Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        perm("Usage access (see which app is open)", "Lets \"close YouTube on my phone\" act only when YouTube " +
+            "is on the screen, and lets KOCHERLA check that apps opened and closed. It shows app names and times " +
+            "only, never what is inside an app. Settings → Usage data access → KOCHERLA Companion → On.",
+            Foreground.allowed(this)) {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        }
+        perm("Phone calls", "Lets you say \"call Amma on my phone\" (KOCHERLA asks you first) and \"decline the " +
+            "call\". KOCHERLA calls only the number it read back to you; it does not read your contacts or call log.",
+            Commands.canCall(this)) {
+            if (CALL_PERMS.any { shouldShowRequestPermissionRationale(it) } || !askedCalls) {
+                askedCalls = true
+                requestPermissions(CALL_PERMS, 4)
+            } else {
+                // Android stops asking after two "Don't allow": allow it in App info → Permissions → Phone.
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            }
+        }
+        perm("Modify system settings (brightness)", "Lets \"phone brightness 40\" change the screen brightness. " +
+            "Settings → Modify system settings → KOCHERLA Companion → On.", Settings.System.canWrite(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         }
         if (Build.VERSION.SDK_INT >= 28) {
             perm("Lock like the side key (recommended)", "So \"lock my phone\" keeps Extend Unlock working. Settings → " +

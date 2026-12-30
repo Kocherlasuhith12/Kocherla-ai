@@ -33,15 +33,28 @@ import uuid
 
 log = logging.getLogger("kocherla.phone")
 
-# command -> allowed argument names and their checks
+PACKAGE_RX = re.compile(r"^[A-Za-z][\w]*(?:\.[A-Za-z_][\w]*)+$")
+NUMBER_RX = re.compile(r"^\+?\d{3,15}$")
+LEVEL = range(0, 101)
+DELTA = range(-100, 101)
+# command -> allowed argument names and their checks: a pattern for text, a range for whole numbers
 COMMANDS: dict[str, dict] = {
     "status": {},
     "wake": {},
     "unlock": {},
     "lock": {},
     "list_apps": {},
-    "open_app": {"package": re.compile(r"^[A-Za-z][\w]*(?:\.[A-Za-z_][\w]*)+$")},
+    "open_app": {"package": PACKAGE_RX},
+    "close_app": {"package": PACKAGE_RX},
+    "volume": {"level": LEVEL, "delta": DELTA},
+    "brightness": {"level": LEVEL, "delta": DELTA},
+    "dial": {"number": NUMBER_RX},
+    "call": {"number": NUMBER_RX},
+    "end_call": {},
 }
+# arguments that may be left out; "level" / "delta" are a pair of which exactly one is given
+OPTIONAL = {"volume": {"level", "delta"}, "brightness": {"level", "delta"}, "dial": {"number"}}
+EXACTLY_ONE = {"volume": ("level", "delta"), "brightness": ("level", "delta")}
 CALL_TIMEOUT_S = 15.0
 UNLOCK_TIMEOUT_S = 20.0
 HISTORY = 50
@@ -49,7 +62,8 @@ MAX_APPS = 500
 SETTING_ENABLED = "phone_control_enabled"
 INFO_KEYS = {"model": str, "manufacturer": str, "android": str, "sdk": int, "battery": int, "charging": bool,
              "network": str, "wifi": bool, "screen_on": bool, "locked": bool, "secure": bool,
-             "can_lock": bool, "can_side_lock": bool, "can_wake": bool, "app_version": str}
+             "can_lock": bool, "can_side_lock": bool, "can_wake": bool, "can_see_apps": bool, "can_call": bool,
+             "can_brightness": bool, "app_version": str}
 
 
 class PhoneError(RuntimeError):
@@ -86,7 +100,7 @@ def clean_apps(raw) -> list[dict]:
         if not isinstance(a, dict):
             continue
         pkg, label = _text(a.get("package", ""), 150), _text(a.get("label", ""), 60)
-        if COMMANDS["open_app"]["package"].match(pkg) and label and pkg not in seen:
+        if PACKAGE_RX.match(pkg) and label and pkg not in seen:
             seen.add(pkg)
             apps.append({"label": label, "package": pkg})
     return sorted(apps, key=lambda a: a["label"].lower())
@@ -99,9 +113,16 @@ def check_command(cmd: str, args: dict | None) -> dict:
     args = args or {}
     if set(args) - set(spec):
         raise PhoneError(f"unexpected arguments for {cmd}: {sorted(set(args) - set(spec))}", "phone_bad_command")
-    for k, rx in spec.items():
+    if cmd in EXACTLY_ONE and sum(k in args for k in EXACTLY_ONE[cmd]) != 1:
+        raise PhoneError(f"{cmd} takes exactly one of {list(EXACTLY_ONE[cmd])}", "phone_bad_command")
+    for k, check in spec.items():
+        if k not in args and k in OPTIONAL.get(cmd, ()):
+            continue
         v = args.get(k)
-        if not isinstance(v, str) or not rx.match(v):
+        if isinstance(check, range):
+            if not isinstance(v, int) or isinstance(v, bool) or v not in check:
+                raise PhoneError(f"bad value for {k}", "phone_bad_command")
+        elif not isinstance(v, str) or not check.match(v):
             raise PhoneError(f"bad value for {k}", "phone_bad_command")
     return args
 

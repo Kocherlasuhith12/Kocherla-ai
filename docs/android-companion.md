@@ -7,11 +7,12 @@ connection (`tests/unit/test_phone.py`), and on one real phone (Samsung Galaxy A
 - unlock worked with Extend Unlock (the PC as a trusted Bluetooth device);
 - after the admin lock, unlock needed the PIN, which led to the side-key lock below.
 
-The side-key lock (app 0.2.0) is not yet tested on the phone.
+Not yet tested on the phone: the side-key lock (app 0.2.0), closing apps (0.3.0), and volume,
+brightness, the dialer, calls and declining calls (0.4.0).
 
 The Companion app lets KOCHERLA on your PC control your Android phone over your home Wi-Fi.
 KOCHERLA, its AI model and its voice keep running on the PC. The phone only runs the small
-app (`apps/android`, Kotlin, about 1.7 MB).
+app (`apps/android`, Kotlin, about 3 MB).
 
 ## What works in phase 1
 
@@ -22,6 +23,12 @@ app (`apps/android`, Kotlin, about 1.7 MB).
 | "wake up my phone", "turn on my phone screen" | Turns the screen on |
 | "what's my phone battery", "phone battery entha", "फ़ोन की बैटरी कितनी है" | Battery and charging |
 | "open Instagram on my phone", "phone lo YouTube open cheyyi", "फ़ोन पर इंस्टाग्राम खोलो" | Opens an installed app by name |
+| "close YouTube on my phone", "phone lo YouTube close cheyyi", "फ़ोन पर यूट्यूब बंद करो" | Takes the app off the screen, like the Home button (see "Closing apps" below) |
+| "phone volume up", "set phone volume to 50", "phone lo sound taggincu", "मोबाइल की आवाज़ कम करो" | Changes the phone's media volume (see "Volume and brightness") |
+| "phone brightness 40", "reduce the brightness on my phone", "ఫోన్ బ్రైట్‌నెస్ తగ్గించు" | Changes the phone's screen brightness |
+| "open the dialer", "open calls on my phone", "dial 98765 43210" | Opens the Phone app's dialer, with the number typed in. Nothing is called |
+| "call Amma", "Amma ki call cheyyi", "papa ko call karo", "call 98765 43210" | Asks "Shall I call Amma on your phone?", and calls only after you say yes (see "Calls") |
+| "decline the call", "hang up", "call cut cheyyi", "कॉल काटो" | Declines a ringing call, or ends the call that is on |
 
 The **Mobile Companion** page on the PC shows:
 - the phone, with battery, network and screen state;
@@ -33,7 +40,8 @@ The **Mobile Companion** page on the PC shows:
 Every command is also written to the audit log (Tools & Permissions).
 
 Coming in later phases: notifications and replies (phase 2), reading the screen and multi-step
-commands (phase 3), calls, media, volume, flashlight and alarms (phase 4).
+commands (phase 3), answering calls, saying who is calling, media controls, flashlight and alarms
+(phase 4).
 
 ## How unlocking works (and what it does not do)
 
@@ -50,6 +58,58 @@ the lock screen. "Unlock my phone" asks Android itself to dismiss the lock scree
 
 Android always asks for the PIN after a restart, and after about 4 hours without use. This
 cannot be changed by any app.
+
+### Closing apps
+
+Android does not let one app close another. Since Android 14, an app cannot even stop another
+app's background processes. So "close YouTube on my phone" does what the **Home** button does:
+YouTube leaves the screen and stays in Recent apps, where only you can swipe it away.
+
+With **Usage access** (Settings → Usage data access → KOCHERLA Companion), the app can see which
+app is in front. Usage access shows app names and times only, never what is inside an app. With
+it:
+- KOCHERLA acts only when the named app is on the screen ("YouTube is not open on your phone's
+  screen" otherwise);
+- it checks that the home screen came up before saying "Closed YouTube";
+- "open … on my phone" is checked too.
+
+Without Usage access, KOCHERLA goes to the home screen and says it could not check which app
+was open.
+
+### Volume and brightness
+
+Volume and brightness commands change the phone only when you name it ("phone volume up"). The
+same words without the phone ("volume up") still change the PC.
+
+- **Volume** is the phone's **media** volume (music and videos), read back from Android after
+  the change. With headphones in, Android may hold the volume at its "safe" level until you agree
+  on the phone; KOCHERLA then says the volume it kept.
+- **Brightness** needs **Modify system settings**. The percent follows the brightness slider:
+  "50" puts the slider in the middle, as on stock Android. Phone makers may tune the slider a
+  little, so it can differ by a few percent from what the slider shows.
+- If **adaptive brightness** is on, Android would move the brightness straight back. So KOCHERLA
+  turns adaptive brightness off and says so. Turn it on again in the quick panel or in Settings →
+  Display.
+
+### Calls
+
+- **Calls go only to a number KOCHERLA reads back, after you say yes.** "Call Amma" looks up Amma
+  in KOCHERLA's own **Contacts** page, the same list WhatsApp messages use, and asks "Shall I call
+  Amma on your phone?". A number said aloud works too ("call 98765 43210"; +91 is added to a
+  10-digit number).
+- The app **does not read your phone's contacts or call log**. Only the number to call is sent to
+  the phone.
+- The phone must be unlocked, by Extend Unlock or your face. Otherwise KOCHERLA says the phone is
+  locked, and nothing is called.
+- KOCHERLA says "Calling Amma" only once Android reports a call is on. A dual-SIM phone set to
+  "Ask every time" shows the SIM choice first. If no call has started after 6 seconds, KOCHERLA
+  says the phone may be asking which SIM to use.
+- **"Decline the call"** declines a ringing call. During a call, it ends the call. It needs
+  Android 9 or newer.
+- "Open the dialer" and "dial 98765 43210" only open the Phone app. You tap call yourself.
+
+Calls need the **Phone calls** permission (one Android prompt: make calls, see whether a call is
+ringing or on, and end calls).
 
 ### Locking
 
@@ -110,6 +170,9 @@ pretend to be your PC.
 |---|---|
 | Notifications | Android shows "KOCHERLA Companion: Connected" while the app stays connected |
 | Display over other apps | Lets the app bring up the lock screen and open apps when you ask from the PC |
+| Usage access | Optional: lets KOCHERLA check which app is in front, for "close …" and to confirm "open …". App names and times only |
+| Phone calls | Optional: "call Amma" (after you say yes) and "decline the call". No contacts or call log are read |
+| Modify system settings | Optional: "phone brightness 40". Settings → Modify system settings → KOCHERLA Companion → On |
 | Lock like the side key (accessibility) | "Lock my phone" without making the next unlock need the PIN. Lock only; see "Locking" |
 | Lock the screen (device admin) | Fallback for "lock my phone". This is its only admin power: no wiping, no reading |
 | Battery: Unrestricted | App info → Battery → **Unrestricted**, so the phone does not put the app to sleep |
@@ -158,8 +221,12 @@ A53 5G, Android 15.
   - The phone's device key is stored only as a hash on the PC.
 - **PC only.** The Mobile page's API (`/api/phone/*`) is refused from the network, so a paired
   phone cannot control KOCHERLA's phone settings.
-- **Fixed commands.** The PC sends only `status`, `wake`, `unlock`, `lock`, `list_apps` and
-  `open_app` (with a validated package name), and the app refuses anything else.
+- **Fixed commands.** The app refuses anything not on this list:
+  - `status`, `wake`, `unlock`, `lock`, `list_apps` and `end_call`;
+  - `open_app` and `close_app`, with a validated package name;
+  - `volume` and `brightness`, with a whole number (0 to 100, or a change of -100 to 100);
+  - `dial` and `call`, with a validated phone number. `call` is sent only after you say yes on
+    the PC.
   - Nothing the phone sends is run: app names and device details are trimmed text.
 - **Stopping it:**
   - **Emergency disconnect** on the PC cuts the phone off at once and turns phone control off.
@@ -197,9 +264,13 @@ Libraries (both Apache-2.0):
   - voice commands in three languages, plus talk about phones that must stay conversation;
   - replies that never claim more than the phone said;
   - a live run over the real HTTPS/WSS listener (on 127.0.0.1 only):
-    - pairing, connecting, unlock with and without trust, opening apps and locking;
+    - pairing, connecting, unlock with and without trust, opening, closing apps and locking;
+    - volume, brightness and the dialer;
+    - a call that is sent only after "yes", and declining and ending calls;
     - emergency disconnect (close code 4403) and removal (4401);
     - browser devices refused.
-- **App (`apps/android/app/src/test`):** pairing-link checks (home addresses only, fingerprint
-  required).
-- **Real phone:** not done yet.
+- **App (`apps/android/app/src/test`):**
+  - pairing-link checks (home addresses only, fingerprint required);
+  - the brightness slider curve;
+  - the QR scanner's runtime libraries.
+- **Real phone:** see the status at the top.

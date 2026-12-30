@@ -42,12 +42,13 @@ from ..speech.tts.piper_tts import TTSUnavailable, script_language
 from ..speech.vad import FRAME, SR, EndpointConfig, Endpointer, StreamingVAD, pcm16_to_float
 from ..speech.wakeword import WAKE_PROMPT, match_wake
 from .greetings import greeting
+from .hearing import clean_transcript, ends_joined, fix_mishearings, is_noise_phrase, looks_unfinished
 from .app_commands import quit_command
 from .language_switch import language_command
 from ..actions.autosearch import auto_search_query, followup_query, is_search_followup
 from ..actions.phrases import confirm_summary, native_search_result, search_phrase, spoken_source
 from ..actions.phrases import phrase as action_phrase
-from ..actions.router import RouteContext, route
+from ..actions.router import RouteContext, route, route_rules
 from ..tools.registry import ToolError
 from .intents import Intent, parse_intent
 from .templates import say
@@ -58,6 +59,11 @@ MAX_HISTORY_TURNS = 6
 READ_WORDS = 120  # "read this": words read aloud (about 45 s); the chat shows the rest
 # Measured 2026-12-20: noise bursts of 0.29 s and 0.38 s were transcribed as "ఓ" and "స్ ఎ".
 MIN_UTTERANCE_S = 0.45
+# Less clear speech than this (the voice detector's count, not the recording's length, which
+# includes 0.6 s of pre-roll) is a fan, a tap or a click, not words.
+MIN_SPEECH_S = 0.3
+HOLD_S = 3.0  # a sentence that sounds unfinished ("Can you...") waits this long for the rest
+HOLD_MAX_S = 15.0  # but a held recording never grows past this
 WARM_EVERY_S = 30.0  # model warm-up at most this often
 
 
@@ -138,6 +144,8 @@ class VoiceSession:
         self.closed = False
         self.warm_task: asyncio.Task | None = None
         self._warmed_at = -1e9
+        # (audio, strip_wake, speech_s) of a sentence that sounded unfinished, waiting for the rest
+        self.held: tuple[np.ndarray, bool, float | None] | None = None
 
     # -- outbound --------------------------------------------------------------
     async def emit(self, kind: str, **data) -> None:
@@ -149,6 +157,8 @@ class VoiceSession:
             self.closed = True
 
     async def set_state(self, state: str) -> None:
+        if state == "idle":
+            self.held = None
         if state != self.state:
             self.state = state
             if self.s.media is not None:
@@ -225,7 +235,13 @@ class VoiceSession:
             await self._on_frame(frame)
         if (self.state == "listening" and not self.ptt and not self.ep.active
                 and time.monotonic() > self.listen_deadline):
-            await self.set_state("idle")
+            if self.held is not None:
+                # nothing more came: answer what was said
+                audio, strip, speech_s = self.held
+                self.held = None
+                self._start_turn(audio, strip_wake=strip, speech_s=speech_s, can_hold=False)
+            else:
+                await self.set_state("idle")
 
     async def _on_frame(self, frame: np.ndarray) -> None:
         prob = self.vad(frame)
@@ -250,7 +266,7 @@ class VoiceSession:
                 if audio is None:
                     continue
                 if self.state == "listening":
-                    self._start_turn(audio)
+                    self._start_turn(audio, speech_s=self.ep.last_speech_s)
                 elif self.state == "idle" and self.cfg.wake_enabled:
                     if self.wake_task is None or self.wake_task.done():
                         self.wake_task = asyncio.create_task(self._check_wake(audio))
@@ -415,12 +431,22 @@ class VoiceSession:
             await self.emit("notice", message=f"Loaded {res['model']} while you were speaking.", warm=res)
 
     # -- turns -------------------------------------------------------------------
-    def _start_turn(self, audio: np.ndarray, strip_wake: bool = False) -> None:
+    def _start_turn(self, audio: np.ndarray, strip_wake: bool = False, speech_s: float | None = None,
+                    can_hold: bool = True) -> None:
+        if self.held is not None:
+            # the rest of a sentence that sounded unfinished: transcribe both parts together
+            held, held_strip, held_speech = self.held
+            self.held = None
+            audio = np.concatenate([held, np.zeros(SR // 4, dtype=np.float32), audio])
+            strip_wake = strip_wake or held_strip
+            speech_s = None if speech_s is None or held_speech is None else speech_s + held_speech
         if self.turn_task and not self.turn_task.done():
             self.turn_task.cancel()
-        self.turn_task = asyncio.create_task(self._turn(audio, strip_wake=strip_wake))
+        self.turn_task = asyncio.create_task(self._turn(audio, strip_wake=strip_wake, speech_s=speech_s,
+                                                        can_hold=can_hold))
 
-    async def _turn(self, audio: np.ndarray | None, typed: str | None = None, strip_wake: bool = False) -> None:
+    async def _turn(self, audio: np.ndarray | None, typed: str | None = None, strip_wake: bool = False,
+                    speech_s: float | None = None, can_hold: bool = True) -> None:
         turn = Turn(t_speech_end=time.perf_counter())
         await self.set_state("thinking")
         try:
@@ -431,9 +457,22 @@ class VoiceSession:
                     await self.emit("notice", message="Ignored a very short sound.", ignored="too_short")
                     await self.set_state("listening")
                     return
+                if speech_s is not None and speech_s < MIN_SPEECH_S:
+                    await self.emit("notice", message="Ignored a sound with almost no speech in it.", ignored="noise")
+                    await self.set_state("listening")
+                    return
                 text, stt_lang = await self._transcribe(audio, turn)
                 if text is None:
                     return
+                heard = text
+                text = clean_transcript(text)
+                if not text or is_noise_phrase(text, speech_s):
+                    # "[music]", "(fan noise)", or "Thanks for watching!" made up from background sound
+                    await self.emit("notice", message=f"Ignored background sound (“{heard.strip()}”).",
+                                    ignored="noise")
+                    await self.set_state("listening")
+                    return
+                text = fix_mishearings(text)
                 if strip_wake:
                     m = match_wake(text)
                     text = m.remainder if m.matched and m.remainder else text
@@ -443,6 +482,16 @@ class VoiceSession:
                     await self.emit("notice", message=f"Ignored unclear speech (“{text.strip()}”).",
                                     ignored="fragment")
                     await self.set_state("listening")
+                    return
+                if can_hold and audio is not None and len(audio) / SR < HOLD_MAX_S and (ends_joined(text) or (
+                        looks_unfinished(text) and parse_intent(text) is None
+                        and route_rules(text, self._route_ctx()) is None)):
+                    # "Can you..." with a pause: keep listening for the rest instead of answering half
+                    # a sentence; if nothing more comes within HOLD_S, answer what was said.
+                    self.held = (audio, strip_wake, speech_s)
+                    await self.emit("notice", message=f"Listening for the rest of “{text}”", held=True)
+                    await self.set_state("listening")
+                    self.listen_deadline = time.monotonic() + HOLD_S
                     return
             if not text.strip():
                 await self.set_state("listening")
@@ -902,6 +951,7 @@ class VoiceSession:
     # -- control -----------------------------------------------------------------
     async def interrupt(self, reason: str) -> None:
         self.greet_pending = False
+        self.held = None
         busy = self.state in ("thinking", "speaking")
         if self.request_id:
             self.s.router.cancel(self.request_id)

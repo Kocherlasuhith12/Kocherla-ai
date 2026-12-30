@@ -264,6 +264,9 @@ class DeviceActions:
     def window_focus(self, app: str) -> dict:
         return desktop.focus_window(app)
 
+    def youtube_close(self) -> dict:
+        return desktop.close_youtube()
+
     def window_action(self, action: str, app: str = "") -> dict:
         return desktop.window_action(app, action)
 
@@ -558,6 +561,8 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
              {"at": {"type": "string", "maxLength": 5}, "label": {"type": "string", "maxLength": 60}},
              d.set_alarm, verifies=True, category="productivity"),
         # desktop control (backend/actions/desktop.py)
+        Tool("youtube_close", "Close the YouTube tab in the browser (only a tab that is showing YouTube)", {},
+             d.youtube_close, verifies=True, category="desktop"),
         Tool("window_focus", "Bring an open app's window to the front (switch to it)",
              {"app": {"type": "string", "maxLength": 80}}, d.window_focus, verifies=True, category="desktop"),
         Tool("window_action", "Minimise, maximise or restore a window, or snap it to the left or right half of the "

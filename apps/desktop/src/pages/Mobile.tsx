@@ -15,7 +15,10 @@ interface PhoneInfo {
   secure?: boolean
   can_lock?: boolean
   can_side_lock?: boolean
+  can_see_apps?: boolean
   can_wake?: boolean
+  can_call?: boolean
+  can_brightness?: boolean
 }
 interface Phone {
   id: string
@@ -165,6 +168,21 @@ export function MobilePage() {
                   {info.can_wake ? '✓ ' : '• '}
                   {L('Display over other apps (wake, unlock, open apps)')}
                   {!info.can_wake && ` — ${L('allow it in the Companion app')}`}
+                </li>
+                <li className={info.can_see_apps ? 'text-teal' : 'text-saffron'}>
+                  {info.can_see_apps ? '✓ ' : '• '}
+                  {L('Usage access (check which app is open, to close apps)')}
+                  {!info.can_see_apps && ` — ${L('allow it in the Companion app')}`}
+                </li>
+                <li className={info.can_call ? 'text-teal' : 'text-saffron'}>
+                  {info.can_call ? '✓ ' : '• '}
+                  {L('Phone calls (call after you say yes, decline calls)')}
+                  {!info.can_call && ` — ${L('allow it in the Companion app')}`}
+                </li>
+                <li className={info.can_brightness ? 'text-teal' : 'text-saffron'}>
+                  {info.can_brightness ? '✓ ' : '• '}
+                  {L('Modify system settings (brightness)')}
+                  {!info.can_brightness && ` — ${L('allow it in the Companion app')}`}
                 </li>
                 <li className={info.can_side_lock ? 'text-teal' : 'text-saffron'}>
                   {info.can_side_lock ? '✓ ' : '• '}

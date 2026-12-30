@@ -37,7 +37,8 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `media_status` | What is playing | no | (read-only) |
 | `volume_set`, `volume_change`, `volume_mute` | System volume | no | the new level and mute state are read back from Windows |
 | `open_app` | Opens an app you allowed | **yes** | its process is seen running (or a new window, for File Explorer) |
-| `close_app` | Asks an app you allowed to close, like clicking ✕ | **yes** | its windows are gone. Apps can still ask to save; nothing is force-closed |
+| `close_app` | Asks an app you allowed to close, like clicking ✕ ("close notepad", "spotify close cheyyi", "नोटपैड बंद करो") | **yes** | its windows are gone. Apps can still ask to save; nothing is force-closed |
+| `youtube_close` | "Close YouTube" (also "youtube close cheyyi", "यूट्यूब बंद करो"): closes the YouTube tab in the browser | no | Ctrl+W is pressed only after that window is checked to be in front and still showing YouTube; then its title must change. A YouTube tab behind another tab is not visible to Windows, so it is left alone |
 | `youtube_open` | Opens YouTube search results in your browser | no | your default browser is seen running. The page itself cannot be checked |
 | `youtube_play` | "Play X on YouTube": opens the top video's page, which starts playing. Needs your own free YouTube Data API key; without one it opens the search results and says so | no | the video was found through the API and the browser is seen running. Whether the browser autoplays cannot be checked |
 | `brightness_set`, `brightness_change` | Screen brightness (built-in laptop screens; external monitors usually do not support it) | no | the new level is read back from Windows (WMI) |
@@ -337,7 +338,13 @@ Android phone over the home Wi-Fi. Full guide: [android-companion.md](android-co
 | `phone_wake` | Turns the phone's screen on | no | the phone reports its screen is on |
 | `phone_unlock` | Wakes the phone and asks Android to open the lock screen. Without Extend Unlock (Smart Lock) or face unlock, Android shows the PIN screen. KOCHERLA never stores or types the PIN | no | the phone reports unlocked; otherwise the reply says it is asking for your PIN |
 | `phone_lock` | Locks the phone, like the side key (lock-only accessibility service), or with the admin lock as a fallback; then the reply says the next unlock needs the PIN | no | the phone reports it is locked |
-| `phone_open_app` | Opens an installed app by name ("open YouTube on my phone") | no | not verified: Android does not let another app see which app is in front, so the reply says the app was started |
+| `phone_open_app` | Opens an installed app by name ("open YouTube on my phone") | no | with Usage access on the phone: the app is seen in front. Without it: reported as started, not verified |
+| `phone_close_app` | "Close YouTube on my phone", "phone lo youtube close cheyyi", "फ़ोन पर यूट्यूब बंद करो". Android does not let one app close another, so this does what the Home button does: the app leaves the screen and stays in Recent apps | no | with Usage access: acts only when that app is in front, then the home screen is seen. Without it: goes to the home screen and says it could not check |
+| `phone_volume` | The phone's media volume: a level ("set phone volume to 50") or a change ("phone volume up", "phone lo sound taggincu") | no | the level Android reports after the change; with headphones in, Android may keep the safe level, and the reply says so |
+| `phone_brightness` | The phone's screen brightness, as a slider percent ("phone brightness 40", "reduce the brightness on my phone"). Turns adaptive brightness off, and says so. Needs Modify system settings | no | the setting Android reports after the change |
+| `phone_dialer` | Opens the dialer ("open the dialer", "open calls on my phone"), with a number typed in ("dial 98765 43210"). Does not call | no | with Usage access: the dialer is seen in front |
+| `phone_call` | "Call Amma", "Amma ki call cheyyi", "call 98765 43210": a contact from KOCHERLA's Contacts page, or a number said aloud. The phone must be unlocked by Android's own unlock. Needs Phone calls | **yes, always** ("Shall I call Amma (+91…) on your phone?") | Android reports a call is on |
+| `phone_end_call` | "Decline the call", "hang up", "call cut cheyyi", "कॉल काटो": declines a ringing call or ends the call that is on | no | the phone reports the ringing stopped or the call ended |
 
 The phone accepts only this fixed list, with validated arguments.
 
