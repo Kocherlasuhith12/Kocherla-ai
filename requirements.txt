@@ -25,6 +25,9 @@ winrt-Windows.Globalization==4!10.0.28000.3231; sys_platform == "win32"
 winrt-Windows.Graphics.Imaging==4!10.0.28000.3231; sys_platform == "win32"
 winrt-Windows.Media.Ocr==4!10.0.28000.3231; sys_platform == "win32"
 winrt-Windows.Storage.Streams==4!10.0.28000.3231; sys_platform == "win32"
+# iPad / phone access (off by default): certificates made on this PC (Apache-2.0 OR BSD-3-Clause), pairing QR code (BSD-3-Clause)
+cryptography==51.0.1
+segno==1.6.6
 # documents (reserved for local tools; RAG runs in Open WebUI during prototyping)
 pypdf==7.4.2
 python-docx==1.2.0

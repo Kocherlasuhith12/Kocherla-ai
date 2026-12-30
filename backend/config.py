@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # --- network -----------------------------------------------------------
     host: str = "127.0.0.1"  # never bind to 0.0.0.0 by default
     port: int = 8765
+    # iPad / phone access (HTTPS, paired devices only). Off until turned on in Settings.
+    lan_port: int = 8766
     # Extra browser origins allowed to call the API (e.g. the Vite dev server).
     allowed_origins: list[str] = [
         "http://127.0.0.1:8765",

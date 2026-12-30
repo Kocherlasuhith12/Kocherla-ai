@@ -458,6 +458,7 @@ export function SettingsPage({ status, theme, setTheme }: { status: Status | nul
           ))}
         </div>
       </Section>
+      <LanBox />
       <Section title={L('Privacy & data')} subtitle={L('Everything below is stored only on this computer.')}>
         <p className="text-sm text-fg">
           {L('Data folder:')} <span className="font-mono text-xs">{status?.data_dir ?? '…'}</span>
@@ -605,5 +606,183 @@ function SpotifyBox() {
       {waiting && !st.connected && <p className="indic mt-1 text-xs text-muted">{L('Waiting for you to log in in the browser…')}</p>}
       <ErrorText error={err} />
     </div>
+  )
+}
+
+interface LanDevice {
+  id: string
+  name: string
+  paired_at: number
+  last_seen: number
+}
+interface LanStatus {
+  enabled: boolean
+  running: boolean
+  port: number
+  url: string | null
+  addresses: string[]
+  address_changed: boolean
+  error: string | null
+  devices: LanDevice[]
+  ca_fingerprint: string | null
+}
+
+/** Use KOCHERLA from an iPad or phone on the home Wi-Fi (backend/lan). Off by default. */
+function LanBox() {
+  const L = useT()
+  const f = useFmt()
+  const [st, setSt] = useState<LanStatus | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [pair, setPair] = useState<{ url: string; qr: string; until: number } | null>(null)
+  const [now, setNow] = useState(Date.now())
+  const load = () => api.get<LanStatus>('/api/lan/status').then(setSt)
+  useEffect(() => {
+    load().catch((e) => setErr(e.message))
+  }, [])
+  // While a QR code is showing, watch for the new device and count down.
+  useEffect(() => {
+    if (!pair) return
+    const before = st?.devices.length ?? 0
+    const id = setInterval(() => {
+      setNow(Date.now())
+      if (Date.now() > pair.until) setPair(null)
+      api
+        .get<LanStatus>('/api/lan/status')
+        .then((x) => {
+          setSt(x)
+          if (x.devices.length > before) setPair(null)
+        })
+        .catch(() => {})
+    }, 2000)
+    return () => clearInterval(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pair])
+  const run = async (f: () => Promise<unknown>) => {
+    setErr(null)
+    setBusy(true)
+    try {
+      await f()
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const errorText = (code: string | null) =>
+    !code
+      ? null
+      : code === 'no_network'
+        ? L('This PC is not connected to a home network (Wi-Fi or cable).')
+        : code === 'port_busy'
+          ? L('Port {p} is used by another program, so sharing could not start.', { p: st?.port ?? 8766 })
+          : L('Sharing could not start: {e}', { e: code })
+  const left = pair ? Math.max(0, Math.round((pair.until - now) / 1000)) : 0
+  return (
+    <Section
+      title={L('iPad & phone')}
+      subtitle={L('Use KOCHERLA from an iPad or phone on the same Wi-Fi. KOCHERLA keeps running on this PC; only devices you pair can connect, over an encrypted connection. Off by default.')}
+    >
+      {!st ? (
+        <ErrorText error={err} />
+      ) : (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {st.running ? (
+              <span className="chip border-teal/40 text-teal">{L('on')}</span>
+            ) : (
+              <span className="chip">{L('off')}</span>
+            )}
+            {st.running && st.url && <code className="select-all text-sm text-fg">{st.url}</code>}
+            <button
+              className={st.running ? 'btn-ghost' : 'btn-primary'}
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  setPair(null)
+                  setSt(await api.put<LanStatus>('/api/lan/enabled', { enabled: !st.running }))
+                })
+              }
+            >
+              {st.running ? L('Turn off') : L('Turn on')}
+            </button>
+            {st.running && (
+              <button
+                className="btn-ghost"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const r = await api.post<{ url: string; qr: string; expires_in: number }>('/api/lan/pair')
+                    setNow(Date.now())
+                    setPair({ url: r.url, qr: r.qr, until: Date.now() + r.expires_in * 1000 })
+                  })
+                }
+              >
+                {L('Pair a device')}
+              </button>
+            )}
+          </div>
+          {st.address_changed && (
+            <p className="text-sm text-saffron">
+              {L('This PC got a new network address.')}{' '}
+              <button className="underline" onClick={() => void run(async () => setSt(await api.post<LanStatus>('/api/lan/restart')))}>
+                {L('Restart sharing')}
+              </button>
+            </p>
+          )}
+          {st.enabled && !st.running && <p className="text-sm text-saffron">{errorText(st.error) ?? L('Sharing is not running.')}</p>}
+          {pair && (
+            <div className="flex flex-wrap items-start gap-4 rounded-xl border border-line bg-contrast/[0.02] p-3">
+              <img src={pair.qr} alt={L('Pairing QR code')} className="h-48 w-48 rounded-lg" />
+              <div className="indic max-w-sm space-y-1 text-sm text-muted">
+                <p className="text-fg">{L('Scan this with the iPad camera, then press Pair.')}</p>
+                <p>{L('If Safari warns that the connection is not private, tap Show Details → visit this website. The page after pairing shows how to trust this PC once, which voice needs.')}</p>
+                <p>{L('This code works once and expires in {s} s.', { s: left })}</p>
+                <button className="btn-ghost" onClick={() => setPair(null)}>
+                  {L('Cancel')}
+                </button>
+              </div>
+            </div>
+          )}
+          {st.devices.length > 0 && (
+            <ul className="divide-y divide-line rounded-xl border border-line">
+              {st.devices.map((d) => (
+                <li key={d.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                  <span>
+                    <span className="text-fg">{d.name}</span>
+                    <span className="ml-2 text-xs text-muted">
+                      {L('paired {a} · last used {b}', { a: f.dateTime(d.paired_at), b: f.dateTime(d.last_seen) })}
+                    </span>
+                  </span>
+                  <button
+                    className="btn-ghost"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        if (!confirm(L('Remove {n}? It will be disconnected at once and must pair again to connect.', { n: d.name }))) return
+                        setSt(await api.del<LanStatus>(`/api/lan/devices/${d.id}`))
+                      })
+                    }
+                  >
+                    {L('Remove')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ul className="indic list-inside list-disc space-y-0.5 text-xs text-muted">
+            <li>{L('The iPad and this PC must be on the same Wi-Fi, and this PC must be on with KOCHERLA running.')}</li>
+            <li>{L('The first time you turn it on, Windows may ask whether to allow network access: allow it on Private networks only.')}</li>
+            <li>{L('Commands like “open Notepad” or “what’s on my screen?” act on this PC. Replies play on the iPad.')}</li>
+            {st.ca_fingerprint && (
+              <li>
+                {L('Certificate fingerprint (matches the iPad’s pairing page):')} <code className="text-fg">{st.ca_fingerprint}</code>
+              </li>
+            )}
+          </ul>
+          <ErrorText error={err} />
+        </div>
+      )}
+    </Section>
   )
 }

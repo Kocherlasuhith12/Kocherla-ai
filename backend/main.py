@@ -1,7 +1,8 @@
 """KOCHERLA AI core service.
 
 Run:  python -m backend            (or scripts/dev.ps1)
-Binds to 127.0.0.1 only. See docs/architecture.md.
+Binds to 127.0.0.1 only. The optional iPad / phone listener (off by default) is in backend/lan.
+See docs/architecture.md and docs/ipad.md.
 """
 from __future__ import annotations
 
@@ -19,8 +20,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .api import music as music_api
-from .api import openai_api, rest, spotify_api, tool_server, voice_ws
+from .api import lan_api, openai_api, rest, spotify_api, tool_server, voice_ws
 from .config import get_settings
+from .lan.server import LanServer
 from .multilingual.detect import detect_language
 from .security.guard import LocalGuard
 from .services import build_services
@@ -127,7 +129,13 @@ async def lifespan(app: FastAPI):
         app.state.media_keys = MediaKeys(services.media.player, lambda k: _media_key(services, k),
                                          lambda: bool(services.store.get_setting("music_media_keys", True)))
         app.state.media_keys.start()
+    # iPad / phone access over the home network: off unless the owner turned it on in Settings.
+    app.state.lan = LanServer(app, services.store, settings.data_dir / "lan", settings.lan_port)
+    if services.store.get_setting("lan_enabled", False) and not os.environ.get("PYTEST_CURRENT_TEST"):
+        if not await app.state.lan.start():
+            services.monitor.record_error("lan", app.state.lan.error or "not started")
     yield
+    await app.state.lan.stop()
     if cpp is not None:
         cpp.close()
     if app.state.llama:
@@ -155,6 +163,8 @@ def create_app() -> FastAPI:
     app.include_router(music_api.ws_router)
     app.include_router(spotify_api.router)
     app.include_router(spotify_api.callback_router)
+    app.include_router(lan_api.router)
+    app.include_router(lan_api.pages)
     app.mount("/tools-api", tool_server.app)
 
     @app.get("/health")
