@@ -68,14 +68,37 @@ async def _reminder_loop(app: FastAPI) -> None:
             s.monitor.record_error("reminders", str(e))
 
 
-async def _idle_unload_loop(app: FastAPI) -> None:
+SPEECH_IDLE_S = 300.0  # Telugu / Hindi whisper.cpp servers stop after 5 unused minutes
+
+
+def free_idle_memory(app: FastAPI) -> None:
+    """One pass of the idle loop: stop what has not been used for a while, to free RAM."""
     s = app.state.services
+    if not s.sessions:
+        gone = s.stt.unload_idle()
+        if gone:
+            log.info("unloaded idle speech models: %s", gone)
+    cpp = getattr(s.stt, "cpp", None)
+    if cpp is not None:
+        # The everyday models stay loaded; the Telugu / Hindi ones load on first use (about 1-2 s).
+        keep = {s.settings.stt_model, s.settings.wake_stt_model, s.settings.stt_lid_model}
+        gone = cpp.stop_idle(SPEECH_IDLE_S, keep)
+        if gone:
+            log.info("stopped idle whisper.cpp servers: %s", gone)
+    llama = getattr(app.state, "llama", None)
+    minutes = int(s.store.get_setting("llm_idle_sleep_min", 0) or 0)
+    if (llama is not None and minutes > 0 and llama.idle_s() > minutes * 60
+            and "llamacpp" not in s.router._active.values()):
+        llama.sleep()
+
+
+async def _idle_unload_loop(app: FastAPI) -> None:
     while True:
         await asyncio.sleep(60)
-        if not s.sessions:
-            gone = s.stt.unload_idle()
-            if gone:
-                log.info("unloaded idle speech models: %s", gone)
+        try:
+            await asyncio.to_thread(free_idle_memory, app)
+        except Exception as e:  # noqa: BLE001
+            app.state.services.monitor.record_error("idle_unload", str(e))
 
 
 async def _first_music_scan(s) -> None:
@@ -111,11 +134,15 @@ async def lifespan(app: FastAPI):
         app.state.llama = ManagedLlamaServer(settings)
         if not app.state.llama.start():
             services.monitor.record_error("llamacpp", app.state.llama.error or "not started")
+        llamacpp = services.router.providers.get("llamacpp")
+        if llamacpp is not None:
+            llamacpp.sleeper = app.state.llama  # can be stopped while idle (Settings > RAM saver)
     cpp = getattr(services.stt, "cpp", None)
     if cpp is not None and not os.environ.get("PYTEST_CURRENT_TEST"):
-        # Load the whisper.cpp models once, in the background, so the first command is fast.
-        names = [settings.stt_model] + [services.stt.language_models[l] for l in settings.stt_languages
-                                        if l in services.stt.language_models]
+        # Load the everyday whisper.cpp model once, in the background, so the first command is fast.
+        # The Telugu / Hindi models (about 0.9 GB each) load on first use instead, and stop again
+        # after SPEECH_IDLE_S unused (free_idle_memory).
+        names = [settings.stt_model]
         threading.Thread(target=cpp.warm, args=(names, settings.stt_lid_model or None),
                          name="whispercpp-warm", daemon=True).start()
     app.state.media_keys = None

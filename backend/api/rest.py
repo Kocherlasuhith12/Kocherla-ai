@@ -273,6 +273,40 @@ async def memory_settings(request: Request, body: Toggle):
     return {"enabled": body.enabled}
 
 
+# -- RAM saver: stop the AI model after idle minutes ------------------------------------------
+LLM_IDLE_CHOICES = (0, 5, 10, 15, 30, 60)  # minutes; 0 = keep it loaded
+
+
+def ram_saver_state(request: Request) -> dict:
+    s = svc(request)
+    llama = getattr(request.app.state, "llama", None)
+    cpp = getattr(s.stt, "cpp", None)
+    return {"llm_idle_min": int(s.store.get_setting("llm_idle_sleep_min", 0) or 0),
+            "choices": list(LLM_IDLE_CHOICES),
+            # Only the llama-server KOCHERLA starts itself can be stopped and started again;
+            # Ollama unloads its own models after keep_alive (10 minutes).
+            "managed": llama is not None,
+            "asleep": bool(llama and llama.asleep),
+            "speech_models_running": cpp.running() if cpp is not None else []}
+
+
+@router.get("/ram-saver")
+async def ram_saver(request: Request):
+    return ram_saver_state(request)
+
+
+class RamSaver(BaseModel):
+    llm_idle_min: int
+
+
+@router.put("/ram-saver")
+async def set_ram_saver(request: Request, body: RamSaver):
+    if body.llm_idle_min not in LLM_IDLE_CHOICES:
+        raise HTTPException(422, f"llm_idle_min must be one of {list(LLM_IDLE_CHOICES)}")
+    svc(request).store.set_setting("llm_idle_sleep_min", body.llm_idle_min)
+    return ram_saver_state(request)
+
+
 # -- conversations ----------------------------------------------------------------------------
 @router.get("/conversations")
 async def conversations(request: Request, q: str | None = None):

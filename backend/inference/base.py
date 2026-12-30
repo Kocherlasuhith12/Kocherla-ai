@@ -142,6 +142,10 @@ class InferenceProvider(abc.ABC):
     async def unload_model(self, model: str) -> dict:
         raise UnsupportedOperation(self.name, "explicit model unloading is not supported")
 
+    async def wake(self) -> bool:
+        """Start an engine that KOCHERLA stopped while idle; True if it was asleep and now runs."""
+        return False
+
     # -- generation ---------------------------------------------------------
     @abc.abstractmethod
     def stream_generate(

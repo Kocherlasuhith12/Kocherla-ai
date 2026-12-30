@@ -229,7 +229,8 @@ def test_ui_dist_prefers_env_then_frozen_bundle(monkeypatch, tmp_path):
 # --------------------------------------------------------------------------- managed llama-server
 def _settings(tmp_path, **kw):
     base = dict(data_dir=tmp_path / "data", llamacpp_url="http://127.0.0.1:8080/v1", llamacpp_variant="vulkan",
-                llamacpp_model=str(tmp_path / "m.gguf"), num_threads=8, num_ctx=4096)
+                llamacpp_model=str(tmp_path / "m.gguf"), num_threads=8, num_ctx=4096,
+                llamacpp_kv_cache="q8_0")
     base.update(kw)
     return types.SimpleNamespace(**base)
 

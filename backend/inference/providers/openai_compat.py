@@ -45,11 +45,27 @@ class OpenAICompatProvider(InferenceProvider):
             streaming=True, load_unload=load_unload, list_models=True, cancel=True,
             metrics=False, platforms=("windows", "macos", "linux"), notes=notes,
         )
+        # The backend-managed llama-server (ManagedLlamaServer) when it may be put to sleep while
+        # idle; set by the app at startup. None for engines KOCHERLA does not start itself.
+        self.sleeper = None
 
     def _client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout, verify=shared_ssl_context())
 
+    def _asleep(self) -> bool:
+        return bool(self.sleeper is not None and self.sleeper.asleep)
+
+    async def wake(self) -> bool:
+        if self.sleeper is None:
+            return False
+        try:
+            return await self.sleeper.wake()
+        except RuntimeError as e:
+            raise ProviderUnavailable(self.name, f"could not start again after idle: {e}") from e
+
     async def health_check(self) -> HealthStatus:
+        if self._asleep():
+            return HealthStatus(self.name, True, "asleep to save memory; loads again on the next question")
         try:
             async with self._client() as c:
                 r = await c.get("/models", timeout=3.0)
@@ -59,6 +75,8 @@ class OpenAICompatProvider(InferenceProvider):
             return HealthStatus(self.name, False, f"not running at {self.base_url} ({type(e).__name__})")
 
     async def list_models(self) -> list[ModelInfo]:
+        if self._asleep():
+            return [ModelInfo(id=self.sleeper.alias, provider=self.name, loaded=False)]
         try:
             async with self._client() as c:
                 data = (await c.get("/models")).json().get("data", [])
@@ -69,6 +87,7 @@ class OpenAICompatProvider(InferenceProvider):
     async def stream_generate(
         self, model: str, messages: list[ChatMessage], options: GenerationOptions, request_id: str
     ) -> AsyncIterator[StreamChunk]:
+        await self.wake()
         cancel = self._cancel_event(request_id)
         body = {
             "model": model,
@@ -119,6 +138,8 @@ class OpenAICompatProvider(InferenceProvider):
             raise InferenceError(self.name, "generation timed out", retryable=True) from e
         finally:
             self._release(request_id)
+            if self.sleeper is not None:
+                self.sleeper.touch()  # idle time counts from the end of a reply
         tail = stripper.flush()
         if tail:
             yield StreamChunk(text=tail)

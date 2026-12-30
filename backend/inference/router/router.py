@@ -219,6 +219,10 @@ class InferenceRouter:
         """
         decision = await self.decide(provider, model)
         p = self.providers[decision.provider]
+        if await p.wake():  # an engine stopped while idle: started again while the user speaks
+            self._health.pop(decision.provider, None)
+            self._models.pop(decision.provider, None)
+            return {"provider": decision.provider, "model": decision.model, "warmed": True}
         if not p.capabilities.load_unload:
             return {"provider": decision.provider, "model": decision.model, "warmed": False}
         info = next((m for m in await self.models(decision.provider) if m.id == decision.model), None)

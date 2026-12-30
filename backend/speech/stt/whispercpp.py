@@ -11,7 +11,8 @@ Nothing is downloaded here. The engine and models are installed by hand (see doc
   <data>/models/whisper-ggml/ggml-<size>-q8_0.bin, ggml-te-small-q8_0.bin, ggml-hi-small-q8_0.bin
 
 Short clips go to resident whisper-server processes (one per model, bound to 127.0.0.1 on a free
-port, started by warm() when the app starts) whose window is fixed at ``min_ctx``: no process start
+port; the everyday model is started by warm() when the app starts, the Telugu / Hindi ones on first
+use, and stop_idle() stops those again after idle minutes) whose window is fixed at ``min_ctx``: no process start
 or model load per utterance. whisper-server cannot change the window per request, so a clip too
 long for it runs whisper-cli once with a larger window. The base server also answers the language
 check (language=auto, no temperature fallback). The servers are tied to a Windows job object, so
@@ -107,6 +108,7 @@ class WhisperServer:
         self.exe, self.model, self.threads, self.ctx, self.extra = exe, model, threads, ctx, extra
         self.proc: subprocess.Popen | None = None
         self.port = 0
+        self.last_used = time.monotonic()
         self._lock = threading.Lock()
 
     def alive(self) -> bool:
@@ -138,6 +140,7 @@ class WhisperServer:
               probabilities: bool = False) -> dict:
         """probabilities: ask for verbose_json, which adds language_probabilities but costs ~0.5 s
         (an extra language pass), so only the language check asks for it."""
+        self.last_used = time.monotonic()
         if not self.alive():
             self.start()
         b = uuid.uuid4().hex
@@ -164,6 +167,7 @@ class WhisperServer:
             raise WhisperCppError(f"whisper-server request failed: {e}") from e
         finally:
             conn.close()
+            self.last_used = time.monotonic()
         try:
             return json.loads(raw[: raw.rfind("}") + 1])
         except ValueError as e:
@@ -239,6 +243,21 @@ class WhisperCpp:
                     srv.start()
                 except (OSError, WhisperCppError) as e:
                     log.warning("whisper.cpp server for %s not started: %s", name, e)
+
+    def stop_idle(self, idle_s: float, keep: set[str]) -> list[str]:
+        """Stop servers unused for idle_s seconds to free their memory, except the models in keep
+        (the everyday ones). A stopped server starts again on its next request (about 1-2 s)."""
+        now = time.monotonic()
+        with self._slock:
+            idle = [(k, s) for k, s in self._servers.items()
+                    if k.split(":")[0] not in keep and s.alive() and now - s.last_used > idle_s]
+        for _k, srv in idle:
+            srv.stop()
+        return [k for k, _s in idle]
+
+    def running(self) -> list[str]:
+        with self._slock:
+            return [k for k, s in self._servers.items() if s.alive()]
 
     def close(self) -> None:
         with self._slock:

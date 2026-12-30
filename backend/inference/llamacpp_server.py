@@ -12,13 +12,17 @@ twice as fast as the CPU, with the same decode speed.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from urllib.parse import urlparse
+
+import httpx
 
 log = logging.getLogger("kocherla.llamacpp")
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
@@ -53,16 +57,25 @@ def find_server(data_dir: Path, variant: str) -> Path | None:
     return hits[-1] if hits else None
 
 
+KV_CACHE_TYPES = ("f16", "q8_0")
+
+
 def build_command(server: Path, gguf: Path, alias: str, host: str, port: int, *, variant: str,
-                  threads: int, ctx: int) -> list[str]:
+                  threads: int, ctx: int, kv_cache: str = "f16") -> list[str]:
     if host not in LOOPBACK:
         raise ValueError("llama-server is only started on a loopback address")
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {VARIANTS}")
+    if kv_cache not in KV_CACHE_TYPES:
+        raise ValueError(f"kv_cache must be one of {KV_CACHE_TYPES}")
     cmd = [str(server), "-m", str(gguf), "--host", host, "--port", str(port), "-c", str(ctx),
            "-t", str(threads), "--alias", alias, "--jinja"]
     if variant != "cpu":
         cmd += ["-ngl", "999"]  # every layer on the GPU
+    if kv_cache != "f16":
+        # The conversation memory (KV cache) stored at 8 bits instead of 16: about half its size.
+        # A quantized V cache needs flash attention.
+        cmd += ["-fa", "on", "-ctk", kv_cache, "-ctv", kv_cache]
     return cmd
 
 
@@ -126,6 +139,63 @@ class ManagedLlamaServer:
         self.proc: subprocess.Popen | None = None
         self.error: str | None = None
         self._job = None  # Windows job handle; closing it (or this process ending) ends the child
+        # Idle sleep (Settings > "Free AI model memory when idle"): stopped to free its RAM, started
+        # again by wake() on the next question.
+        self.asleep = False
+        self.last_used = time.monotonic()
+        self._wake_lock: asyncio.Lock | None = None
+
+    @property
+    def alias(self) -> str:
+        return model_alias(self.settings.llamacpp_model)
+
+    def running(self) -> bool:
+        return self.proc is not None and self.proc.poll() is None
+
+    def touch(self) -> None:
+        self.last_used = time.monotonic()
+
+    def idle_s(self) -> float:
+        return time.monotonic() - self.last_used
+
+    def sleep(self) -> bool:
+        """Stop the server to free its memory; wake() starts it again. False if it was not running."""
+        if self.asleep or not self.running():
+            return False
+        self.stop()
+        self.asleep = True
+        log.info("llama-server stopped after %.0f idle minutes (frees its memory)", self.idle_s() / 60)
+        return True
+
+    async def wake(self, timeout_s: float = 120.0) -> bool:
+        """Start a sleeping server and wait until its model is loaded. True if it was woken."""
+        self.touch()
+        if not self.asleep:
+            return False
+        if self._wake_lock is None:
+            self._wake_lock = asyncio.Lock()
+        async with self._wake_lock:
+            if not self.asleep:  # another request woke it meanwhile
+                return False
+            t0 = time.monotonic()
+            if not await asyncio.to_thread(self.start):
+                raise RuntimeError(self.error or "llama-server did not start")
+            base = self.settings.llamacpp_url.rstrip("/").removesuffix("/v1")
+            async with httpx.AsyncClient(timeout=2.0) as c:
+                while time.monotonic() - t0 < timeout_s:
+                    if not self.running():
+                        raise RuntimeError("llama-server exited while loading the model")
+                    try:
+                        if (await c.get(base + "/health")).status_code == 200:  # 503 while loading
+                            self.asleep = False
+                            self.touch()
+                            log.info("llama-server woken in %.1f s", time.monotonic() - t0)
+                            return True
+                    except httpx.HTTPError:
+                        pass
+                    await asyncio.sleep(0.25)
+            self.stop()
+            raise RuntimeError(f"llama-server did not load the model within {timeout_s:.0f} s")
 
     def command(self) -> list[str]:
         s = self.settings
@@ -138,7 +208,8 @@ class ManagedLlamaServer:
         if not gguf.exists():
             raise FileNotFoundError(f"model file not found: {gguf}")
         return build_command(server, gguf, model_alias(s.llamacpp_model), url.hostname or "", url.port or 8080,
-                             variant=s.llamacpp_variant, threads=s.num_threads, ctx=s.num_ctx)
+                             variant=s.llamacpp_variant, threads=s.num_threads, ctx=s.num_ctx,
+                             kv_cache=s.llamacpp_kv_cache)
 
     def start(self) -> bool:
         try:

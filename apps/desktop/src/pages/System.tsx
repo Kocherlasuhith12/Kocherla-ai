@@ -458,6 +458,7 @@ export function SettingsPage({ status, theme, setTheme }: { status: Status | nul
           ))}
         </div>
       </Section>
+      <RamSaverBox />
       <LanBox />
       <Section title={L('Privacy & data')} subtitle={L('Everything below is stored only on this computer.')}>
         <p className="text-sm text-fg">
@@ -606,6 +607,61 @@ function SpotifyBox() {
       {waiting && !st.connected && <p className="indic mt-1 text-xs text-muted">{L('Waiting for you to log in in the browser…')}</p>}
       <ErrorText error={err} />
     </div>
+  )
+}
+
+interface RamSaver {
+  llm_idle_min: number
+  choices: number[]
+  managed: boolean
+  asleep: boolean
+  speech_models_running: string[]
+}
+
+/** Free the AI model's memory after idle minutes (backend/main.py free_idle_memory). Off by default. */
+function RamSaverBox() {
+  const L = useT()
+  const [st, setSt] = useState<RamSaver | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    api.get<RamSaver>('/api/ram-saver').then(setSt).catch((e) => setErr(e.message))
+  }, [])
+  const choose = async (m: number) => {
+    setErr(null)
+    try {
+      setSt(await api.put<RamSaver>('/api/ram-saver', { llm_idle_min: m }))
+    } catch (e) {
+      setErr((e as Error).message)
+    }
+  }
+  return (
+    <Section
+      title={L('Memory (RAM) saver')}
+      subtitle={L('Free the AI model’s memory (about 4 GB) when you have not used KOCHERLA for a while. The next question then waits about 10–20 seconds while the model loads again.')}
+    >
+      {!st ? (
+        <ErrorText error={err} />
+      ) : !st.managed ? (
+        <p className="indic text-sm text-muted">
+          {L('Only available when KOCHERLA starts llama.cpp itself. Ollama already frees its model after 10 idle minutes.')}
+        </p>
+      ) : (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {st.choices.map((m) => (
+              <button key={m} className={st.llm_idle_min === m ? 'btn-primary' : 'btn-ghost'} onClick={() => void choose(m)}>
+                {m === 0 ? L('Keep loaded') : L('After {m} min', { m })}
+              </button>
+            ))}
+            {st.asleep && <span className="chip border-teal/40 text-teal">{L('model asleep, memory freed')}</span>}
+          </div>
+          <p className="indic text-xs text-muted">
+            {L('Telugu and Hindi speech models load only when you speak those languages, and are freed after 5 unused minutes.')}
+          </p>
+          <ErrorText error={err} />
+        </div>
+      )}
+    </Section>
   )
 }
 

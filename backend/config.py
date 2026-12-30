@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     llamacpp_managed: bool = False  # start/stop llama-server with the backend (installed separately)
     llamacpp_variant: str = "vulkan"  # "vulkan" (Intel iGPU) or "cpu"
     llamacpp_model: str = "ollama:gemma3:4b"  # GGUF path, or reuse the file Ollama already has
+    llamacpp_kv_cache: str = "q8_0"  # conversation memory at 8 bits (about half the size); "f16" = full
     num_threads: int = 8  # 12C/16T i5-1340P: leave headroom for STT/TTS + UI
     num_ctx: int = 4096
     keep_alive: str = "10m"  # unload LLM after 10 idle minutes
