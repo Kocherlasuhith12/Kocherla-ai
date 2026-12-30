@@ -1,15 +1,22 @@
-"""ASR-based "Hey Kocherla" wake-phrase detection.
+"""Wake-phrase matching: "Hey Kocherla" or "Kocherla", said as a call.
 
-No pretrained keyword model exists for "Kocherla", and training one (e.g. with
-openWakeWord) needs a few hundred recorded samples. Until those exist, short
-VAD-gated utterances are transcribed by a small Whisper model biased with the
-wake phrase, then matched with fuzzy string comparison.
+Short VAD-gated utterances are transcribed by a small Whisper model biased with
+the wake phrase (backend/voice/session.py), then matched here.
 
-Trade-offs (documented in docs/adr/0004-wake-word.md):
-* Costs one small-model transcription per short utterance while idle, and
-  only runs while the user has the assistant switched on (mic consent).
-* False accept / reject rates must be measured with
-  ``scripts/eval_wakeword.py`` on real recordings before claiming accuracy.
+Rules (the owner's: "it should only wake when we call hey kocherla or kocherla"):
+
+* The name must open what was said: "Kocherla, ..." or a greeting first,
+  "Hey / Hi / Okay / Hello Kocherla, ...". A filler ("um", "oh") may come first.
+  The name in the middle of a sentence ("I told Kocherla") is not a call.
+* The name is compared by how it sounds, not by spelling. Whisper writes the
+  unusual name many ways ("Kochela", "Kosherla", "Kucherla", "Coach Ella"), and
+  all of them keep the consonant pattern k-ch-(r)-l. Look-alike words do not:
+  "Karla" and "Kerala" are k-r-l, "Kochi" is k-ch, "cholera" is ch-l-r, "Kamala"
+  is k-m-l. A word must have that pattern AND be close overall.
+* Telugu and Hindi spellings (కొచ్చెర్ల, कोचेर्ला) count in the same places.
+
+``near_miss`` says when a second, more careful transcription is worth it: the
+opening words sound partly like the name but did not match.
 """
 from __future__ import annotations
 
@@ -18,11 +25,17 @@ import unicodedata
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-GREETINGS = {"hey", "hi", "hai", "hay", "he", "a", "ay", "ok", "okay", "hello", "hei", "heya", "e"}
-NAME_FORMS = ["kocherla", "kocharla", "kocherala", "kotcherla", "kochela", "kocherlah", "kocherlaa"]
-NATIVE_NAME = re.compile(r"(కొచ్చెర్ల|కోచెర్ల|కొచెర్ల|కోచర్ల|कोचेर्ला|कोचर्ला|कोचरला|कोचेरला)")
+GREETINGS = {"hey", "hi", "hai", "hay", "he", "hei", "heya", "hello", "hallo", "ok", "okay", "a", "ay", "e", "yo"}
+FILLERS = {"um", "uh", "oh", "ah", "so", "and", "hmm", "mm"}
+NATIVE_NAME = re.compile(r"(కొచ్చెర్ల|కోచెర్ల|కొచెర్ల|కోచర్ల|కొచ్చర్ల|कोचेर्ला|कोचर्ला|कोचरला|कोचेरला|कोचेर्ल)")
+NATIVE_GREETING = re.compile(r"^(హే|హాయ్|హలో|ఏయ్|हे|हाय|हैलो|अरे)$")
 
 WAKE_PROMPT = "Hey Kocherla."
+NAME = "kocherla"
+# k-ch-r-l; Whisper often loses the r ("kochela"), hears a d ("koch della") or swaps r and l
+# ("kochler"). A cut-off "kocher" is NOT accepted: Whisper also writes "hey Kochi" that way.
+NAME_SHAPE = re.compile(r"^[kg]C(?:[rdt]?l|lr)$")
+MIN_CLOSENESS = 0.6  # overall similarity of the sound, once the pattern fits
 
 
 @dataclass
@@ -31,37 +44,99 @@ class WakeMatch:
     score: float
     remainder: str  # words spoken after the wake phrase (a command), may be empty
     heard: str
+    near_miss: bool = False
 
 
-def _norm(text: str) -> list[str]:
+def _words(text: str) -> list[str]:
     text = unicodedata.normalize("NFKC", text).lower()
     return re.findall(r"[a-z']+|[\u0900-\u097F\u0C00-\u0C7F]+", text)
 
 
-def match_wake(text: str, threshold: float = 0.78, max_offset: int = 2) -> WakeMatch:
-    """Look for "<greeting> kocherla" within the first few words."""
-    raw_words = text.split()
-    words = _norm(text)
-    if NATIVE_NAME.search(text):
-        idx = next((i for i, w in enumerate(raw_words) if NATIVE_NAME.search(w)), 0)
-        return WakeMatch(True, 1.0, " ".join(raw_words[idx + 1:]).strip(" ,.!?"), text)
-    best = (0.0, -1)
-    for i, w in enumerate(words[: max_offset + 2]):
-        score = max(SequenceMatcher(None, w, form).ratio() for form in NAME_FORMS)
-        # A greeting right before the name raises confidence; "kocherla" alone is enough
-        # only when it is the first word and matches closely.
-        if i > 0 and words[i - 1] in GREETINGS:
-            score = min(1.0, score + 0.08)
-        elif i == 0:
-            score -= 0.05
-        # Whisper sometimes merges "hey kocherla" into one token, e.g. "heykocherla".
-        merged = max(SequenceMatcher(None, w, "hey" + form).ratio() for form in NAME_FORMS)
-        score = max(score, merged)
-        if score > best[0]:
-            best = (score, i)
-    score, idx = best
-    if score >= threshold and idx >= 0:
-        # Map the normalised index back onto the raw words for the remainder.
-        remainder = " ".join(raw_words[idx + 1:]) if idx + 1 < len(raw_words) else ""
-        return WakeMatch(True, round(score, 3), remainder.strip(" ,.!?"), text)
-    return WakeMatch(False, round(max(score, 0.0), 3), "", text)
+def sound(word: str) -> str:
+    """A rough sound spelling: ch/tch/sh -> C, c/q -> k, doubled letters once."""
+    w = re.sub(r"[^a-z]", "", word.lower())
+    w = re.sub(r"t?ch|sh|zh", "C", w)
+    w = re.sub(r"ck|q", "k", w)
+    w = re.sub(r"c(?=[eiy])", "s", w)
+    w = w.replace("c", "k")
+    w = re.sub(r"([a-zC])\1+", r"\1", w)
+    return w
+
+
+def shape(word: str) -> str:
+    """The consonants of the sound spelling, h and y left out ("kocherla" -> "kCrl")."""
+    return re.sub(r"[aeiouhyw]", "", sound(word))
+
+
+NAME_SOUND = sound(NAME)
+
+
+def name_score(word: str) -> float:
+    """How much a written word sounds like "Kocherla" (0..1); 0 unless the k-ch-r-l pattern fits."""
+    if not NAME_SHAPE.match(shape(word)):
+        return 0.0
+    return round(SequenceMatcher(None, sound(word), NAME_SOUND).ratio(), 3)
+
+
+def _strip_greeting_prefix(word: str) -> str:
+    """Whisper sometimes writes "heykocherla" as one word."""
+    for g in ("hey", "hi", "hai", "okay", "ok", "hello"):
+        if word.startswith(g) and len(word) > len(g) + 3:
+            return word[len(g):]
+    return word
+
+
+def _openings(words: list[str]) -> list[tuple[int, int]]:
+    """(first, last) word positions where a call's name may stand: the first word, or the
+    word after a greeting; after one optional filler. Two words may be the name together
+    ("coach ella")."""
+    i = 0
+    if words and words[0] in FILLERS:
+        i = 1
+    spots = [i]
+    if i < len(words) and (words[i] in GREETINGS or NATIVE_GREETING.match(words[i])):
+        spots.append(i + 1)
+    out = []
+    for s in spots:
+        if s < len(words):
+            out.append((s, s))
+            if s + 1 < len(words):
+                out.append((s, s + 1))
+    return out
+
+
+def match_wake(text: str, threshold: float = MIN_CLOSENESS) -> WakeMatch:
+    raw = text.split()
+    words = _words(text)
+    if not words:
+        return WakeMatch(False, 0.0, "", text)
+    best, best_end, partial = 0.0, -1, 0.0
+    for first, last in _openings(words):
+        cand = "".join(words[first:last + 1])
+        if NATIVE_NAME.search(cand) and last == first:
+            best, best_end = 1.0, last
+            break
+        if first == last:
+            cand = _strip_greeting_prefix(cand)
+        sc = name_score(cand)
+        # A lone first word must be the name itself, closely ("Kocherla, play music").
+        if sc > best:
+            best, best_end = sc, last
+        sh = shape(cand)
+        if sh[:1] in ("k", "g") or "C" in sh:  # starts like the name, or has its "ch"
+            partial = max(partial, SequenceMatcher(None, sound(cand), NAME_SOUND).ratio())
+    if best >= threshold:
+        remainder = _remainder(raw, words, best_end)
+        return WakeMatch(True, best, remainder, text)
+    return WakeMatch(False, best, "", text, near_miss=partial >= 0.55)
+
+
+def _remainder(raw: list[str], words: list[str], end: int) -> str:
+    """The raw words after the matched name (punctuation kept as spoken text)."""
+    # Count normalised words through the raw tokens to find where the name ends.
+    seen = 0
+    for i, tok in enumerate(raw):
+        seen += len(_words(tok))
+        if seen > end:
+            return " ".join(raw[i + 1:]).strip(" ,.!?")
+    return ""

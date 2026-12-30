@@ -23,9 +23,12 @@ once.
 | **Thinking…** | Your speech is being transcribed and answered on this computer. |
 | **Speaking** | It is answering. **Just start talking to interrupt it.** |
 
-- **Wake phrase.** Say *"Hey Kocherla"*, then your question. You can say both in one breath,
-  e.g. *"Hey Kocherla, what time is it?"*. The Telugu (*హే కొచ్చెర్ల*) and Hindi
-  (*हे कोचेर्ला*) forms work too.
+- **Wake phrase.** Say *"Hey Kocherla"* or just *"Kocherla"*, then your question. You can say
+  both in one breath, e.g. *"Hey Kocherla, what time is it?"*. The Telugu (*హే కొచ్చెర్ల*) and
+  Hindi (*हे कोचेर्ला*) forms work too. It wakes only when the name **opens** what you say
+  (after *hey*, *hi*, *okay* or *hello*, if you like): *"I told Kocherla"* does not wake it, and
+  neither do sound-alikes such as *"hey Karla"*, *"hey Kerala"* or *"hey Kochi"*. If the first
+  listen is unsure, KOCHERLA listens once more with its more accurate model before deciding.
 - **Push-to-talk.** Hold **Space**, or the mic button, while you speak. This is useful in noisy
   rooms or if the wake phrase is missed.
 - **Follow-up.** After an answer, it listens for 8 seconds for a follow-up without the wake
@@ -273,6 +276,6 @@ On the **Settings** page:
 | "LLM engine not running" | start Ollama; run `ollama list` and check that `gemma3:4b` is there |
 | "Not enough memory to load model" | close large programs, or choose a smaller model in Inference Engines |
 | Telugu is transcribed badly | install `whisper-te-small` (see the README); the generic model is poor for Telugu |
-| It does not react to "Hey Kocherla" | speak a little closer and slower, or use push-to-talk; the wake phrase is still experimental |
+| It does not react to "Hey Kocherla" | put the name first ("Hey Kocherla, …" or "Kocherla, …"), speak a little closer, or use push-to-talk |
 | It interrupts itself | its own voice from the laptop speakers is reaching the mic; use headphones. Voice interruption cannot be switched off in the UI yet |
 | First answer is slow | the model is loading (10–20 s); later answers are faster |

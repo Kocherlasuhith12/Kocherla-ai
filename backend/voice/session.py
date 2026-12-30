@@ -74,6 +74,9 @@ def is_fragment(text: str) -> bool:
     return all(sum(unicodedata.category(c)[0] in "LN" for c in w) <= 1 for w in words)
 
 
+WAKE_HEAD_S = 4.0  # seconds at the start of an utterance that the wake check listens to
+
+
 @dataclass
 class VoiceConfig:
     wake_enabled: bool = True
@@ -251,30 +254,57 @@ class VoiceSession:
                 elif self.state == "idle" and self.cfg.wake_enabled:
                     if self.wake_task is None or self.wake_task.done():
                         self.wake_task = asyncio.create_task(self._check_wake(audio))
+                    else:
+                        # A check is still running: keep the newest utterance for right after it,
+                        # instead of dropping it (a "Hey Kocherla" said straight after other talk).
+                        self.wake_next = audio
 
     # -- wake word ---------------------------------------------------------------
     async def _check_wake(self, audio: np.ndarray) -> None:
-        if len(audio) / SR > 8.0:
-            return  # long speech while idle is ordinary conversation in the room, not a wake phrase
+        try:
+            await self._check_wake_once(audio)
+        finally:
+            nxt, self.wake_next = getattr(self, "wake_next", None), None
+            if nxt is not None and self.state == "idle":
+                self.wake_task = asyncio.create_task(self._check_wake(nxt))
+
+    async def _check_wake_once(self, audio: np.ndarray) -> None:
         if not self.s.stt.available(self.cfg.wake_model):
             await self._notify_missing("wake", f"Wake-word model whisper-{self.cfg.wake_model} is not installed.")
             return
+        # A call starts with the name, so only the opening seconds are checked: long speech that
+        # starts with "Hey Kocherla, ..." still wakes it, and the check stays quick.
+        head = audio[: int(WAKE_HEAD_S * SR)]
         try:
-            tr = await self.s.stt.transcribe(audio, self.cfg.wake_model, language="en", initial_prompt=WAKE_PROMPT)
+            tr = await self.s.stt.transcribe(head, self.cfg.wake_model, language="en", initial_prompt=WAKE_PROMPT)
         except STTUnavailable as e:
             await self.emit("error", where="wake", message=str(e))
             return
         m = match_wake(tr.text)
-        await self.emit("wake_check", heard=tr.text, matched=m.matched, score=m.score, processing_s=tr.processing_s)
+        second = None
+        if (not m.matched and m.near_miss and self.cfg.stt_model != self.cfg.wake_model
+                and self.s.stt.available(self.cfg.stt_model)):
+            # It sounded partly like the name: listen again with the more accurate model.
+            try:
+                tr2 = await self.s.stt.transcribe(head, self.cfg.stt_model, language="en", initial_prompt=WAKE_PROMPT)
+                second = match_wake(tr2.text)
+                if second.matched:
+                    m, tr = second, tr2
+            except STTUnavailable:
+                pass
+        await self.emit("wake_check", heard=tr.text, matched=m.matched, score=m.score, processing_s=tr.processing_s,
+                        second_check=second is not None)
         if not m.matched or self.state != "idle":
             return
+        # A command follows when words came after the name, or the speech went on past the part checked.
+        command = len(m.remainder.split()) >= 2 or len(audio) > len(head)
         # the score and length only: what was heard is not written to the log
         log.info("wake phrase matched (score %.2f, %.1f s of audio)", m.score, len(audio) / SR)
         self.language = self._start_language()  # a new conversation starts in the default language
-        sound = self.cfg.wake_sound and len(m.remainder.split()) < 2
+        sound = self.cfg.wake_sound and not command
         await self.emit("wake", heard=tr.text, score=m.score, ack="sound" if sound else "voice")
         self._warm_llm()
-        if len(m.remainder.split()) >= 2:
+        if command:
             # "Hey Kocherla, <command>": transcribe the whole utterance with the main model
             self._start_turn(audio, strip_wake=True)
         elif sound:

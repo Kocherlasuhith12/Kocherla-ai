@@ -15,6 +15,12 @@ from backend.speech.wakeword import match_wake
     ("Heykocherla", ""),
     ("హే కొచ్చెర్ల ఈరోజు వాతావరణం", "ఈరోజు వాతావరణం"),
     ("हे कोचेर्ला समय क्या है", "समय क्या है"),
+    # "Kocherla" alone, as a call
+    ("Kocherla.", ""),
+    ("Kocherla, play some music.", "play some music"),
+    # how Whisper misspells the name: same k-ch-r-l sound
+    ("Hey Kochela.", ""), ("Hey Kosherla", ""), ("Hey Kucherla.", ""), ("Hey Coach Ella.", ""),
+    ("Hey Koch Della", ""), ("Okay Kocherla, stop", "stop"), ("Um, hey Kocherla.", ""),
 ])
 def test_wake_positive(heard, remainder):
     m = match_wake(heard)
@@ -25,6 +31,11 @@ def test_wake_positive(heard, remainder):
 @pytest.mark.parametrize("heard", [
     "Hello there.", "I went to the market", "Hey Google", "Okay, let's talk about Kerala",
     "Thank you.", "Hey Charlie", "",
+    # look-alikes that the old rules accepted: a different sound pattern
+    "Hey Karla.", "Hey Kerala.", "Hey Carla", "Hey Kochi.", "Hey cholera.", "Hey Kamala.", "Hey Cortana.",
+    "Hey Coach.", "Hey Kitchen", "Hey Mitchell",
+    # the name is not a call in the middle of a sentence
+    "I told Kocherla about it.", "Where is Kocherla now?", "నేను కొచ్చెర్ల గురించి చెప్పాను",
 ])
 def test_wake_negative(heard):
     assert not match_wake(heard).matched
@@ -208,3 +219,9 @@ def test_synthesize_applies_the_voice_profiles_depth(tmp_path):
     t.set_gender("female")
     sp = t.synthesize_sync("నమస్కారం", lang="te", voice_id="syspin-te-female")
     assert female.speeds == [1.0] and abs(_peak_hz(_arr(sp.pcm16), 22050) - 200) < 3
+
+
+def test_wake_near_miss_marks_partly_similar_openings():
+    assert match_wake("Hey Karla.").near_miss  # worth a second, more careful listen
+    assert not match_wake("What time is it?").near_miss
+    assert not match_wake("Hey Kocherla.").near_miss  # a match is not a near miss
