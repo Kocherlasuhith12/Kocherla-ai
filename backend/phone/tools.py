@@ -39,7 +39,9 @@ class PhoneActions:
     def lock(self) -> dict:
         r = _run(self.hub, "lock")
         locked = bool(r.get("locked"))
-        return {"locked": locked, "verified": locked,
+        # "side_key" keeps Extend Unlock working; "admin" makes Android ask for the PIN next time.
+        method = r.get("method") if r.get("method") in ("side_key", "admin") else ""
+        return {"locked": locked, "method": method, "verified": locked,
                 "verification": "the phone reports it is locked" if locked else "the phone did not lock"}
 
     def open_app(self, app: str) -> dict:

@@ -184,7 +184,16 @@ class MainActivity : Activity() {
             Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }
-        perm("Lock the screen", "Lets \"lock my phone\" work. This is the only device-admin power the app asks for.",
+        if (Build.VERSION.SDK_INT >= 28) {
+            perm("Lock like the side key (recommended)", "So \"lock my phone\" keeps Extend Unlock working. Settings → " +
+                "Accessibility → Installed apps → KOCHERLA Companion → On. Android warns strongly, but this service can " +
+                "only lock the screen: it does not read the screen or type. If the switch is greyed out: App info → ⋮ → " +
+                "Allow restricted settings.", LockService.available) {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+        perm("Lock the screen (fallback)", "Used only when the side-key lock is off. Android then asks for your PIN " +
+            "at the next unlock. This is the only device-admin power the app asks for.",
             Commands.adminActive(this)) {
             startActivityForResult(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
                 .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, Commands.adminComponent(this))

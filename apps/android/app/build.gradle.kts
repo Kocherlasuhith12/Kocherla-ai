@@ -12,8 +12,8 @@ android {
         applicationId = "ai.kocherla.companion"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -37,5 +37,8 @@ dependencies {
     // Apache-2.0: WebSocket + TLS client, and QR code scanning (ZXing) for pairing.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // zxing-android-embedded calls ContextCompat/ActivityCompat (camera permission) but does not declare
+    // androidx.core, so without it the scanner crashes the moment it opens. Apache-2.0.
+    implementation("androidx.core:core:1.13.1")
     testImplementation("junit:junit:4.13.2")
 }

@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">KOCHERLA Companion</string>
     <string name="admin_description">Lets KOCHERLA lock this phone\'s screen when you ask. It cannot read, wipe or change anything.</string>
+    <string name="lock_service_label">KOCHERLA Companion: lock like the side key</string>
+    <string name="lock_service_description">Its only use: when you say \"lock my phone\" to KOCHERLA, it locks the screen the same way as pressing the side key, so Extend Unlock keeps working. It does not read the screen, see what you type, tap or type anything.</string>
 </resources>

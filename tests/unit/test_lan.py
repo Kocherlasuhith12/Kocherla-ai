@@ -229,8 +229,14 @@ def test_live_pairing_flow_over_https(lan):
     pair = pc.post("/api/lan/pair").json()
     assert pair["qr"].startswith("data:image/svg+xml") and "/lan/pair?code=" in pair["url"]
     code = pair["url"].split("code=")[1]
-    assert "Pair this device" in ipad.get(f"/lan/pair?code={code}").text
-    r = ipad.post("/lan/pair", data={"code": code, "name": "iPad"})
+    page = ipad.get(f"/lan/pair?code={code}")
+    assert "Pair this device" in page.text
+    # Browsers send "Origin: null" on a form post from a no-referrer page, which the guard
+    # refuses; same-origin lets the Pair button send the page's real origin.
+    assert page.headers["referrer-policy"] == "same-origin"
+    assert ipad.post("/lan/pair", data={"code": code, "name": "iPad"}, headers={"origin": "null"}).status_code == 403
+    origin = f"https://{FAKE_IP}:{server.port}"  # what a browser on the network sends
+    r = ipad.post("/lan/pair", data={"code": code, "name": "iPad"}, headers={"origin": origin})
     assert r.status_code == 303 and r.headers["location"] == "/lan/welcome"
     sc = r.headers["set-cookie"].lower()
     assert "secure" in sc and "httponly" in sc and "samesite=strict" in sc
@@ -287,7 +293,7 @@ def test_live_voice_socket_for_paired_device_only(lan, monkeypatch):
     code = pc.post("/api/lan/pair").json()["url"].split("code=")[1]
     ipad.post("/lan/pair", data={"code": code, "name": "iPad"})
     token = ipad.cookies.get(COOKIE)
-    monkeypatch.setattr(guard, "RECHECK_S", 0.0)
+    monkeypatch.setattr(guard, "RECHECK_S", -1.0)  # always recheck: Windows' clock ticks every ~15 ms
     with _wss(server, token) as ws:
         assert json.loads(ws.recv(10))["type"] == "ready"
         ws.send(json.dumps({"type": "text", "text": "What is 12 * 12?"}))

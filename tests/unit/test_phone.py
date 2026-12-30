@@ -32,8 +32,8 @@ def test_only_listed_commands_and_arguments_are_sent():
 
 def test_what_the_phone_reports_is_trimmed_to_known_fields():
     info = clean_info({"battery": 87, "charging": True, "model": "SM-A515F\x00" + "x" * 500, "evil": "run me",
-                       "screen_on": "yes", "sdk": True})
-    assert info["battery"] == 87 and info["charging"] is True
+                       "screen_on": "yes", "sdk": True, "can_side_lock": True})
+    assert info["battery"] == 87 and info["charging"] is True and info["can_side_lock"] is True
     assert "evil" not in info and "screen_on" not in info and "sdk" not in info
     assert "\x00" not in info["model"] and len(info["model"]) <= 60
     apps = clean_apps([{"label": "Instagram", "package": "com.instagram.android"},
@@ -93,6 +93,13 @@ def test_replies_never_claim_more_than_the_phone_said():
     assert "not connected" in phone_phrase("phone_wake", off, "en")
     assert phone_phrase("phone_status", {"status": "ok", "result": {"battery": 40, "charging": True}}, "te") \
         .startswith("మీ ఫోన్ బ్యాటరీ నలభై శాతం")
+    # the side-key lock keeps Extend Unlock working; the admin lock means the PIN next time, and KOCHERLA says so
+    side = {"status": "ok", "result": {"locked": True, "method": "side_key"}}
+    assert phone_phrase("phone_lock", side, "en") == "Your phone is locked."
+    admin = {"status": "ok", "result": {"locked": True, "method": "admin"}}
+    for lang in ("en", "te", "hi"):
+        assert "PIN" in phone_phrase("phone_lock", admin, lang)
+    assert "did not lock" in phone_phrase("phone_lock", {"status": "unverified", "result": {"locked": False}}, "en")
     nf = {"status": "error", "code": "phone_app_not_found", "args": {"app": "Snapchat"}}
     assert "Snapchat" in phone_phrase("phone_open_app", nf, "en")
 
@@ -126,7 +133,7 @@ class FakePhone:
 
     def info(self):
         return {"battery": 64, "charging": False, "network": "wifi", "screen_on": self.screen,
-                "locked": self.locked, "model": "SM-A515F", "android": "13", "can_lock": True, "can_wake": True}
+                "locked": self.locked, "model": "SM-A515F", "android": "13", "can_lock": True, "can_side_lock": True, "can_wake": True}
 
     def loop(self):
         from websockets.exceptions import ConnectionClosed
@@ -146,7 +153,7 @@ class FakePhone:
                     res = {"state": state}
                 elif cmd == "lock":
                     self.locked, self.screen = True, False
-                    res = {"locked": True}
+                    res = {"locked": True, "method": "side_key"}
                 elif cmd == "open_app":
                     res = {"state": "started"}
                 else:
@@ -194,7 +201,7 @@ def test_live_phone_pairs_connects_and_runs_commands(lan):  # noqa: F811
     r = pc.post("/api/phone/command", json={"tool": "phone_open_app", "args": {"app": "Snapchat"}}).json()
     assert r["status"] == "error" and r["code"] == "phone_app_not_found"
     r = pc.post("/api/phone/command", json={"tool": "phone_lock"}).json()
-    assert r["status"] == "ok" and r["result"]["locked"] is True
+    assert r["status"] == "ok" and r["result"]["locked"] is True and r["result"]["method"] == "side_key"
     r = pc.post("/api/phone/command", json={"tool": "phone_status"}).json()
     assert r["status"] == "ok" and r["result"]["battery"] == 64
     audit = [a["tool"] for a in pc.get("/api/tools/audit").json()]
@@ -223,7 +230,7 @@ def test_live_phone_without_trust_asks_for_the_pin(lan):  # noqa: F811
 def test_live_removed_phone_is_cut_off(lan, monkeypatch):  # noqa: F811
     from backend.lan import guard
 
-    monkeypatch.setattr(guard, "RECHECK_S", 0.0)
+    monkeypatch.setattr(guard, "RECHECK_S", -1.0)  # always recheck: Windows' clock ticks every ~15 ms
     pc, server, net = lan
     got = _pair_app(pc, net)
     phone = FakePhone(server, got["key"])

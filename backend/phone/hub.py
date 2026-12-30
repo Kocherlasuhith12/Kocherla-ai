@@ -49,7 +49,7 @@ MAX_APPS = 500
 SETTING_ENABLED = "phone_control_enabled"
 INFO_KEYS = {"model": str, "manufacturer": str, "android": str, "sdk": int, "battery": int, "charging": bool,
              "network": str, "wifi": bool, "screen_on": bool, "locked": bool, "secure": bool,
-             "can_lock": bool, "can_wake": bool, "app_version": str}
+             "can_lock": bool, "can_side_lock": bool, "can_wake": bool, "app_version": str}
 
 
 class PhoneError(RuntimeError):

@@ -114,6 +114,32 @@ No model weights or voices are bundled.
 | oxlint (dev) | MIT |
 | @types/* (dev) | MIT |
 
+## Android Companion app (`apps/android`)
+
+These libraries are compiled into the app (APK). The list is from Gradle's `debugRuntimeClasspath`,
+checked on 2026-12-31. Each is Apache-2.0, so anyone sharing the APK must include the Apache-2.0
+licence text and the libraries' notices.
+
+| Library | Version | Licence |
+|---|---|---|
+| OkHttp (`com.squareup.okhttp3:okhttp`) | 4.12.0 | Apache-2.0 |
+| Okio (`com.squareup.okio`) | 3.6.0 | Apache-2.0 |
+| zxing-android-embedded (`com.journeyapps`) | 4.3.0 | Apache-2.0 |
+| ZXing core (`com.google.zxing:core`) | 3.4.1 | Apache-2.0 |
+| AndroidX Core (`androidx.core:core`) | 1.13.1 | Apache-2.0 |
+| AndroidX libraries pulled in by Core: annotation, arch core, collection, concurrent-futures, interpolator, lifecycle, profileinstaller, startup, tracing, versionedparcelable | various | Apache-2.0 |
+| Guava `listenablefuture` | 1.0 | Apache-2.0 |
+| Kotlin standard library, kotlinx-coroutines, JetBrains annotations | 2.0.21 / 1.6.4 / 13.0 | Apache-2.0 |
+
+Used only to build the app and not part of it:
+- Gradle 8.11.1, including the committed wrapper `gradle-wrapper.jar`: Apache-2.0.
+- Android Gradle Plugin 8.7.3: Apache-2.0.
+- Kotlin compiler 2.0.21: Apache-2.0.
+- Android SDK (platform 35, build-tools 35.0.0): Android Software Development Kit License
+  Agreement. Installed on the developer's PC and not redistributed.
+- Eclipse Temurin JDK 17: GPLv2 with the Classpath Exception. Installed on the developer's PC
+  and not redistributed.
+
 ## Fonts
 
 The UI uses system fonts that ship with Windows (Segoe UI, Nirmala UI). They are not

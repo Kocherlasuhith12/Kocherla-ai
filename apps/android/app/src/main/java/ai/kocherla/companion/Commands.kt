@@ -60,7 +60,8 @@ object Commands {
         j.put("network", net).put("wifi", net == "wifi")
             .put("screen_on", ctx.getSystemService(PowerManager::class.java).isInteractive)
             .put("locked", km.isKeyguardLocked).put("secure", km.isDeviceSecure)
-            .put("can_lock", adminActive(ctx)).put("can_wake", Settings.canDrawOverlays(ctx))
+            .put("can_lock", LockService.available || adminActive(ctx)).put("can_side_lock", LockService.available)
+            .put("can_wake", Settings.canDrawOverlays(ctx))
             .put("model", Build.MODEL).put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT)
             .put("app_version", BuildConfig.VERSION_NAME)
@@ -145,14 +146,22 @@ object Commands {
         }
     }
 
+    /**
+     * Prefer the side-key lock: the device-admin lock makes Android ask for the PIN at the next
+     * unlock and turns off Extend Unlock and face unlock until then.
+     */
     private fun lock(ctx: Context): JSONObject {
-        if (!adminActive(ctx)) {
-            throw CmdError("lock_needs_admin", "Allow screen lock in the Companion app first.")
+        val method = when {
+            LockService.lockScreen() -> "side_key"
+            adminActive(ctx) -> {
+                ctx.getSystemService(DevicePolicyManager::class.java).lockNow()
+                "admin"
+            }
+            else -> throw CmdError("lock_needs_admin", "Allow 'Lock like the side key' in the Companion app first.")
         }
-        ctx.getSystemService(DevicePolicyManager::class.java).lockNow()
         val km = ctx.getSystemService(KeyguardManager::class.java)
         val ok = waitFor(2000) { !screenOn(ctx) || km.isKeyguardLocked }
-        return JSONObject().put("locked", ok).put("info", info(ctx))
+        return JSONObject().put("locked", ok).put("method", method).put("info", info(ctx))
     }
 
     fun apps(ctx: Context): JSONArray {

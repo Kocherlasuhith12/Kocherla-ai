@@ -17,9 +17,9 @@ P = {
                       "आपके फ़ोन ने अभी ऐप सूची नहीं भेजी है। थोड़ी देर में फिर कोशिश करें।"),
     "phone_app_not_found": ("I couldn't find {app} on your phone.", "మీ ఫోన్‌లో {app} కనిపించలేదు.",
                             "आपके फ़ोन पर {app} नहीं मिला।"),
-    "phone_lock_needs_admin": ("To lock your phone, allow screen lock in the Companion app first.",
-                               "ఫోన్ లాక్ చేయడానికి, ముందు Companion యాప్‌లో స్క్రీన్ లాక్ అనుమతి ఇవ్వండి.",
-                               "फ़ोन लॉक करने के लिए पहले Companion ऐप में स्क्रीन लॉक की अनुमति दें।"),
+    "phone_lock_needs_admin": ("To lock your phone, turn on 'Lock like the side key' in the Companion app first.",
+                               "ఫోన్ లాక్ చేయడానికి, ముందు Companion యాప్‌లో 'Lock like the side key' ఆన్ చేయండి.",
+                               "फ़ोन लॉक करने के लिए पहले Companion ऐप में 'Lock like the side key' चालू करें।"),
     "phone_needs_overlay": ("Allow 'Display over other apps' for the Companion app, then try again.",
                             "Companion యాప్‌కి 'ఇతర యాప్‌లపై చూపించు' అనుమతి ఇచ్చి మళ్ళీ ప్రయత్నించండి.",
                             "Companion ऐप को 'दूसरे ऐप्स के ऊपर दिखाएँ' की अनुमति दें, फिर कोशिश करें।"),
@@ -40,6 +40,12 @@ P = {
     "wake_failed": ("Your phone's screen did not turn on.", "మీ ఫోన్ స్క్రీన్ ఆన్ కాలేదు.",
                     "आपके फ़ोन की स्क्रीन चालू नहीं हुई।"),
     "locked": ("Your phone is locked.", "మీ ఫోన్ లాక్ అయింది.", "आपका फ़ोन लॉक हो गया।"),
+    "locked_admin": ("Your phone is locked. It used the admin lock, so it will ask for your PIN next time. Turn on "
+                     "'Lock like the side key' in the Companion app to avoid that.",
+                     "మీ ఫోన్ లాక్ అయింది. అడ్మిన్ లాక్ వాడాను, కాబట్టి తర్వాత PIN అడుగుతుంది. అది రాకుండా Companion "
+                     "యాప్‌లో 'Lock like the side key' ఆన్ చేయండి.",
+                     "आपका फ़ोन लॉक हो गया। एडमिन लॉक इस्तेमाल हुआ, इसलिए अगली बार PIN माँगेगा। इससे बचने के लिए "
+                     "Companion ऐप में 'Lock like the side key' चालू करें।"),
     "lock_failed": ("Your phone did not lock.", "మీ ఫోన్ లాక్ కాలేదు.", "आपका फ़ोन लॉक नहीं हुआ।"),
     "opening": ("Opening {app} on your phone.", "మీ ఫోన్‌లో {app} తెరుస్తున్నాను.", "आपके फ़ोन पर {app} खोल रहा हूँ।"),
     "battery": ("Your phone's battery is at {pct} percent{charging}.", "మీ ఫోన్ బ్యాటరీ {pct} శాతం ఉంది{charging}.",
@@ -71,7 +77,9 @@ def phone_phrase(tool: str, res: dict, lang: str) -> str:
     if tool == "phone_wake":
         return _p("woke" if r.get("screen_on") else "wake_failed", lang)
     if tool == "phone_lock":
-        return _p("locked" if r.get("locked") else "lock_failed", lang)
+        if not r.get("locked"):
+            return _p("lock_failed", lang)
+        return _p("locked_admin" if r.get("method") == "admin" else "locked", lang)
     if tool == "phone_open_app":
         return _p("opening", lang, app=r.get("app", ""))
     if tool == "phone_status":

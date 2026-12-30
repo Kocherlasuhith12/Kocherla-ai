@@ -14,6 +14,7 @@ interface PhoneInfo {
   locked?: boolean
   secure?: boolean
   can_lock?: boolean
+  can_side_lock?: boolean
   can_wake?: boolean
 }
 interface Phone {
@@ -165,10 +166,15 @@ export function MobilePage() {
                   {L('Display over other apps (wake, unlock, open apps)')}
                   {!info.can_wake && ` — ${L('allow it in the Companion app')}`}
                 </li>
-                <li className={info.can_lock ? 'text-teal' : 'text-saffron'}>
-                  {info.can_lock ? '✓ ' : '• '}
-                  {L('Lock the screen')}
-                  {!info.can_lock && ` — ${L('allow it in the Companion app')}`}
+                <li className={info.can_side_lock ? 'text-teal' : 'text-saffron'}>
+                  {info.can_side_lock ? '✓ ' : '• '}
+                  {L('Lock like the side key')}
+                  {!info.can_side_lock &&
+                    ` — ${
+                      info.can_lock
+                        ? L('off: “lock my phone” uses the admin lock, so the next unlock needs your PIN. Turn it on in the Companion app')
+                        : L('allow it in the Companion app')
+                    }`}
                 </li>
               </ul>
             )}

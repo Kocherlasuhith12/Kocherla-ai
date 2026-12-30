@@ -1,7 +1,13 @@
 # KOCHERLA Companion (Android)
 
 **Status: phase 1, experimental.** Tested with a simulated phone over the real encrypted
-connection (`tests/unit/test_phone.py`). **Not yet tested on a real phone.**
+connection (`tests/unit/test_phone.py`), and on one real phone (Samsung Galaxy A53 5G, Android 15,
+2026-12-31), with the PC on the phone's own hotspot:
+- pairing, wake, open app, battery and the admin lock worked;
+- unlock worked with Extend Unlock (the PC as a trusted Bluetooth device);
+- after the admin lock, unlock needed the PIN, which led to the side-key lock below.
+
+The side-key lock (app 0.2.0) is not yet tested on the phone.
 
 The Companion app lets KOCHERLA on your PC control your Android phone over your home Wi-Fi.
 KOCHERLA, its AI model and its voice keep running on the PC. The phone only runs the small
@@ -12,7 +18,7 @@ app (`apps/android`, Kotlin, about 1.7 MB).
 | Say (English / Telugu / Hindi) | What happens |
 |---|---|
 | "unlock my phone", "phone unlock cheyyi", "फ़ोन अनलॉक करो" | Wakes the screen and asks Android to open the lock screen (see below) |
-| "lock my phone", "mobile lock karo" | Locks the phone and turns its screen off |
+| "lock my phone", "mobile lock karo" | Locks the phone like the side key (see "Locking" below) |
 | "wake up my phone", "turn on my phone screen" | Turns the screen on |
 | "what's my phone battery", "phone battery entha", "फ़ोन की बैटरी कितनी है" | Battery and charging |
 | "open Instagram on my phone", "phone lo YouTube open cheyyi", "फ़ोन पर इंस्टाग्राम खोलो" | Opens an installed app by name |
@@ -35,8 +41,9 @@ KOCHERLA **never stores, sends or types your PIN, pattern or password**, and doe
 the lock screen. "Unlock my phone" asks Android itself to dismiss the lock screen
 (`KeyguardManager.requestDismissKeyguard`). Android then decides:
 
-- **Smart Lock with your PC as a trusted device:** the phone opens with no PIN while it is
-  connected to your PC by Bluetooth. KOCHERLA says "Your phone is unlocked."
+- **Extend Unlock (called Smart Lock on older phones) with your PC as a trusted device:** the
+  phone opens with no PIN while it is connected to your PC by Bluetooth. This needs no face or
+  fingerprint. KOCHERLA says "Your phone is unlocked."
 - **Face recognition:** the phone opens when it sees your face.
 - **Neither:** the phone shows its PIN screen. KOCHERLA says "Your phone is asking for your PIN
   or face", and never claims the phone was unlocked.
@@ -44,7 +51,27 @@ the lock screen. "Unlock my phone" asks Android itself to dismiss the lock scree
 Android always asks for the PIN after a restart, and after about 4 hours without use. This
 cannot be changed by any app.
 
-**Be aware:** with Smart Lock on, anyone at your PC can say "unlock my phone". KOCHERLA does not
+### Locking
+
+"Lock my phone" uses one of two methods:
+
+1. **Side-key lock (recommended).** An accessibility service, `LockService`, that can only
+   lock the screen (`GLOBAL_ACTION_LOCK_SCREEN`). Afterwards, Extend Unlock and face unlock still
+   work, so "unlock my phone" opens the phone again.
+2. **Admin lock (fallback).** Used only when the side-key lock is off, via
+   `DevicePolicyManager.lockNow`. Android treats it as a security lock: until the PIN is typed
+   once, Extend Unlock and face unlock are off. KOCHERLA says so when it locks this way.
+
+The side-key service subscribes to no events and cannot read window content
+(`res/xml/lock_service.xml`). It never taps or types.
+
+Turning it on:
+- Settings → Accessibility → Installed apps → KOCHERLA Companion → On.
+- Android shows a strong warning, because the same switch can allow far more in other apps.
+- If the switch is greyed out (the app is sideloaded): App info → ⋮ → **Allow restricted
+  settings**, then try again.
+
+**Be aware:** with Extend Unlock on, anyone at your PC can say "unlock my phone". KOCHERLA does not
 recognise whose voice it is.
 
 ## Setup (once)
@@ -83,9 +110,10 @@ pretend to be your PC.
 |---|---|
 | Notifications | Android shows "KOCHERLA Companion: Connected" while the app stays connected |
 | Display over other apps | Lets the app bring up the lock screen and open apps when you ask from the PC |
-| Lock the screen (device admin) | "Lock my phone". This is its only admin power: no wiping, no reading |
+| Lock like the side key (accessibility) | "Lock my phone" without making the next unlock need the PIN. Lock only; see "Locking" |
+| Lock the screen (device admin) | Fallback for "lock my phone". This is its only admin power: no wiping, no reading |
 | Battery: Unrestricted | App info → Battery → **Unrestricted**, so the phone does not put the app to sleep |
-| Smart Lock | Settings → Lock screen → Smart Lock → Trusted devices → add your PC (pair the PC over Bluetooth first) |
+| Extend Unlock | Pair the PC over Bluetooth first. Then Settings → Lock screen and AOD → Extend Unlock → Trusted devices → add your PC (older phones: Smart Lock) |
 
 ## When the PC's address changes (phone hotspot, router)
 
@@ -102,19 +130,24 @@ new address each time the hotspot restarts.
     certificate and answers as KOCHERLA.
   - Then it saves the new address and reconnects.
 
-The phone, as the hotspot, connecting to a device on its own hotspot is normal on Android, but
-it has not yet been tested on the A51.
+The phone, as the hotspot, connecting to a device on its own hotspot works: tested on a Galaxy
+A53 5G, Android 15.
 
-## Samsung Galaxy A51 notes (Android 13, One UI 5)
+## Samsung notes (tested: Galaxy A53 5G, Android 15 / One UI 7)
 
-- **Smart Lock** is under Settings → **Lock screen** → **Smart Lock**. It appears only when the
-  phone has a PIN, pattern or password.
+- **Extend Unlock** (Smart Lock on older One UI) is under Settings → **Lock screen and AOD** →
+  **Extend Unlock** (on some versions under *Secure lock settings*).
+  - It appears only when the phone has a PIN, pattern or password.
+  - It works without face or fingerprint.
+  - If it says the PC is not connected, Windows may have dropped the Bluetooth link; Phone Link
+    usually keeps it connected.
 - **Battery:** without **Unrestricted**, One UI may stop the connection after some minutes in the
   background.
-- **Face recognition** on the A51 uses the ordinary front camera, so a photo can sometimes fool
-  it. It is convenient, but weaker than a PIN.
-- Phase 2 (notifications) and phase 3 (screen reading) need **"Allow restricted settings"**,
-  because the app is sideloaded: App info → ⋮ → **Allow restricted settings**. Phase 1 does not.
+- **Face recognition** on these phones uses the ordinary front camera, so a photo can sometimes
+  fool it. It is convenient, but weaker than a PIN.
+- The side-key lock (an accessibility service) needs **"Allow restricted settings"**, because the
+  app is sideloaded: App info → ⋮ → **Allow restricted settings**. So will phase 2 (notifications)
+  and phase 3 (screen reading).
 
 ## Security
 

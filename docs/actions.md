@@ -326,6 +326,21 @@ page", "ఇది చదువు", "స్క్రీన్ మీద ఏమ�
   "read this" 2.1 s, "what's on my screen?" 7.9 s (English) and 6.8 s (Telugu), most of it the
   local model.
 
+## Android phone
+
+With the **KOCHERLA Companion** app paired (Mobile Companion page), KOCHERLA can control your
+Android phone over the home Wi-Fi. Full guide: [android-companion.md](android-companion.md).
+
+| Action | What it does | Confirmation | How the result is verified |
+|---|---|---|---|
+| `phone_status` | Battery, charging, network and screen state ("what's my phone battery") | no | (read-only) |
+| `phone_wake` | Turns the phone's screen on | no | the phone reports its screen is on |
+| `phone_unlock` | Wakes the phone and asks Android to open the lock screen. Without Extend Unlock (Smart Lock) or face unlock, Android shows the PIN screen. KOCHERLA never stores or types the PIN | no | the phone reports unlocked; otherwise the reply says it is asking for your PIN |
+| `phone_lock` | Locks the phone, like the side key (lock-only accessibility service), or with the admin lock as a fallback; then the reply says the next unlock needs the PIN | no | the phone reports it is locked |
+| `phone_open_app` | Opens an installed app by name ("open YouTube on my phone") | no | not verified: Android does not let another app see which app is in front, so the reply says the app was started |
+
+The phone accepts only this fixed list, with validated arguments.
+
 ## Permissions
 
 | Setting | Default | Where |
@@ -415,7 +430,10 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 * A UI editor for music folders, and a switch for the LLM router (API only for now).
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.
-* Home Assistant / smart home, and Android automation.
+* Home Assistant / smart home.
+* Android phone: notifications and replies, reading the phone's screen, calls, media, volume,
+  flashlight and alarms (phases 2 to 4 of the Companion app). Phase 1 is built: see
+  "Android phone" above.
 * Known limit: music playing loudly near the microphone can trigger the wake-word check
   often, which uses CPU. Ducking lowers it only while KOCHERLA is listening or speaking.
 * Music: playlists can't be reordered, no Most played view, no gapless playback, and the Windows
