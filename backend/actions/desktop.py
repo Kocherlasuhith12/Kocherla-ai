@@ -532,9 +532,18 @@ def _suspend() -> None:
     ctypes.windll.powrprof.SetSuspendState(0, 0, 0)  # sleep (not hibernate), wake events allowed
 
 
+HALT = threading.Event()  # set by the emergency stop (backend/security/center.py): typing ends at once
+_power_until = 0.0  # when the shutdown or restart KOCHERLA scheduled happens (time.time)
+
+
+def power_pending() -> bool:
+    """A shutdown, restart or sleep that KOCHERLA started is waiting to happen."""
+    return time.time() < _power_until or bool(_sleep_timer is not None and _sleep_timer.is_alive())
+
+
 def power(action: str, minutes: float = 1) -> dict:
     """Shut down / restart after ``minutes`` (Windows' own timer, cancellable), or sleep after a few seconds."""
-    global _sleep_timer
+    global _sleep_timer, _power_until
     _need_windows("power control")
     if action not in POWER_ACTIONS:
         raise ActionError(f"unknown power action '{action}'", "bad_args")
@@ -553,14 +562,17 @@ def power(action: str, minutes: float = 1) -> dict:
     ok = r.returncode == 0
     if not ok and r.returncode == 1190:  # ERROR_SHUTDOWN_IS_SCHEDULED
         raise ActionError("a shutdown or restart is already scheduled; say cancel shutdown first", "power_scheduled")
+    if ok:
+        _power_until = time.time() + secs
     return {"action": action, "seconds": secs, "verified": ok,
             "verification": f"Windows accepted it, in {secs} seconds" if ok
             else f"Windows refused it (code {r.returncode})"}
 
 
 def power_cancel() -> dict:
-    global _sleep_timer
+    global _sleep_timer, _power_until
     _need_windows("power control")
+    _power_until = 0.0
     cancelled_sleep = False
     if _sleep_timer is not None and _sleep_timer.is_alive():
         _sleep_timer.cancel()
@@ -713,6 +725,8 @@ def type_text(text: str, app: str = "") -> dict:
             units.append(int.from_bytes(enc[b:b + 2], "little"))
         sent = 0
         for u in units:  # one character at a time: Notepad and others drop keys that arrive in a burst
+            if HALT.is_set():
+                raise ActionError("typing was stopped", "automation_stopped")
             sent += _send([_char(u), _char(u, up=True)])
             time.sleep(TYPE_DELAY_S)
         if sent != len(units) * 2:

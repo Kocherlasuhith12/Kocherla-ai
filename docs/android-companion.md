@@ -377,8 +377,12 @@ A53 5G, Android 15.
   off work only by the fixed voice rules.
 - **Stopping it:**
   - **Emergency disconnect** on the PC cuts the phone off at once and turns phone control off.
-  - **Remove** (Mobile page, or Settings → iPad & phone) unpairs it; the app is disconnected
-    within seconds.
+  - **Disconnect** on the Security page, or "disconnect my phone", keeps the phone out but paired.
+    After **Allow again** it comes back by itself within about a minute.
+  - **Remove** (Mobile page, Security page, or Settings → iPad & phone) unpairs it; the app is
+    disconnected at once.
+  - "Stop all running automations" refuses every phone command except ending a call and locking
+    ([security.md](security.md#emergency-stop)).
   - On the phone, **Disconnect now** or **Forget this PC**.
 - **A pairing link from elsewhere is always confirmed on screen**, so a link on a web page
   cannot pair the phone without you seeing it.

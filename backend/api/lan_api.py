@@ -85,7 +85,7 @@ async def pair_code(request: Request, kind: str = "browser"):
 @router.delete("/devices/{dev_id}")
 async def remove_device(dev_id: str, request: Request):
     lan = _lan(request)
-    gone = lan.pairing.remove(dev_id)
+    gone = request.app.state.services.security.remove(dev_id)
     if not gone:
         raise HTTPException(404, "No such device.")
     _audit(request, "lan_device_removed", {"device": gone["name"]}, "removed")
@@ -141,11 +141,14 @@ async def pair_submit(request: Request, code: str = Form(""), name: str = Form("
     _only_lan(request)
     lan = _lan(request)
     got = lan.pairing.redeem(code, name)
+    security, address = request.app.state.services.security, request.client.host if request.client else ""
     if got is None:
+        security.bad_pairing_code(address, request.headers.get("user-agent", ""))
         return _page("Pairing failed", "<h1>That pairing code did not work</h1><p>It may have expired or been used. "
                      "On your PC, press <b>Pair a device</b> again.</p>", 403)
     dev, token = got
     request.app.state.services.store.audit("lan_device_paired", {"device": dev["name"]}, "ok", "paired", True, "network")
+    security.paired(dev, address)
     r = RedirectResponse("/lan/welcome", 303)
     r.set_cookie(COOKIE, token, max_age=COOKIE_AGE, path="/", secure=True, httponly=True, samesite="strict")
     return r

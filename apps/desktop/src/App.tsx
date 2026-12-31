@@ -14,6 +14,9 @@ import { MusicPage } from './pages/Music'
 import { MobilePage } from './pages/Mobile'
 import { PlayerBar } from './components/PlayerBar'
 import { ReminderAlert } from './components/ReminderAlert'
+import { SecurityAlert } from './components/SecurityAlert'
+import { SecurityPage } from './pages/Security'
+import { useSecurityStatus } from './lib/security'
 
 const NAV = [
   { id: 'assistant', label: 'Voice Assistant', icon: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3' },
@@ -29,6 +32,7 @@ const NAV = [
   { id: 'models', label: 'AI Models', icon: 'M4 7l8-4 8 4-8 4-8-4Zm0 5l8 4 8-4M4 17l8 4 8-4' },
   { id: 'engines', label: 'Inference Engines', icon: 'M5 5h14v6H5zM5 13h14v6H5zM8 8h.01M8 16h.01' },
   { id: 'tools', label: 'Tools & Permissions', icon: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4Z' },
+  { id: 'security', label: 'Security', icon: 'M7 11h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1ZM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11M12 14.5v2' },
   { id: 'system', label: 'System Resources', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
   { id: 'settings', label: 'Settings', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z' },
 ] as const
@@ -87,7 +91,9 @@ export default function App() {
   }, [uiLang])
 
   const engineUp = status?.providers.find((p) => p.provider === status.default_provider)?.available
-  const L = (en: string) => tr(en, uiLang)
+  const L = (en: string, vars?: Record<string, string | number>) => tr(en, uiLang, vars)
+  const { status: security, available: securityHere, refresh: refreshSecurity } = useSecurityStatus()
+  const alerts = security?.unseen.length ?? 0
 
   return (
     <LangProvider value={uiLang}>
@@ -125,6 +131,14 @@ export default function App() {
           <StatusDot ok={!offline} label={offline ? L('Local service unreachable') : L('Local service running')} />
           <StatusDot ok={!!engineUp} label={engineUp ? `${status?.default_provider} · ${status?.default_model}` : L('Inference engine offline')} />
           <StatusDot ok={!!status?.speech.stt_installed} label={status?.speech.stt_installed ? L('Offline speech ready') : L('Speech model missing')} />
+          {security && (
+            <button className="block max-w-full text-left hover:underline" onClick={() => setPage('security')}>
+              <StatusDot
+                ok={security.level === 'ok'}
+                label={security.stopped ? L('Automation is stopped') : alerts ? L('New security alerts: {n}', { n: alerts }) : L('No security alerts')}
+              />
+            </button>
+          )}
           <p className="indic pt-1 text-subtle">{L('Works without internet')}</p>
           <div className="flex items-center gap-2 pt-1">
           <select className="input !rounded-full !py-1.5 text-xs" value={uiLang} onChange={(e) => setUiLang(e.target.value as UiLang)} aria-label="Interface language">
@@ -144,6 +158,16 @@ export default function App() {
             {L('Cannot reach the local KOCHERLA service on 127.0.0.1:8765. Start it with')} <code className="font-mono">scripts\dev.ps1</code>.
           </div>
         )}
+        {security?.stopped && (
+          <div role="status" className="indic flex flex-wrap items-center gap-3 border-b border-saffron/25 bg-saffron/[0.07] px-6 py-2 text-sm text-saffron">
+            {L('Automation is stopped: KOCHERLA talks with you, but does nothing.')}
+            {page !== 'security' && (
+              <button className="underline" onClick={() => setPage('security')}>
+                {L('Open Security')}
+              </button>
+            )}
+          </div>
+        )}
         {page === 'assistant' ? (
           <Assistant uiLang={uiLang} status={status} onStatusChange={refresh} />
         ) : (
@@ -161,6 +185,7 @@ export default function App() {
             {page === 'models' && <Models status={status} onChange={refresh} />}
             {page === 'engines' && <Engines />}
             {page === 'tools' && <ToolsPage />}
+            {page === 'security' && <SecurityPage available={securityHere} onChange={() => void refreshSecurity()} onOpenTools={() => setPage('tools')} />}
             {page === 'system' && <SystemPage />}
             {page === 'settings' && <SettingsPage status={status} theme={theme} setTheme={setTheme} />}
           </div>
@@ -169,7 +194,10 @@ export default function App() {
       {page !== 'music' && <PlayerBar />}
       </div>
       {/* The Voice Assistant page speaks alarms itself; elsewhere a chime draws attention to the alert. */}
-      <ReminderAlert chime={page !== 'assistant'} />
+      <div className="pointer-events-none fixed right-4 top-4 z-50 flex w-80 flex-col gap-2" aria-live="assertive">
+        <ReminderAlert chime={page !== 'assistant'} />
+        {page !== 'security' && <SecurityAlert status={security} onSeen={() => void refreshSecurity()} onOpen={() => setPage('security')} />}
+      </div>
     </div>
     </LangProvider>
   )

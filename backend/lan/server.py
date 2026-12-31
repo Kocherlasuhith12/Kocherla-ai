@@ -74,13 +74,14 @@ class _Server(uvicorn.Server):
 
 
 class LanServer:
-    def __init__(self, app, store, cert_dir: Path, port: int, bind_host: str = "0.0.0.0") -> None:
+    def __init__(self, app, store, cert_dir: Path, port: int, bind_host: str = "0.0.0.0", center=None) -> None:
         self.inner = app
         self.store = store
         self.cert_dir = cert_dir
         self.port = port
         self.bind_host = bind_host  # tests use 127.0.0.1
-        self.pairing = Pairing(store)
+        self.center = center  # SecurityCenter: refused requests, open connections, the paired devices
+        self.pairing = center.pairing if center is not None else Pairing(store)
         self._server: _Server | None = None
         self._task: asyncio.Task | None = None
         self._sock: socket.socket | None = None
@@ -142,7 +143,7 @@ class LanServer:
             return False
         self.ips = ips
         self._hosts = set(ips) | set(names)
-        app = LanGuard(self.inner, self.pairing, self.hosts, self.port)
+        app = LanGuard(self.inner, self.pairing, self.hosts, self.port, self.center)
         config = uvicorn.Config(app, ssl_certfile=str(certfile), ssl_keyfile=str(keyfile), lifespan="off",
                                 log_level="warning", ws_max_size=2**20, timeout_graceful_shutdown=3,
                                 proxy_headers=False, server_header=False)

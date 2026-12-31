@@ -85,6 +85,8 @@ class DeviceActions:
             if st["tool"] == "news" and not args.get("lang") and lang:
                 args["lang"] = lang  # headlines in the language KOCHERLA is answering in
             res = self.reg.run_step(st["tool"], args, origin=f"routine:{r['id']}", confirmed=confirmed)
+            if res.get("code") == "automation_stopped":  # the emergency stop: none of the later steps either
+                raise ToolError(res["error"], "automation_stopped")
             if res["status"] != "ok" and st.get("optional"):
                 res["skipped"] = True  # e.g. weather while it is off, or no music to stop
             elif res["status"] != "ok":

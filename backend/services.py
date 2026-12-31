@@ -21,6 +21,8 @@ from .memory.store import Store
 from .music.hub import MusicHub
 from .music.library import MusicIndex
 from .monitoring.system import Monitor
+from .security.center import SecurityCenter
+from .security.tools import register_security_actions
 from .speech.catalog import DownloadManager
 from .speech.stt.whisper_stt import WhisperSTT
 from .speech.stt.whispercpp import WhisperCpp
@@ -44,6 +46,7 @@ class Services:
     llm_router: LLMRouter | None = None
     music: MusicHub | None = None
     phone: PhoneHub | None = None
+    security: SecurityCenter | None = None
     sessions: set = field(default_factory=set)
     # "Close KOCHERLA" by voice: time.time() after which the desktop overlay quits the app (once the
     # goodbye has played). In memory only, so a restart never quits straight away.
@@ -72,6 +75,42 @@ def music_folders(store: Store) -> list[Path]:
     return out
 
 
+def _emergency_halts(security: SecurityCenter, tools: ToolRegistry, media: MediaActions, music: MusicHub,
+                     phone: PhoneHub) -> None:
+    """What the emergency stop halts, besides refusing every new action. Each says what it stopped, or None."""
+    from .actions import desktop
+
+    def waiting() -> str | None:
+        n = tools.cancel_pending()
+        return f"{n} waiting action{'s' if n > 1 else ''}" if n else None
+
+    def typing() -> None:
+        desktop.HALT.set()
+
+    def player() -> str | None:
+        if not media.player.active:
+            return None
+        media.player.stop(True)
+        return "the music"
+
+    def downloads() -> str | None:
+        busy = [j for j in music.downloader.list() if j["state"] in ("queued", "downloading", "verifying")]
+        n = sum(bool(music.downloader.cancel(j["id"])) for j in busy)
+        return f"{n} download{'s' if n > 1 else ''}" if n else None
+
+    def power() -> str | None:
+        if not desktop.power_pending():
+            return None
+        desktop.power_cancel()
+        return "the planned shutdown, restart or sleep"
+
+    def phone_commands() -> str | None:
+        n = phone.drop_pending()
+        return f"{n} phone command{'s' if n > 1 else ''}" if n else None
+
+    security.halts += [typing, waiting, power, player, downloads, phone_commands]
+
+
 def build_services(settings: Settings) -> Services:
     ollama = OllamaProvider(settings.ollama_url, settings.keep_alive, settings.request_timeout_s,
                             num_ctx=settings.num_ctx, num_threads=settings.num_threads)
@@ -98,6 +137,9 @@ def build_services(settings: Settings) -> Services:
     }
     voice_gender = store.get_setting("voice_gender", settings.tts_gender)
     tools = ToolRegistry(store)
+    security = tools.security = SecurityCenter(store)
+    store.on_audit = security.on_audit
+    register_security_actions(tools, security)
 
     def download_default() -> Path:
         music = default_music_folders()
@@ -121,6 +163,7 @@ def build_services(settings: Settings) -> Services:
                      youtube_allowed=lambda: tools.youtube_enabled,
                      cache_folder=lambda: settings.data_dir / "cache" / "music")
     devices.hub = music
+    _emergency_halts(security, tools, media, music, phone)
     from .actions.spotify import Spotify, start_spotify_app
 
     devices.spotify = Spotify(store, settings.port, lambda: online._client(), start_spotify_app)
@@ -141,5 +184,5 @@ def build_services(settings: Settings) -> Services:
                             if settings.stt_engine == "auto" else None)),
         tts=PiperTTS(settings.models_dir, {}, profiles=voice_profiles, gender=voice_gender),
         tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
-        media=media, devices=devices, llm_router=llm_router, music=music, phone=phone,
+        media=media, devices=devices, llm_router=llm_router, music=music, phone=phone, security=security,
     )

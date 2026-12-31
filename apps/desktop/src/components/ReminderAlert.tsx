@@ -7,7 +7,7 @@ import { KindIcon } from './KindIcon'
  * Shows an alert, with a short chime, when an alarm, timer or reminder goes off.
  * The backend marks it as gone off and speaks it to an open voice session; this makes
  * it visible on every page too. Ones that went off before the page was opened are not
- * shown again.
+ * shown again. App.tsx places the cards.
  */
 export function ReminderAlert({ chime }: { chime: boolean }) {
   const L = useT()
@@ -45,7 +45,7 @@ export function ReminderAlert({ chime }: { chime: boolean }) {
 
   if (!due.length) return null
   return (
-    <div className="pointer-events-none fixed right-4 top-4 z-50 flex w-80 flex-col gap-2" aria-live="assertive">
+    <>
       {due.map((r) => {
         const k = r.kind ?? 'reminder'
         return (
@@ -65,7 +65,7 @@ export function ReminderAlert({ chime }: { chime: boolean }) {
           </div>
         )
       })}
-    </div>
+    </>
   )
 }
 

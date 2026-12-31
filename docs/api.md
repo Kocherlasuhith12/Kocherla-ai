@@ -45,7 +45,30 @@ Requests with a non-loopback `Host`, or a foreign `Origin`, get `403`.
 | GET | `/api/system` | live CPU/RAM/battery, engine memory, loaded models |
 | GET | `/api/metrics` | measured voice-turn latencies (medians, p90) and recent errors |
 | GET | `/api/privacy/export` | all local data as JSON |
-| POST | `/api/privacy/erase?confirm=ERASE` | delete conversations, memories, notes, reminders, audit log |
+| POST | `/api/privacy/erase?confirm=ERASE` | delete conversations, memories, notes, reminders, audit log, security events, pairing history |
+
+## Security (`/api/security`)
+
+For this computer only: refused on the home-network listener, whatever the device. Details in
+[security.md](security.md).
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/security/status` | light: `level` (ok, attention, stopped), new alerts, number of connected devices |
+| GET | `/api/security/overview` | everything the Security page shows |
+| POST | `/api/security/events/seen` | mark all alerts as seen |
+| POST | `/api/security/stop` / `/resume` | emergency stop; turn automation back on |
+| POST | `/api/security/devices/{id}/disconnect` / `/allow` | keep a paired device out; let it in again |
+| PUT | `/api/security/devices/{id}/permissions` | `{voice?, actions?, data?, settings?}` for a paired browser |
+| DELETE | `/api/security/sessions/{id}` | close one connection of a paired device |
+| PUT | `/api/security/permissions` | `{<kind of action>: "allow" \| "ask" \| "block"}` |
+| PUT | `/api/security/policies` | `{show_alerts?, speak_alerts?, watch_sensors?, remove_unused_days?}` |
+| DELETE | `/api/security/credentials/{name}` | forget a saved key |
+| POST | `/api/security/local-key/renew` | a new `api_token`; the old one stops working at once |
+
+An action that these settings refuse returns `status: "error"` from `/api/tools/request` with the code
+`automation_stopped`, `permission_blocked` or `device_not_allowed`. On the home network, a paired
+browser gets `403` for requests its permissions do not cover.
 
 ## Music Hub (`/api/music`)
 

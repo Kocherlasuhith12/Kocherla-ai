@@ -344,7 +344,7 @@ backend/
   evaluation/        metrics for the speech benchmarks
   tools/             permissioned tool registry
   monitoring/        CPU/RAM/latency metrics (real values only)
-  security/          localhost guard and API token
+  security/          localhost guard, security center, permissions, encrypted keys
 integrations/openwebui/  optional workbench launcher
 benchmarks/          datasets and measured results
 scripts/             setup, start, model download/conversion, evaluation
@@ -364,7 +364,7 @@ docs/                architecture, ADRs, API, voice protocol, guides
 | [Recording guide](docs/recording-guide.md) | [Decisions (ADRs)](docs/adr/README.md) | [Voice WebSocket protocol](docs/voice-protocol.md) | [Music Hub](docs/music-hub.md) |
 | [Privacy policy](docs/privacy-policy.md) | [Roadmap](docs/roadmap.md) | [Environment report](docs/environment-report.md) | [Speech engines](docs/speech.md) |
 | [Desktop app and installer](docs/desktop-app.md) | [Compatibility matrix](docs/compatibility-matrix.md) | [iPad and phone browser access](docs/ipad.md) | [LLM engines](docs/engines.md) |
-| | [Android plan (on-device, deferred)](docs/android-plan.md) | | [Android Companion (experimental)](docs/android-companion.md) |
+| [Security center](docs/security.md) | [Android plan (on-device, deferred)](docs/android-plan.md) | | [Android Companion (experimental)](docs/android-companion.md) |
 
 ## 🔐 Security
 
@@ -380,6 +380,13 @@ docs/                architecture, ADRs, API, voice protocol, guides
   fixed list of commands, which both sides check.
   - It never stores, sends or types your PIN.
   - 🛑 **Emergency disconnect** on the PC cuts the phone off at once.
+- 🛡️ **The Security page** shows connected devices, refused connection attempts and pairing history.
+  - Every kind of action can be allowed, asked first or blocked, and each paired browser has its own
+    permissions.
+  - 🛑 **Emergency stop** (*"stop all running automations"*) halts all automation until you turn it
+    back on.
+  - Saved API keys and sign-ins are encrypted by Windows for your account.
+  - It sees only what reaches KOCHERLA. It is not an antivirus. See [docs/security.md](docs/security.md).
 - 📝 Every action is written to a local audit log.
 - 🧱 Retrieved documents, memories and screen text are treated as data, never as instructions.
 

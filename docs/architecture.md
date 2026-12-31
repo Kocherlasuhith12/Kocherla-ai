@@ -90,14 +90,14 @@ States: `idle → listening → thinking → speaking → listening (follow-up) 
 | Default LLM | `gemma3:4b` chosen by measurement | 0003 |
 | Wake word | ASR-based phrase spotting until a trained KWS model exists | 0004 |
 | Speech | faster-whisper INT8 + language-specific fine-tunes; Piper voices | 0005 |
-| Security | Loopback bind, Host/Origin/token guard, no shell tool | 0006 |
+| Security | Loopback bind, Host/Origin/token guard, no shell tool; one security center for devices, permissions and the emergency stop ([security.md](security.md)) | 0006 |
 | Desktop packaging | Local web app now; Tauri once Rust is installed | 0007 |
 | Android | Native Kotlin, llama.cpp/LiteRT-LM on device, no desktop dependency | 0008 |
 
 ## 4. Data and privacy
 
 * `%LOCALAPPDATA%\KocherlaAI\data\` — `kocherla.db` (memories, voice conversations,
-  notes, reminders, audit log, settings), `api_token`, `models/` (Whisper, Piper).
+  notes, reminders, audit log, security events, settings; saved API keys encrypted), `api_token`, `models/` (Whisper, Piper).
 * Microphone audio is processed in memory and never written to disk.
 * Network access: only explicit model downloads. No telemetry.
 * Open WebUI keeps its own data in `%LOCALAPPDATA%\KocherlaAI\openwebui\data`.
@@ -121,6 +121,7 @@ States: `idle → listening → thinking → speaking → listening (follow-up) 
 | `backend/voice` | voice session state machine, intents, spoken templates |
 | `backend/memory` | SQLite store |
 | `backend/tools` | permission-controlled tools |
+| `backend/security` | localhost guard, security center, encrypted keys ([security.md](security.md)) |
 | `backend/music` | Music Hub: library index, text matching, providers, licensed downloads, music intents, media keys ([music-hub.md](music-hub.md)) |
 | `backend/api` | REST, OpenAI-compatible API, tool server, WebSocket |
 | `apps/desktop` | React UI |

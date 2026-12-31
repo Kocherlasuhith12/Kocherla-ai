@@ -12,7 +12,7 @@ router = APIRouter()
 async def voice(ws: WebSocket):
     await ws.accept()
     services = ws.app.state.services
-    session = VoiceSession(services, ws.send_json, ws.send_bytes)
+    session = VoiceSession(services, ws.send_json, ws.send_bytes, device=ws.scope.get("kocherla_device"))
     services.sessions.add(session)
     try:
         await session.start()

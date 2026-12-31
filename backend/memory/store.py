@@ -7,12 +7,19 @@ Everything is stored in ``<data_dir>/kocherla.db`` on this device only.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sqlite3
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
+
+from ..security import secretbox
+from ..security.context import device_name
+
+log = logging.getLogger("kocherla")
 
 SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -54,8 +61,20 @@ CREATE TABLE IF NOT EXISTS audit_log (
     id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, tool TEXT, args TEXT, status TEXT,
     result TEXT, confirmed INTEGER, origin TEXT
 );
+-- backend/security/center.py: what the Security page and "show my recent security activity" tell
+CREATE TABLE IF NOT EXISTS security_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, last_ts REAL, kind TEXT, severity TEXT,
+    count INTEGER DEFAULT 1, data TEXT, seen INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS device_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, device_id TEXT, name TEXT, kind TEXT, event TEXT,
+    detail TEXT DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 """
+
+
+MAX_EVENTS = 1000  # security events kept, the newest ones
 
 
 def _now() -> float:
@@ -73,8 +92,11 @@ class Store:
         self.db = sqlite3.connect(str(path), check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
+        self.db.execute("PRAGMA secure_delete=ON")  # what is deleted or replaced is overwritten in the file
         self.db.executescript(SCHEMA)
+        self.on_audit: Callable[[str, str, str, bool], None] | None = None  # (tool, status, origin, confirmed)
         self._migrate()
+        self._seal_secrets()
 
     def _migrate(self) -> None:
         """Columns added after the first release; existing databases get them here."""
@@ -86,6 +108,31 @@ class Store:
         add("reminders", "kind", "TEXT DEFAULT 'reminder'")  # reminder | alarm | timer
         add("notes", "updated_at", "REAL")
         add("contacts", "email", "TEXT DEFAULT ''")  # for email drafts; phone may then be ""
+        add("audit_log", "device", "TEXT DEFAULT ''")  # the paired device it came from; "" = this computer
+
+    def _seal_secrets(self) -> None:
+        """Encrypt the keys and tokens that an earlier version saved as plain text, and remove what is left
+        of them in the database file. One that cannot be encrypted stays as it was."""
+        if not secretbox.available():
+            return
+        done = 0
+        for key in secretbox.SECRET_SETTINGS:
+            raw = self._raw_setting(key)
+            if not raw or secretbox.is_sealed(raw):
+                continue
+            try:
+                self._write_setting(key, secretbox.seal(raw))
+                done += 1
+            except OSError as e:
+                log.warning("%s could not be encrypted: %s", key, e)
+        if done:
+            log.info("%d saved key(s) or token(s) are encrypted now", done)
+            try:
+                with self._lock:
+                    self.db.execute("VACUUM")
+                    self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchall()
+            except sqlite3.OperationalError as e:  # another program has the database open
+                log.warning("old copies of the keys may remain in the database file until it is compacted: %s", e)
 
     def _q(self, sql: str, args: tuple = ()) -> list[dict]:
         with self._lock:
@@ -98,11 +145,39 @@ class Store:
             return cur.rowcount
 
     # -- settings -------------------------------------------------------------
-    def get_setting(self, key: str, default=None):
+    def _raw_setting(self, key: str, default=None):
         rows = self._q("SELECT value FROM settings WHERE key=?", (key,))
         return json.loads(rows[0]["value"]) if rows else default
 
+    def get_setting(self, key: str, default=None):
+        value = self._raw_setting(key, default)
+        if key in secretbox.SECRET_SETTINGS and secretbox.is_sealed(value):
+            try:
+                return secretbox.unseal(value)
+            except OSError as e:  # the database came from another Windows account: enter the key again
+                log.warning("%s cannot be read on this Windows account: %s", key, e)
+                return default
+        return value
+
     def set_setting(self, key: str, value) -> None:
+        if key in secretbox.SECRET_SETTINGS and value and secretbox.available():
+            value = secretbox.seal(value)
+        self._write_setting(key, value)
+
+    def secret_state(self, key: str) -> str:
+        """"none", "encrypted", "plain" (not on Windows) or "unreadable" (from another Windows account)."""
+        raw = self._raw_setting(key)
+        if not raw:
+            return "none"
+        if not secretbox.is_sealed(raw):
+            return "plain"
+        try:
+            secretbox.unseal(raw)
+            return "encrypted"
+        except OSError:
+            return "unreadable"
+
+    def _write_setting(self, key: str, value) -> None:
         self._x("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (key, json.dumps(value)))
 
@@ -320,11 +395,42 @@ class Store:
 
     # -- audit ------------------------------------------------------------------
     def audit(self, tool: str, args: dict, status: str, result: str, confirmed: bool, origin: str) -> None:
-        self._x("INSERT INTO audit_log(ts,tool,args,status,result,confirmed,origin) VALUES(?,?,?,?,?,?,?)",
-                (_now(), tool, json.dumps(args, ensure_ascii=False), status, result[:2000], int(confirmed), origin))
+        """One line of the action history. Anything that looks like a key or password is left out."""
+        self._x("INSERT INTO audit_log(ts,tool,args,status,result,confirmed,origin,device) VALUES(?,?,?,?,?,?,?,?)",
+                (_now(), tool, json.dumps(secretbox.redact(args), ensure_ascii=False), status,
+                 secretbox.redact_text(result)[:2000], int(confirmed), origin, device_name()))
+        if self.on_audit is not None:
+            self.on_audit(tool, status, origin, confirmed)
 
     def audit_entries(self, limit: int = 200) -> list[dict]:
         return self._q("SELECT * FROM audit_log ORDER BY id DESC LIMIT ?", (limit,))
+
+    # -- security events and the pairing history (backend/security/center.py) ------
+    def add_event(self, ts: float, kind: str, severity: str, data: dict, seen: bool = False) -> int:
+        with self._lock:
+            cur = self.db.execute("INSERT INTO security_events(ts,last_ts,kind,severity,data,seen) VALUES(?,?,?,?,?,?)",
+                                  (ts, ts, kind, severity, json.dumps(data, ensure_ascii=False), int(seen)))
+            self.db.execute("DELETE FROM security_events WHERE id <= ?", (cur.lastrowid - MAX_EVENTS,))
+            self.db.commit()
+            return cur.lastrowid
+
+    def update_event(self, eid: int, last_ts: float, count: int, severity: str, data: dict, seen: bool) -> None:
+        self._x("UPDATE security_events SET last_ts=?, count=?, severity=?, data=?, seen=? WHERE id=?",
+                (last_ts, count, severity, json.dumps(data, ensure_ascii=False), int(seen), eid))
+
+    def events(self, limit: int = 100, since: float = 0.0) -> list[dict]:
+        rows = self._q("SELECT * FROM security_events WHERE last_ts>=? ORDER BY last_ts DESC, id DESC LIMIT ?", (since, limit))
+        return [{**r, "data": json.loads(r["data"] or "{}"), "seen": bool(r["seen"])} for r in rows]
+
+    def mark_events_seen(self) -> int:
+        return self._x("UPDATE security_events SET seen=1 WHERE seen=0")
+
+    def add_device_history(self, ts: float, device_id: str, name: str, kind: str, event: str, detail: str = "") -> None:
+        self._x("INSERT INTO device_history(ts,device_id,name,kind,event,detail) VALUES(?,?,?,?,?,?)",
+                (ts, device_id, name, kind, event, detail))
+
+    def device_history(self, limit: int = 200) -> list[dict]:
+        return self._q("SELECT * FROM device_history ORDER BY ts DESC, id DESC LIMIT ?", (limit,))
 
     # -- privacy ------------------------------------------------------------------
     def export_all(self) -> dict:
@@ -337,6 +443,8 @@ class Store:
             "tasks": self.list_tasks(include_done=True),
             "contacts": self.list_contacts(),
             "audit_log": self.audit_entries(10_000),
+            "security_events": self.events(MAX_EVENTS),
+            "device_history": self.device_history(10_000),
             **self._music_export(),
         }
 
@@ -355,7 +463,8 @@ class Store:
 
     def erase_all(self) -> None:
         with self._lock:
-            for t in ("messages", "conversations", "memories", "notes", "reminders", "tasks", "contacts", "audit_log"):
+            for t in ("messages", "conversations", "memories", "notes", "reminders", "tasks", "contacts", "audit_log",
+                      "security_events", "device_history"):
                 self.db.execute(f"DELETE FROM {t}")  # noqa: S608 - fixed table names
             if "music_playlists" in self._tables():
                 # Music Hub: playlists and history go; the index of the user's own files is kept

@@ -166,9 +166,10 @@ interface Audit {
   result: string
   confirmed: number
   origin: string
+  device: string // the paired device that asked; '' = this computer
 }
 
-const STATUSES = ['ok', 'error', 'rejected', 'pending_confirmation', 'declined', 'expired', 'setting', 'unverified']
+const STATUSES = ['ok', 'error', 'rejected', 'pending_confirmation', 'declined', 'expired', 'setting', 'unverified', 'blocked', 'cancelled']
 
 export function ToolsPage() {
   const L = useT()
@@ -426,7 +427,7 @@ export function ToolsPage() {
                   <tr key={a.id} className="border-t border-line align-top">
                     <td className="whitespace-nowrap py-1.5 pr-3 text-subtle">{f.dateTime(a.ts)}</td>
                     <td className="pr-3 font-medium">{a.tool}</td>
-                    <td className="pr-3">{a.origin === 'ui' ? L('this app') : a.origin === 'voice' ? L('voice') : a.origin}</td>
+                    <td className="pr-3">{a.origin === 'ui' ? L('this app') : a.origin === 'voice' ? L('voice') : a.origin}{a.device && ` · ${a.device}`}</td>
                     <td className={`pr-3 ${a.status === 'ok' ? 'text-teal' : a.status === 'error' ? 'text-kumkum' : 'text-saffron'}`}>
                       {STATUSES.includes(a.status) ? L(a.status) : a.status}
                     </td>
@@ -476,7 +477,7 @@ export function SettingsPage({ status, theme, setTheme }: { status: Status | nul
           <button
             className="btn-danger"
             onClick={async () => {
-              if (prompt(L('This deletes all conversations, memories, notes, reminders, tasks, contacts and the audit log. Type ERASE to confirm.')) !== 'ERASE') return
+              if (prompt(L('This deletes all conversations, memories, notes, reminders, tasks, contacts, the audit log and the security history. Type ERASE to confirm.')) !== 'ERASE') return
               await api.post('/api/privacy/erase?confirm=ERASE')
               setMsg(L('All local data was erased.'))
             }}

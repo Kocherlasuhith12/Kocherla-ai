@@ -1,7 +1,8 @@
 """Intent router: text -> action intent, or None for ordinary conversation.
 
 Order:
-0. While a call rings on the paired phone: "answer it", "cut it", "who is it" (backend/phone).
+0. While a call rings on the paired phone: "answer it", "cut it", "who is it" (backend/phone). Then the
+   security commands: "stop all automations", "disconnect this device" (backend/security/intents.py).
 1. Core intents (backend/voice/intents.py): stop, yes/no, remember, notes, reminders, time,
    weather, calculator, open app.
 2. Routine triggers ("good morning", "coding mode on", "స్టడీ మోడ్ ఆన్ చేయి").
@@ -22,6 +23,7 @@ from dataclasses import dataclass, field
 import httpx
 
 from ..phone.intents import active_call_intent, call_command, phone_intent, ringing_intent
+from ..security.intents import security_intent
 from ..voice.intents import Intent, parse_intent
 from .commands import QUESTION, parse_command
 from .routines import match_routine
@@ -51,6 +53,7 @@ class RouteContext:
     player_paused: bool = False
     phone_ringing: bool = False  # a call rings on the paired phone: "answer it", "cut it", "who is it"
     phone_active: bool = False  # a call is on: "cut it" ends it
+    devices: tuple[str, ...] = ()  # names of the paired devices: "disconnect Suhith's iPad"
 
 
 # Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
@@ -98,6 +101,8 @@ def route_rules(text: str, ctx: RouteContext) -> Intent | None:
         return ring
     if ctx.phone_active and (end := call_command(text, False) or active_call_intent(text)):
         return end
+    if not text.lower().lstrip().startswith("type ") and (sec := security_intent(text, ctx.devices)):
+        return sec  # before "stop ...", "open ..." and the phone: these words mean the whole of KOCHERLA
     it = parse_intent(text)
     if it is not None and it.kind != "tool":
         return it  # stop / yes / no / remember

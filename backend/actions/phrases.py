@@ -374,8 +374,16 @@ def p(_key: str, lang: str, **kw) -> str:
         return t.get("en", text).format(**kw)
 
 
+# an action that the owner's security settings refused (SecurityCenter.refusal)
+SECURITY_CODES = {"automation_stopped", "device_not_allowed", "permission_blocked"}
+
+
 def phrase(tool: str, res: dict, lang: str) -> str:
     """The spoken reply for one action result."""
+    if tool.startswith("security_") or res.get("code") in SECURITY_CODES:
+        from ..security.phrases import security_phrase
+
+        return security_phrase(tool, res)
     if tool.startswith("phone_"):
         from ..phone.phrases import phone_phrase
 

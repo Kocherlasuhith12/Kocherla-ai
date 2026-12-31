@@ -87,11 +87,14 @@ async def pair_app(body: PairApp, request: Request):
         raise HTTPException(404)
     lan = request.app.state.lan
     got = lan.pairing.redeem(body.code, body.name, kind="android_app")
+    security, address = request.app.state.services.security, request.client.host if request.client else ""
     if got is None:
+        security.bad_pairing_code(address, request.headers.get("user-agent", ""))
         raise HTTPException(403, "That pairing code did not work. On the PC, press Pair the Android app again.")
     dev, key = got
     request.app.state.services.store.audit("lan_device_paired", {"device": dev["name"], "kind": "android_app"},
                                            "ok", "paired", True, "network")
+    security.paired(dev, address)
     return {"device_id": dev["id"], "key": key, "pc_name": socket.gethostname()[:40]}
 
 

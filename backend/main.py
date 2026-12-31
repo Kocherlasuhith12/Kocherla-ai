@@ -19,13 +19,15 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from .actions import desktop
 from .api import music as music_api
-from .api import lan_api, openai_api, phone_api, rest, spotify_api, tool_server, voice_ws
+from .api import lan_api, openai_api, phone_api, rest, security_api, spotify_api, tool_server, voice_ws
 from .config import get_settings
 from .lan.server import LanServer
 from .multilingual.detect import detect_language
 from .phone.announce import CallAnnouncer
 from .security.guard import LocalGuard
+from .security.phrases import event_text
 from .services import build_services
 from .voice.session import voice_instructions
 from .voice.templates import say
@@ -129,6 +131,32 @@ async def _lan_follow_loop(app: FastAPI) -> None:
             app.state.services.monitor.record_error("lan", str(e))
 
 
+async def _security_loop(app: FastAPI) -> None:
+    """Every 15 seconds: write down counted refusals, look at what uses the camera or microphone (when that
+    is on), remove devices unused for too long (when that is on)."""
+    s = app.state.services
+    while True:
+        await asyncio.sleep(15)
+        try:
+            await asyncio.to_thread(s.security.housekeeping)
+        except Exception as e:  # noqa: BLE001
+            s.monitor.record_error("security", str(e))
+
+
+def _speak_alerts(services, loop: asyncio.AbstractEventLoop) -> None:
+    """Security alerts are said aloud too, on this computer, once the owner turns that on."""
+    async def tell(text: str) -> None:
+        for sess in list(services.sessions):
+            if sess.device is None:
+                await sess.speak_notification(text, "en")
+
+    def on_alert(event: dict) -> None:  # called from any thread
+        if services.security.policies()["speak_alerts"]:
+            asyncio.run_coroutine_threadsafe(tell(f"Security alert. {event_text(event)}."), loop)
+
+    services.security.on_alert = on_alert
+
+
 async def _first_music_scan(s) -> None:
     try:
         n = await asyncio.to_thread(s.music.index.scan)
@@ -154,9 +182,14 @@ async def lifespan(app: FastAPI):
     services = build_services(settings)
     app.state.services = services
     tool_server.app.state.services = services
+    services.security.loop = asyncio.get_running_loop()
+    _speak_alerts(services, services.security.loop)
+    if services.security.stopped:
+        desktop.HALT.set()  # stopped before the restart: stays stopped until the owner resumes it
     if services.phone is not None:  # "Amma is calling your phone"
         services.phone.on_call = CallAnnouncer(services).on_call
-    tasks = [asyncio.create_task(_reminder_loop(app)), asyncio.create_task(_idle_unload_loop(app))]
+    tasks = [asyncio.create_task(_reminder_loop(app)), asyncio.create_task(_idle_unload_loop(app)),
+             asyncio.create_task(_security_loop(app))]
     app.state.llama = None
     if settings.llamacpp_managed and not os.environ.get("PYTEST_CURRENT_TEST"):
         from .inference.llamacpp_server import ManagedLlamaServer
@@ -190,7 +223,8 @@ async def lifespan(app: FastAPI):
                                          lambda: bool(services.store.get_setting("music_media_keys", True)))
         app.state.media_keys.start()
     # iPad / phone access over the home network: off unless the owner turned it on in Settings.
-    app.state.lan = LanServer(app, services.store, settings.data_dir / "lan", settings.lan_port)
+    app.state.lan = LanServer(app, services.store, settings.data_dir / "lan", settings.lan_port,
+                              center=services.security)
     if services.store.get_setting("lan_enabled", False) and not os.environ.get("PYTEST_CURRENT_TEST"):
         if not await app.state.lan.start():
             services.monitor.record_error("lan", app.state.lan.error or "not started")
@@ -227,6 +261,7 @@ def create_app() -> FastAPI:
     app.include_router(spotify_api.callback_router)
     app.include_router(lan_api.router)
     app.include_router(lan_api.pages)
+    app.include_router(security_api.router)
     app.include_router(phone_api.router)
     app.include_router(phone_api.pages)
     app.mount("/tools-api", tool_server.app)
@@ -253,7 +288,8 @@ def create_app() -> FastAPI:
         async def no_ui():
             return JSONResponse({"message": "KOCHERLA AI API is running. Build the UI with scripts/build_ui.ps1."})
 
-    return LocalGuard(app, settings.allowed_origins, settings.api_token())  # type: ignore[return-value]
+    app.state.local_guard = LocalGuard(app, settings.allowed_origins, settings.api_token())
+    return app.state.local_guard  # type: ignore[return-value]
 
 
 app = create_app()

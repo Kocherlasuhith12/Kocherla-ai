@@ -51,6 +51,7 @@ from ..actions.phrases import confirm_summary, native_search_result, search_phra
 from ..actions.phrases import phrase as action_phrase
 from ..actions.router import RouteContext, route, route_rules
 from ..phone.intents import call_command
+from ..security.context import device_may
 from ..tools.registry import ToolError
 from .intents import Intent, parse_intent
 from .templates import say
@@ -169,7 +170,8 @@ class Draft:
 def voice_instructions(services: Services, lang: str) -> ChatMessage:
     """The start of every voice prompt in a language. It stays the same until the memories or the part of
     the day change, so the engine reads it once (see VoiceSession._prime and main._prime_voice)."""
-    memories = services.store.steady_memories() if services.memory_enabled else []
+    # a paired device without the "data" permission gets answers that know nothing personal
+    memories = services.store.steady_memories() if services.memory_enabled and device_may("data") else []
     return ChatMessage("system", build_system_prompt(lang, "native", voice=True, memories=memories,
                                                      address=services.settings.address_user))
 
@@ -184,8 +186,9 @@ def trim_history(history: list[ChatMessage]) -> None:
 
 
 class VoiceSession:
-    def __init__(self, services: Services, send_json, send_bytes) -> None:
+    def __init__(self, services: Services, send_json, send_bytes, device: dict | None = None) -> None:
         self.s = services
+        self.device = device  # the paired device this page runs on; None: this computer
         self._send_json = send_json
         self._send_bytes = send_bytes
         self.cfg = VoiceConfig(stt_model=services.settings.stt_model, wake_model=services.settings.wake_stt_model)
@@ -778,7 +781,9 @@ class VoiceSession:
     def _route_ctx(self) -> RouteContext:
         p = self.s.media.player if self.s.media else None
         call = self._phone_call()
+        security = getattr(self.s, "security", None)
         return RouteContext(routines=self.s.devices.routines() if self.s.devices else [],
+                            devices=tuple(d["name"] for d in security.pairing.devices()) if security else (),
                             player_active=bool(p and p.active), player_paused=bool(p and p.state == "paused"),
                             phone_ringing=call == "ringing", phone_active=call == "active")
 
@@ -884,6 +889,9 @@ class VoiceSession:
             await self._run_multi(intent.args["steps"], lang, turn, text)
             return True
         if intent.kind == "remember":
+            if not device_may("data"):
+                await self._reply_fixed("This device may not change your data.", "en", turn, text)
+                return True
             if not self.s.memory_enabled:
                 await self._reply_fixed(say("memory_off", lang), lang, turn, text)
                 return True
@@ -898,6 +906,11 @@ class VoiceSession:
         # in a thread: some tools (weather) wait on the network and must not block the event loop
         res = await asyncio.to_thread(self.s.tools.request, intent.tool, intent.args, "voice")
         await self.emit("tool", request={"tool": intent.tool, "args": intent.args}, result=res)
+        if intent.tool == "security_stop":  # the other open pages stop what they are doing too
+            for other in list(self.s.sessions):
+                if other is not self:
+                    await other.halt()
+            self.pending_action = self.pending_multi = self.pending_wa = None
         if res.get("code") == "wa_no_message" and (intent.args.get("contact") or "").strip():
             self.pending_wa = {"contact": intent.args["contact"], "until": time.monotonic() + 45}
         if res["status"] == "needs_confirmation":
@@ -906,6 +919,8 @@ class VoiceSession:
             if res.get("offered_by"):
                 # the tool could not do it and offers another action (e.g. a song with no legal copy → YouTube)
                 question = say(res["code"], lang, title=res["args"].get("query", ""))
+            elif intent.tool.startswith("security_"):
+                question, lang = say("confirm", "en", summary=res["summary"]), "en"
             else:
                 summary = confirm_summary(intent.tool, intent.args, lang, self._routine_name(intent))
                 question = say("confirm", lang, summary=summary)
@@ -956,7 +971,7 @@ class VoiceSession:
 
         who = email_draft.resolve_recipient(self.s.store.list_contacts(), args.get("to", ""))
         user_name = ""
-        if self.s.memory_enabled:
+        if self.s.memory_enabled and device_may("data"):
             for m in self.s.store.relevant_memories("my name is"):
                 if hit := re.search(r"(?i)\bname is ([A-Z][\w.-]+(?: [A-Z][\w.-]+)?)", m):
                     user_name = hit.group(1)
@@ -1049,6 +1064,9 @@ class VoiceSession:
         for st in steps:
             res = await asyncio.to_thread(self.s.tools.run_step, st["tool"], st["args"], "voice:multi", confirmed)
             await self.emit("tool", request=st, result=res)
+            if res.get("code") == "automation_stopped":  # the later steps would only be refused as well
+                phrases.append(self._tool_phrase(st["tool"], res, lang))
+                break
             if res.get("code") == "wa_no_message" and (st["args"].get("contact") or "").strip():
                 self.pending_wa = {"contact": st["args"]["contact"], "until": time.monotonic() + 45}
             phrases.append(self._tool_phrase(st["tool"], res, lang))
@@ -1133,7 +1151,8 @@ class VoiceSession:
         """The whole prompt of a reply. What only this question needs stands with the question, at the end:
         the engine has read everything before it already (_prime), and reads that again if it changes."""
         start = self._prompt_start(lang)
-        more = (self.s.store.matching_memories(text, self.s.store.steady_memories()) if self.s.memory_enabled else [])
+        more = (self.s.store.matching_memories(text, self.s.store.steady_memories())
+                if self.s.memory_enabled and device_may("data") else [])
         return [*start, ChatMessage("user", question_with(
             text, memory_block(more) if more else None, time_note(text),
             search_context(search) if search else None, screen_context(screen) if screen else None))]
@@ -1309,6 +1328,13 @@ class VoiceSession:
         self.turn_task = None
         if busy:
             await self.emit("interrupted", reason=reason)
+
+    async def halt(self) -> None:
+        """The emergency stop was used somewhere else: drop what waits for a yes and stop what is running."""
+        self.pending_action = self.pending_multi = self.pending_wa = None
+        if self.state in ("thinking", "speaking"):
+            await self.interrupt(reason="emergency_stop")
+            await self.set_state("idle")
 
     async def speak_notification(self, text: str, lang: str) -> None:
         """Used by the reminder scheduler."""

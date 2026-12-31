@@ -183,6 +183,21 @@ Permissions.
 
 You can change these, or add your own, on the Routines page.
 
+## Security
+
+English only for now. More in [security.md](security.md).
+
+| Say | What happens |
+|---|---|
+| "show me all connected devices" | Names the devices that are connected, paired or kept out |
+| "has any unknown device attempted to connect?" | Says what was refused, how often and when |
+| "show my recent security activity" | The newest security events of the last 7 days |
+| "disconnect this device" | On a paired device: that device. On the PC: the only one connected. **Asks first** |
+| "disconnect my phone" | Keeps your phone out until you allow it again. **Asks first** |
+| "allow my phone again" | Lets it connect again. Only on the PC. **Asks first** |
+| "stop all running automations", "emergency stop" | Stops what is running and refuses new actions |
+| "resume automations" | Turns automation back on. Only on the PC. **Asks first** |
+
 ## KOCHERLA itself
 
 | Say | What happens |

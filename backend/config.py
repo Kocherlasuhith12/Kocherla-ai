@@ -150,8 +150,16 @@ class Settings(BaseSettings):
         self.ensure_dirs()
         f = self.data_dir / "api_token"
         if not f.exists():
-            f.write_text(secrets.token_urlsafe(32), encoding="utf-8")
+            return self.renew_api_token()
         return f.read_text(encoding="utf-8").strip()
+
+    def renew_api_token(self) -> str:
+        """A new secret in place of the old one (Security page)."""
+        token = secrets.token_urlsafe(32)
+        new = self.data_dir / "api_token.new"
+        new.write_text(token, encoding="utf-8")
+        os.replace(new, self.data_dir / "api_token")
+        return token
 
 
 @lru_cache

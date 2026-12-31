@@ -14,6 +14,8 @@ leave your computer.
 | Memories you ask it to keep | on your computer | Yes, until you delete them |
 | Notes, reminders | on your computer | Yes, until you delete them |
 | Actions performed (open app, move file, …) | on your computer | Yes, in the local audit log |
+| Security events: refused connections (home-network address, kind of device), pairing history | on your computer | Yes, the last 1,000 events |
+| Names of programs that used the camera or microphone | on your computer, from Windows' own list | Only if you turn this on (Security page, off by default) |
 
 All of this is stored in `%LOCALAPPDATA%\KocherlaAI\data` on your computer.
 
@@ -118,11 +120,12 @@ The optional Open WebUI workbench runs with its offline mode and telemetry turne
 ## Your controls
 
 - **See and change:** the *Personal Memory*, *Conversations* and *Tools & Permissions* pages
-  show what is stored, including the audit log.
+  show what is stored, including the audit log. The *Security* page shows the security events, the
+  pairing history and which keys are saved (never the keys themselves).
 - **Switch off memory:** use the checkbox on the Personal Memory page.
 - **Export:** *Settings → Export my data* downloads everything as JSON.
 - **Erase:** *Settings → Erase all my data* permanently deletes memories, conversations, notes,
-  reminders, the audit log, and music history, playlists, favourites, play counts and the saved
+  reminders, the audit log, the security events and pairing history, and music history, playlists, favourites, play counts and the saved
   queue (not your music files). Uninstalling and deleting the data folder removes everything
   else.
 
@@ -134,7 +137,10 @@ The optional Open WebUI workbench runs with its offline mode and telemetry turne
 - Other websites open in your browser cannot use it.
 - Other programs need a per-install access key.
 - Tools can only open allowed apps and approved folders.
-- Sensitive actions require your confirmation.
+- Sensitive actions require your confirmation. On the *Security* page you can block any kind of action,
+  limit or disconnect a device, and stop all automation at once.
+- Saved API keys and the Spotify sign-in are encrypted by Windows for your account. This does not
+  protect them from a program that already runs under your own Windows account.
 
 ## Children
 

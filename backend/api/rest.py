@@ -806,4 +806,5 @@ async def erase(request: Request, confirm: str = ""):
     if confirm != "ERASE":
         raise HTTPException(400, "send ?confirm=ERASE to delete all local conversations, memories, notes and logs")
     svc(request).store.erase_all()
+    svc(request).security.forget_events()
     return {"erased": True}

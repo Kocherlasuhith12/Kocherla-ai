@@ -47,8 +47,11 @@ KOCHERLA running.
 - The listener checks the Host header (DNS rebinding) and the Origin (other
   websites cannot use it).
 - Turning sharing on and off, making pairing codes and removing devices only work
-  on the PC, never from a paired device. Removing a device cuts off its open
-  voice connection within about 2 seconds.
+  on the PC, never from a paired device. Removing a device closes its open
+  connections at once.
+- What a paired device may do is set per device on the PC's **Security** page.
+  A newly paired one may do everything except change settings. *Disconnect*
+  there keeps a device out without unpairing it. See [security.md](security.md).
 - The certificate authority is made on this PC and is **name-constrained** to
   private network addresses (10/8, 172.16/12, 192.168/16) and `.local` names.
   Even if its key were copied, it could not impersonate a real website on the

@@ -8,9 +8,13 @@ Threats addressed
   unforgeable ``Sec-Fetch-Site`` header.
 * Other local programs -> non-browser clients (Open WebUI's server, scripts)
   must present the per-install bearer token stored in the data directory.
+
+Refused requests and open connections are reported to the security centre
+(backend/security/center.py), for the Security page and its alerts.
 """
 from __future__ import annotations
 
+import asyncio
 import hmac
 import json
 
@@ -56,9 +60,20 @@ class LocalGuard:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
-        reason = check_request(_headers(scope), scope.get("path", ""), self.allowed_origins, self.token)
+        headers = _headers(scope)
+        address, port = (scope.get("client") or ("", 0))[:2]
+        center = getattr(getattr(getattr(self.app, "state", None), "services", None), "security", None)
+        reason = check_request(headers, scope.get("path", ""), self.allowed_origins, self.token)
         if reason is None:
-            return await self.app(scope, receive, send)
+            if scope["type"] != "websocket" or center is None:
+                return await self.app(scope, receive, send)
+            session = center.open_session(scope.get("path", ""), None, address)
+            try:
+                return await self.app(scope, receive, send)
+            finally:
+                center.close_session(session)
+        if center is not None:
+            await asyncio.to_thread(center.local_refused, reason, headers.get("origin", ""), port)
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 4403, "reason": reason})
             return

@@ -313,6 +313,18 @@ class PhoneHub:
                   ms=round((time.monotonic() - t0) * 1000))
         return res
 
+    def drop_pending(self) -> int:
+        """The emergency stop: stop waiting for the phone's answers. A command it already got may still run there."""
+        n = 0
+        for conn in list(self.conns.values()):
+            for fut in list(conn.pending.values()):
+                if not fut.done():
+                    n += 1
+                    conn.loop.call_soon_threadsafe(
+                        lambda f=fut: None if f.done() else f.set_exception(PhoneError("Automation is stopped.",
+                                                                                       "automation_stopped")))
+        return n
+
     def call_sync(self, cmd: str, args: dict | None = None, timeout: float = CALL_TIMEOUT_S) -> dict:
         """For the action engine, whose tools run in worker threads."""
         conn = self.phone()

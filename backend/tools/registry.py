@@ -13,6 +13,9 @@ Rules
   position moving...). The engine reports such a call as ``ok`` only when the tool says it was
   verified; otherwise the status is ``unverified``, and replies never claim success.
 * Internet tools (``online=True``) run only when their own setting allows it.
+* The security centre (backend/security/center.py) is asked before every action: is automation stopped,
+  may the asking device do this, has the owner blocked this kind of action or set it to "ask first".
+  It is asked again when a waiting action is confirmed. It can only make the rules above stricter.
 * Every request, confirmation, refusal, error and result is written to the audit log.
 """
 from __future__ import annotations
@@ -125,6 +128,7 @@ class ToolRegistry:
         self.tools: dict[str, Tool] = {}
         self._ctx = threading.local()
         self._usage_lock = threading.Lock()
+        self.security = None  # SecurityCenter, attached by services.build_services
         for t in self._builtin():
             self.register(t)
 
@@ -372,8 +376,30 @@ class ToolRegistry:
         except SchemaError as e:
             raise ToolError(str(e), "bad_args") from None
 
-    def needs_confirmation(self, tool: Tool, args: dict) -> bool:
-        return tool.confirm or bool(tool.confirm_if and tool.confirm_if(args))
+    def needs_confirmation(self, tool: Tool, args: dict, origin: str = "") -> bool:
+        return (tool.confirm or bool(tool.confirm_if and tool.confirm_if(args))
+                or bool(self.security and self.security.must_ask(tool, origin)))
+
+    def _refusal(self, tool: Tool, args: dict, origin: str, confirmed: bool = False) -> dict | None:
+        """The answer for an action that the owner's security settings do not allow now, else None."""
+        why = self.security.refusal(tool, args) if self.security else None
+        if why is None:
+            return None
+        code, message = why
+        self.store.audit(tool.name, args, "blocked", message, confirmed, origin)
+        return {"status": "error", "tool": tool.name, "error": message, "code": code, "args": args}
+
+    def cancel_pending(self) -> int:
+        """Forget every action that waits for a yes (the emergency stop)."""
+        n = 0
+        while self.pending:
+            try:
+                _, pa = self.pending.popitem()
+            except KeyError:
+                break
+            self.store.audit(pa.tool, pa.args, "cancelled", "emergency stop", False, pa.origin)
+            n += 1
+        return n
 
     def request(self, name: str, args: dict | None = None, origin: str = "api") -> dict:
         args = args or {}
@@ -384,7 +410,9 @@ class ToolRegistry:
             if e.code == "unknown_tool":
                 raise
             return {"status": "error", "tool": name, "error": str(e), "code": e.code, "args": args}
-        if self.needs_confirmation(tool, args):
+        if refused := self._refusal(tool, args, origin):
+            return refused
+        if self.needs_confirmation(tool, args, origin):
             self._expire()
             summary = tool.summarize(args) if tool.summarize else f"{tool.description}: {args}"
             pa = PendingAction(uuid.uuid4().hex[:12], name, args, summary, origin)
@@ -417,6 +445,9 @@ class ToolRegistry:
         if not approve:
             self.store.audit(pa.tool, pa.args, "declined", "user declined", False, pa.origin)
             return {"status": "declined", "tool": pa.tool}
+        # asked again: automation may have been stopped, or the permission taken away, since the question
+        if refused := self._refusal(self.tools[pa.tool], pa.args, pa.origin, confirmed=True):
+            return refused
         return self._execute(self.tools[pa.tool], pa.args, confirmed=True, origin=pa.origin)
 
     def run_step(self, name: str, args: dict, origin: str, confirmed: bool) -> dict:
@@ -429,6 +460,8 @@ class ToolRegistry:
         except ToolError as e:
             self.store.audit(name, args, "rejected", str(e), confirmed, origin)
             return {"status": "error", "tool": name, "error": str(e), "code": e.code, "args": args}
+        if refused := self._refusal(tool, args, origin, confirmed):
+            return refused
         if self.needs_confirmation(tool, args) and not confirmed:
             self.store.audit(name, args, "rejected", "needs confirmation", False, origin)
             return {"status": "error", "tool": name, "error": "needs confirmation", "code": "needs_confirmation",
