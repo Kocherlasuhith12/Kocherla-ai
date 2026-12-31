@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { api, type Reminder, type Status, type Task } from './lib/api'
 import { useAssistant } from './lib/assistant'
 import { LOOK_KEY, savedLook, type GlassLevel } from './lib/glass'
+import { CHOICE_KEY, choiceFor, inForce, moved, nextChange, partNow, savedChoice, settingOf, themeOf, type Choice, type DayPart } from './lib/daytime'
 import { onlineParts, placeText, upcoming } from './lib/home'
 import { LangProvider, tr, type UiLang } from './lib/i18n'
 import { useLocal, type Local } from './lib/local'
@@ -37,7 +38,8 @@ export default function App() {
   const [status, setStatus] = useState<Status | null>(null)
   const [offline, setOffline] = useState(false)
   const [uiLang, setUiLang] = useState<UiLang>(() => (localStorage.getItem('uiLang') as UiLang) || 'en')
-  const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('theme') as 'dark' | 'light') || 'dark')
+  const { part, choice, choose } = useDaytime()
+  const theme = themeOf(part)
   const [look, setLook] = useState<GlassLevel>(() => savedLook(localStorage.getItem(LOOK_KEY)))
   const [talking, setTalking] = useState(false) // a voice session is open, and speaks alarms by itself
   const shell = useRef<HTMLDivElement>(null)
@@ -83,7 +85,6 @@ export default function App() {
   }, [page])
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
-    localStorage.setItem('theme', theme)
   }, [theme])
   useLayoutEffect(() => {
     document.documentElement.dataset.glass = look
@@ -147,8 +148,6 @@ export default function App() {
         online={securityHere ? (onlineParts(tools.data, music.data, spotify.data) ?? []).map((x) => L(x)).join(', ') : ''}
         uiLang={uiLang}
         setUiLang={setUiLang}
-        theme={theme}
-        setTheme={setTheme}
       />
 
       <main className="relative flex min-w-0 flex-1 flex-col wide:min-h-0">
@@ -168,7 +167,7 @@ export default function App() {
           </Banner>
         )}
         {page === 'home' || page === 'assistant' ? (
-          <TalkPages page={page} title={title} uiLang={uiLang} status={status} refresh={refresh} offline={offline} engineUp={engineUp} security={security} tasks={tasks} reminders={reminders} go={setPage} onOpen={setTalking} />
+          <TalkPages page={page} title={title} uiLang={uiLang} status={status} refresh={refresh} offline={offline} engineUp={engineUp} security={security} tasks={tasks} reminders={reminders} go={setPage} onOpen={setTalking} part={part} setPart={(p) => choose(moved(p, new Date()))} />
         ) : (
           <div ref={sheet} className={PAGE} key={entry}>
             <div className="fade-up mx-auto w-full max-w-[1400px]">
@@ -192,7 +191,7 @@ export default function App() {
               {page === 'tools' && <ToolsPage />}
               {page === 'security' && <SecurityPage available={securityHere} onChange={() => void refreshSecurity()} onOpenTools={() => setPage('tools')} />}
               {page === 'system' && <SystemPage />}
-              {page === 'settings' && <SettingsPage status={status} theme={theme} setTheme={setTheme} look={look} setLook={chooseLook} />}
+              {page === 'settings' && <SettingsPage status={status} theme={settingOf(choice)} setTheme={(s) => choose(choiceFor(s))} look={look} setLook={chooseLook} />}
             </div>
           </div>
         )}
@@ -208,6 +207,35 @@ export default function App() {
     </LookContext>
     </LangProvider>
   )
+}
+
+/** The part of the day that the toggle shows: the clock's, or the one chosen by hand. */
+function useDaytime() {
+  const [choice, setChoice] = useState<Choice>(() => savedChoice(localStorage.getItem(CHOICE_KEY)))
+  const [part, setPart] = useState(() => partNow(choice, new Date()))
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>
+    const look = () => {
+      const now = new Date()
+      setPart(partNow(choice, now))
+      if (!inForce(choice, now)) setChoice(null)
+      clearTimeout(timer)
+      // at the change; at least every minute, because the PC may sleep or its clock may be set
+      timer = setTimeout(look, Math.min(nextChange(now).getTime() - now.getTime() + 50, 60000))
+    }
+    look()
+    window.addEventListener('focus', look)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', look)
+    }
+  }, [choice])
+  const choose = (c: Choice) => {
+    localStorage.setItem(CHOICE_KEY, JSON.stringify(c))
+    setChoice(c)
+    setPart(partNow(c, new Date()))
+  }
+  return { part, choice, choose }
 }
 
 function Banner({ role, children }: { role: 'alert' | 'status'; children: ReactNode }) {
@@ -240,6 +268,8 @@ function TalkPages({
   reminders: Local<Reminder[]>
   go: (page: Page) => void
   onOpen: (open: boolean) => void
+  part: DayPart
+  setPart: (part: DayPart) => void
 }) {
   const talk = useAssistant({ onPage: page === 'assistant', status, onStatusChange: refresh })
   useEffect(() => {

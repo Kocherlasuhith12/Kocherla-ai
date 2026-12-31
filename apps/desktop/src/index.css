@@ -432,6 +432,98 @@ option {
   font-size: clamp(34px, 3.6vw / var(--fit), 46px);
 }
 
+/* ---- The day toggle on Home (DayToggle.tsx) --------------------------------------------------------
+   Drawn after three pictures 380 units high; --u is one of those units. One body and one face of the
+   knob for each part of the day lie on top of each other and fade over. */
+.day-toggle {
+  --h: 62px;
+  --u: calc(var(--h) / 380);
+  position: relative;
+  flex: none;
+  width: calc(785 * var(--u));
+  height: var(--h);
+  border-radius: 999px;
+}
+.day-body, .day-face, .day-knob { position: absolute; border-radius: 999px; }
+.day-body, .day-face { inset: 0; opacity: 0; transition: opacity 0.6s ease; }
+.day-body::after { content: ""; position: absolute; inset: calc(36 * var(--u)); border-radius: inherit; } /* the hollow */
+[data-part="night"] .day-night, [data-part="evening"] .day-evening, [data-part="morning"] .day-morning { opacity: 1; }
+.day-knob {
+  top: calc(57 * var(--u));
+  left: calc(56 * var(--u));
+  width: calc(266 * var(--u));
+  height: calc(266 * var(--u));
+  transition: transform 0.7s cubic-bezier(0.34, 1.25, 0.5, 1);
+}
+[data-part="evening"] .day-knob { transform: translateX(calc(203 * var(--u))); }
+[data-part="morning"] .day-knob { transform: translateX(calc(405 * var(--u))); }
+.day-face svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.day-toggle button { position: absolute; z-index: 1; inset-block: 0; width: 34%; min-width: 44px; border-radius: 999px; cursor: pointer; }
+.day-toggle button:nth-of-type(1) { left: -2px; }
+.day-toggle button:nth-of-type(2) { left: 50%; translate: -50%; }
+.day-toggle button:nth-of-type(3) { right: -2px; }
+.day-toggle button:focus-visible { outline: none; }
+.day-toggle:has(button:focus-visible) { outline: 2px solid var(--k-fg); outline-offset: 3px; }
+
+.day-body.day-morning {
+  background: linear-gradient(#fcfcfc, #f1f0f5 45%, #dcdbe0);
+  box-shadow: 0 calc(16 * var(--u)) calc(30 * var(--u)) calc(-4 * var(--u)) rgb(30 30 36 / 0.62), 0 calc(4 * var(--u)) calc(36 * var(--u)) rgb(60 60 72 / 0.24),
+    inset 0 calc(-3 * var(--u)) calc(5 * var(--u)) rgb(90 90 100 / 0.3), inset 0 calc(3 * var(--u)) calc(3 * var(--u)) #fff;
+}
+.day-body.day-morning::after {
+  background: linear-gradient(#d3d2d7, #dfdee3 35%, #ebeaef);
+  box-shadow: inset 0 calc(12 * var(--u)) calc(26 * var(--u)) calc(-4 * var(--u)) rgb(56 56 66 / 0.6), inset 0 0 calc(7 * var(--u)) rgb(80 80 90 / 0.65),
+    0 calc(4 * var(--u)) calc(3 * var(--u)) #fff;
+}
+.day-face.day-morning {
+  fill: #0b0b0d;
+  background: linear-gradient(160deg, #fff, #fafafc 45%, #e9eaee);
+  box-shadow: inset calc(-5 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u)) #ffecc7,
+    calc(3 * var(--u)) calc(-5 * var(--u)) calc(16 * var(--u)) rgb(222 156 62 / 0.6), calc(18 * var(--u)) calc(-26 * var(--u)) calc(54 * var(--u)) rgb(255 178 82 / 0.75),
+    calc(40 * var(--u)) calc(-46 * var(--u)) calc(96 * var(--u)) rgb(255 186 100 / 0.45),
+    0 calc(12 * var(--u)) calc(22 * var(--u)) rgb(60 60 72 / 0.4);
+}
+
+.day-body.day-evening {
+  background: linear-gradient(#988fad, #7c7390 50%, #61587a);
+  box-shadow: 0 calc(16 * var(--u)) calc(34 * var(--u)) calc(-6 * var(--u)) rgb(38 28 48 / 0.6), 0 0 calc(24 * var(--u)) rgb(60 48 76 / 0.25),
+    inset 0 calc(5 * var(--u)) calc(4 * var(--u)) calc(-1 * var(--u)) #cdbfde, inset 0 0 calc(4 * var(--u)) rgb(190 178 210 / 0.55);
+}
+.day-body.day-evening::after {
+  background: linear-gradient(#352c3e, #524862 34%, #625874);
+  box-shadow: inset 0 calc(12 * var(--u)) calc(30 * var(--u)) rgb(24 17 30 / 0.75), inset 0 0 calc(8 * var(--u)) rgb(30 22 38 / 0.7),
+    0 calc(5 * var(--u)) calc(3 * var(--u)) calc(-1 * var(--u)) #f1e8ff;
+}
+.day-face.day-evening {
+  fill: #ffe3b8;
+  background: linear-gradient(#cdbfe0, #b0a5c8 45%, #8f86a8 82%, #9d8dc0);
+  box-shadow: inset 0 calc(5 * var(--u)) calc(3 * var(--u)) #ffdcd0, inset 0 calc(-5 * var(--u)) calc(3 * var(--u)) #f8dcff, inset 0 0 calc(3 * var(--u)) calc(4 * var(--u)) #fbd3ee,
+    calc(4 * var(--u)) calc(-5 * var(--u)) calc(12 * var(--u)) rgb(255 170 150 / 0.7), calc(-3 * var(--u)) calc(6 * var(--u)) calc(14 * var(--u)) rgb(196 146 255 / 0.8),
+    calc(10 * var(--u)) calc(-14 * var(--u)) calc(56 * var(--u)) rgb(255 146 128 / 0.7), calc(-10 * var(--u)) calc(16 * var(--u)) calc(58 * var(--u)) rgb(164 108 255 / 0.8);
+}
+.day-face.day-evening svg { filter: drop-shadow(0 0 calc(7 * var(--u)) rgb(255 170 84)); }
+
+.day-body.day-night {
+  background: linear-gradient(#424149, #2f2e35 45%, #1b1a1f);
+  box-shadow: 0 calc(16 * var(--u)) calc(34 * var(--u)) calc(-6 * var(--u)) rgb(0 0 0 / 0.6),
+    inset 0 calc(4 * var(--u)) calc(3 * var(--u)) calc(-1 * var(--u)) #7a7980, inset 0 0 calc(4 * var(--u)) rgb(130 130 140 / 0.45);
+}
+.day-body.day-night::after {
+  background: linear-gradient(#000001, #0b0b0d 40%, #19181d);
+  box-shadow: inset 0 calc(10 * var(--u)) calc(26 * var(--u)) #000, 0 calc(4 * var(--u)) calc(3 * var(--u)) calc(-1 * var(--u)) #5a5a5e;
+}
+.day-face.day-night {
+  fill: #f5f9ff;
+  background: linear-gradient(165deg, #8d8d96, #63616c 42%, #44434b 80%);
+  box-shadow: inset calc(5 * var(--u)) calc(-6 * var(--u)) calc(4 * var(--u)) #eaf2ff, inset 0 calc(2 * var(--u)) calc(3 * var(--u)) rgb(200 200 214 / 0.8),
+    calc(-3 * var(--u)) calc(5 * var(--u)) calc(14 * var(--u)) rgb(158 186 255 / 0.95), calc(-16 * var(--u)) calc(22 * var(--u)) calc(56 * var(--u)) rgb(96 126 255 / 0.85),
+    calc(-46 * var(--u)) calc(52 * var(--u)) calc(100 * var(--u)) rgb(96 126 255 / 0.5);
+}
+.day-face.day-night svg { filter: drop-shadow(0 0 calc(6 * var(--u)) rgb(170 200 255)); }
+@media (prefers-reduced-motion: reduce) {
+  .day-body, .day-face, .day-knob { transition: none; }
+}
+
 @utility panel {
   position: relative;
   border-radius: 20px;

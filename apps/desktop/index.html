@@ -7,8 +7,12 @@
     <meta name="description" content="KOCHERLA AI - Your Language. Your Intelligence. Your Privacy." />
     <title>KOCHERLA AI</title>
     <script>
-      // Apply the saved theme before the first paint, so the white theme never flashes dark.
-      if (localStorage.getItem('theme') === 'light') document.documentElement.classList.remove('dark')
+      // White or black before the first paint, as lib/daytime.ts works it out: by the clock, or as chosen.
+      (function () {
+        try { var c = JSON.parse(localStorage.getItem('daytime')) } catch (e) {}
+        var h = new Date().getHours()
+        if (c && (c.until === null || Date.now() < c.until) ? c.part === 'morning' : h >= 6 && h < 17) document.documentElement.classList.remove('dark')
+      })()
       // The main window has its own colours and font (index.css); App.tsx then sets the saved look.
       if (location.hash !== '#overlay') document.documentElement.dataset.glass = 'solid'
     </script>

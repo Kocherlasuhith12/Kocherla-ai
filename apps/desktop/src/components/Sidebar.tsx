@@ -14,8 +14,6 @@ export function Sidebar({
   online,
   uiLang,
   setUiLang,
-  theme,
-  setTheme,
 }: {
   page: Page
   go: (page: Page) => void
@@ -27,8 +25,6 @@ export function Sidebar({
   online: string // the features that use the internet, for whoever wants to know; '': none, or not known yet
   uiLang: UiLang
   setUiLang: (l: UiLang) => void
-  theme: 'dark' | 'light'
-  setTheme: (t: 'dark' | 'light') => void
 }) {
   const L = useT()
   const [open, setOpen] = useState(false) // narrow window only
@@ -142,7 +138,7 @@ export function Sidebar({
           )}
         </nav>
 
-        <div className="group/card mx-4 mb-5 mt-2 flex shrink-0 flex-col gap-2.5 rounded-2xl border border-line bg-surface p-3.5">
+        <div className="mx-4 mb-5 mt-2 flex shrink-0 flex-col gap-2.5 rounded-2xl border border-line bg-surface p-3.5">
           <div className="flex items-start gap-2">
             <div role="status" className="min-w-0 flex-1 space-y-1.5 text-[14px] font-medium">
               {loading ? (
@@ -167,7 +163,6 @@ export function Sidebar({
                 </p>
               )}
             </div>
-            <ThemeToggle theme={theme} setTheme={setTheme} />
           </div>
           <p className="text-[13px] leading-[1.45] text-muted" title={online && L('Switched on, and using the internet: {list}', { list: online })}>
             {L(place)}
@@ -194,31 +189,5 @@ function Attention() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="mt-0.5 shrink-0">
       <path d="M12 3 2.5 20h19zM12 10v4M12 17v.01" />
     </svg>
-  )
-}
-
-/** Shows when the pointer or the keyboard comes to the card; always on a touch screen. Settings has the choice too. */
-function ThemeToggle({ theme, setTheme }: { theme: 'dark' | 'light'; setTheme: (t: 'dark' | 'light') => void }) {
-  const L = useT()
-  const dark = theme === 'dark'
-  const label = dark ? L('Switch to the white theme') : L('Switch to the dark theme')
-  return (
-    <button
-      className="ring-focus -my-[11px] -mr-2 grid size-10 shrink-0 place-items-center rounded-[10px] text-soft opacity-0 transition hover:bg-hover hover:text-fg focus-visible:opacity-100 group-hover/card:opacity-100 pointer-coarse:-my-[13px] pointer-coarse:size-11 pointer-coarse:opacity-100"
-      onClick={() => setTheme(dark ? 'light' : 'dark')}
-      title={label}
-      aria-label={label}
-    >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
-        {dark ? (
-          <>
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-          </>
-        ) : (
-          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
-        )}
-      </svg>
-    </button>
   )
 }

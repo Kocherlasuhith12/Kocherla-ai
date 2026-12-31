@@ -24,6 +24,9 @@ KOCHERLA opens on **Home**. It shows your day on one page. Everything on it come
 data.
 
 - **Under the greeting:** the weather, your phone's battery, and the next alarm, timer or reminder.
+- **The toggle at the top right** shows the time of day by your PC's clock: the sun from 6 am, the
+  sunset from 5 pm and the moon from 8 pm. KOCHERLA is white with the sun, and black with the sunset and
+  the moon. Click another place on it to change it for now; at the next change the clock decides again.
 - **Today:** your open tasks and the ones you finished today. Each click on the circle moves a task
   on: *To do*, *In progress*, *Done*. Add a new one below the list.
 - **Music:** what is playing, with play and pause. When nothing is on, the button does the same as
@@ -310,7 +313,7 @@ On the **Settings** page:
 
 | Control | Effect |
 |---|---|
-| Appearance: theme | dark or light. The button in the card at the bottom of the menu does the same; it shows when you point at the card |
+| Appearance: theme | *By the clock* (the default) follows the toggle on Home: light in the morning, dark in the evening and at night. *Light* and *Dark* stay as they are |
 | Appearance: look | *Plain* (the default) is black and white, and the least work for the graphics chip that also runs the AI model. *Frosted glass* and *Clear glass* put a picture behind the pages and make the menu, cards and player see-through; *Clear* shows more of it, *Frosted* is easier to read |
 | Export my data (JSON) | downloads all your data |
 | Erase all my data | deletes memories, conversations, notes, reminders and the audit log. You must type ERASE to confirm |

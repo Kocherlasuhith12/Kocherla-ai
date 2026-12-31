@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Status } from '../lib/api'
 import { useFmt, useT } from '../lib/i18n'
+import type { ThemeSetting } from '../lib/daytime'
 import { GLASS_LEVELS, type GlassLevel } from '../lib/glass'
 import { Segmented } from '../components/Segmented'
 import { Empty, ErrorText, Section, Stat } from '../components/ui'
@@ -461,8 +462,8 @@ export function SettingsPage({
   setLook,
 }: {
   status: Status | null
-  theme: 'dark' | 'light'
-  setTheme: (t: 'dark' | 'light') => void
+  theme: ThemeSetting
+  setTheme: (t: ThemeSetting) => void
   look: GlassLevel
   setLook: (g: GlassLevel) => void
 }) {
@@ -474,7 +475,12 @@ export function SettingsPage({
         <div className="space-y-4">
           <div>
             <p className="mb-1.5 text-sm text-muted">{L('Theme')}</p>
-            <Segmented label={L('Theme')} value={theme} options={[{ id: 'dark', label: L('Dark') }, { id: 'light', label: L('Light') }]} onChange={setTheme} />
+            <Segmented label={L('Theme')} value={theme} options={[{ id: 'auto', label: L('By the clock') }, { id: 'light', label: L('Light') }, { id: 'dark', label: L('Dark') }]} onChange={setTheme} />
+            <p className="indic mt-2 text-sm text-muted">
+              {theme === 'auto'
+                ? L('Light from 6 am, dark from 5 pm. The toggle on Home changes it for now; at the next morning, evening or night the clock decides again.')
+                : L('It stays like this until you change it here or with the toggle on Home.')}
+            </p>
           </div>
           <div>
             <p className="mb-1.5 text-sm text-muted">{L('Look')}</p>

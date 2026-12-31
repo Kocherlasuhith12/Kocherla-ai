@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Composer } from '../components/Composer'
 import { api, ApiError, runTool, type Reminder, type Status, type Task, type ToolResult } from '../lib/api'
 import type { Talk } from '../lib/assistant'
+import { DayToggle } from '../components/DayToggle'
 import { TaskMark } from '../components/TaskMark'
+import type { DayPart } from '../lib/daytime'
 import { greetingFor, NEXT_STATE, nextUp, STATE_NAME, taskState, todayTasks, WEATHER_OLD_S, weatherDue, weatherWords } from '../lib/home'
 import { LOCALE, useFmt, useLang, useT } from '../lib/i18n'
 import { useLocal, type Local } from '../lib/local'
@@ -20,6 +22,8 @@ export function HomePage({
   tasks,
   reminders,
   go,
+  part,
+  setPart,
 }: {
   talk: Talk
   status: Status | null
@@ -29,6 +33,8 @@ export function HomePage({
   tasks: Local<Task[]>
   reminders: Local<Reminder[]>
   go: (page: Page) => void
+  part: DayPart
+  setPart: (part: DayPart) => void
 }) {
   const L = useT()
   const now = useMinute()
@@ -44,7 +50,7 @@ export function HomePage({
     <div className="fit flex flex-1 flex-col wide:min-h-0">
       <div className="page-scroll fade-scroll flex-1 px-4 pt-6 wide:min-h-0 wide:overflow-y-auto wide:px-11 wide:pt-9">
         <div className="flex flex-col gap-6 pb-2">
-          <Header now={now} weather={weather} phone={phone.data} reminders={reminders.data} askWeather={() => fill(L('What’s the weather today?'))} />
+          <Header now={now} weather={weather} phone={phone.data} reminders={reminders.data} askWeather={() => fill(L('What’s the weather today?'))} toggle={<DayToggle part={part} onChange={setPart} />} />
           <div className="flex flex-wrap items-stretch gap-5">
             {!tasks.denied && <Today tasks={tasks} now={now} />}
             <div className="flex min-w-0 flex-[2_1_300px] flex-col gap-5">
@@ -99,7 +105,7 @@ function Fact({ name, fix, children }: { name: string; fix?: () => void; childre
 }
 
 // -- the greeting and the day in one line ---------------------------------------------------------------
-function Header({ now, weather, phone, reminders, askWeather }: { now: Date; weather: Weather; phone: PhoneStatus | null; reminders: Reminder[] | null; askWeather: () => void }) {
+function Header({ now, weather, phone, reminders, askWeather, toggle }: { now: Date; weather: Weather; phone: PhoneStatus | null; reminders: Reminder[] | null; askWeather: () => void; toggle: ReactNode }) {
   const L = useT()
   const f = useFmt()
   const lang = useLang()
@@ -138,11 +144,14 @@ function Header({ now, weather, phone, reminders, askWeather }: { now: Date; wea
           ))}
         </p>
       </div>
-      <p className="text-[15px] text-muted">
-        <time dateTime={now.toISOString()}>
-          {now.toLocaleDateString(LOCALE[lang], { weekday: 'long', day: 'numeric', month: 'long' })} · {f.time(now.getTime() / 1000)}
-        </time>
-      </p>
+      <div className="flex flex-col items-end gap-3 max-sm:w-full max-sm:flex-row-reverse max-sm:items-center max-sm:justify-between">
+        {toggle}
+        <p className="text-[15px] text-muted">
+          <time dateTime={now.toISOString()}>
+            {now.toLocaleDateString(LOCALE[lang], { weekday: 'long', day: 'numeric', month: 'long' })} · {f.time(now.getTime() / 1000)}
+          </time>
+        </p>
+      </div>
     </header>
   )
 }
