@@ -52,6 +52,9 @@ class EndpointConfig:
     # you...", "My mobile." in real use, 2026-12-31); 1000 ms costs 0.3 s per reply. A sentence that
     # still sounds unfinished gets more time in the voice session (backend/voice/hearing.py).
     end_silence_ms: int = 1000
+    # A pause this long gives a "pause" event with the recording so far, so that speech-to-text can start
+    # before the turn is over (0 = no such event). It ends nothing: only end_silence_ms does.
+    pause_ms: int = 0
     preroll_ms: int = 600  # speech just before VAD is sure (and words said as a reply ends) is kept
     max_utterance_s: float = 20.0
     min_utterance_ms: int = 250
@@ -60,8 +63,8 @@ class EndpointConfig:
 class Endpointer:
     """Turns a stream of (frame, prob) into complete utterances.
 
-    ``push`` returns a list of events: ("start", None) when speech begins and
-    ("end", audio) when an utterance is complete.
+    ``push`` returns a list of events: ("start", None) when speech begins, ("pause", audio so far) when
+    ``pause_ms`` is set and the speaker pauses, and ("end", audio) when an utterance is complete.
     """
 
     def __init__(self, cfg: EndpointConfig | None = None) -> None:
@@ -74,10 +77,16 @@ class Endpointer:
         self.forced = False  # push-to-talk: ignore VAD end-pointing
         self.speech_frames = 0
         self.last_speech_s = 0.0  # seconds of clear speech in the utterance just finished (not noise)
+        self.last_silence_s = 0.0  # seconds of silence it ended with
+        self.paused = False  # it ended in a pause that gave a "pause" event (not by being too long)
 
     @property
     def _end_frames(self) -> int:
         return max(1, self.cfg.end_silence_ms * SR // 1000 // FRAME)
+
+    @property
+    def _pause_frames(self) -> int:
+        return max(1, self.cfg.pause_ms * SR // 1000 // FRAME) if self.cfg.pause_ms else 0
 
     def force_start(self) -> None:
         self.forced = True
@@ -99,6 +108,8 @@ class Endpointer:
     def _finish(self) -> np.ndarray | None:
         audio = np.concatenate(self.frames) if self.frames else None
         self.last_speech_s = self.speech_frames * FRAME / SR
+        self.last_silence_s = self.silence_run * FRAME / SR
+        self.paused = 0 < self._pause_frames <= self.silence_run
         self.cancel()
         if audio is None or len(audio) < self.cfg.min_utterance_ms * SR // 1000:
             return None
@@ -128,6 +139,8 @@ class Endpointer:
         if self.silence_run >= self._end_frames or too_long:
             audio = self._finish()
             events.append(("end", audio))
+        elif self.silence_run and self.silence_run == self._pause_frames:
+            events.append(("pause", np.concatenate(self.frames)))
         return events
 
 

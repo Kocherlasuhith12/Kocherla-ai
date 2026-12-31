@@ -34,11 +34,12 @@ import numpy as np
 
 from ..inference.base import ChatMessage, GenerationOptions, InferenceError
 from ..multilingual.detect import detect_language
-from ..multilingual.policy import build_system_prompt, resolve_response_language
+from ..multilingual.policy import (build_system_prompt, memory_block, question_with, resolve_response_language,
+                                   time_note)
 from ..services import Services
-from ..speech.segmenter import SentenceSegmenter
-from ..speech.stt.whisper_stt import STTUnavailable
-from ..speech.tts.piper_tts import TTSUnavailable, script_language
+from ..speech.segmenter import SentenceSegmenter, ends_sentence
+from ..speech.stt.whisper_stt import STTUnavailable, Transcript
+from ..speech.tts.piper_tts import TTSUnavailable, script_language, trim_silence
 from ..speech.vad import FRAME, SR, EndpointConfig, Endpointer, StreamingVAD, pcm16_to_float
 from ..speech.wakeword import WAKE_PROMPT, match_wake
 from .greetings import greeting
@@ -55,7 +56,11 @@ from .templates import say
 
 log = logging.getLogger("kocherla")
 
-MAX_HISTORY_TURNS = 6
+MAX_HISTORY_TURNS = 6  # earlier questions and answers that every reply gets
+# Older ones are dropped several at a time: dropping one changes the start of the conversation, and the
+# engine then reads all of it again. So it may grow to this many first, or to about this many tokens.
+HISTORY_GROW_TURNS = 10
+HISTORY_GROW_TOKENS = 1500
 READ_WORDS = 120  # "read this": words read aloud (about 45 s); the chat shows the rest
 # Measured 2026-12-20: noise bursts of 0.29 s and 0.38 s were transcribed as "ఓ" and "స్ ఎ".
 MIN_UTTERANCE_S = 0.45
@@ -65,6 +70,16 @@ MIN_SPEECH_S = 0.3
 HOLD_S = 3.0  # a sentence that sounds unfinished ("Can you...") waits this long for the rest
 HOLD_MAX_S = 15.0  # but a held recording never grows past this
 WARM_EVERY_S = 30.0  # model warm-up at most this often
+# The same prompt is not read ahead again within this time. Not sooner: measured 2026-12-31, a question
+# that reaches the engine 1-2 s after its last work waits 0.5-1.3 s for its first word instead of 0.4 s
+# (the graphics driver tidying up, it seems), so nothing unneeded may run while someone is speaking.
+PRIMED_S = 600.0
+# Speech-to-text starts after this much silence, while the turn still waits for the full second that
+# ends it (EndpointConfig.end_silence_ms). If the speaker goes on, that text is dropped.
+PAUSE_MS = 190
+AHEAD_MAX_S = 10.0  # not for long recordings: every pause in them would cost another full transcription
+# A reply that is being spoken is cut at sentence ends, and earlier only while less sound than this is left.
+HURRY_S = 1.0
 # Taken without the wake phrase while the phone rings (announce_call), besides "stop" and "no"
 RING_TOOLS = {"phone_answer_call", "phone_end_call", "phone_who_calling", "phone_announce_calls"}
 
@@ -110,6 +125,60 @@ class Turn:
     id: str = field(default_factory=lambda: uuid.uuid4().hex[:10])
     t_speech_end: float = 0.0
     metrics: dict = field(default_factory=dict)
+    ahead: asyncio.Task | None = None  # speech-to-text begun in the pause that ended this turn
+
+
+class Draft:
+    """An answer the model begins to write in the pause that will probably end a question. It is kept to
+    itself until the turn is over: a reply that needs exactly this prompt then takes it over, and in every
+    other case (the speaker went on, it was a command, ...) it is thrown away."""
+
+    def __init__(self, router, prompt: list[ChatMessage], options: GenerationOptions, provider: str,
+                 model: str | None) -> None:
+        self.wants = (prompt, options, provider, model)
+        self.request_id = uuid.uuid4().hex
+        self._chunks: asyncio.Queue = asyncio.Queue()
+        self._task = asyncio.create_task(self._write(router.stream(prompt, options, provider=provider, model=model,
+                                                                   request_id=self.request_id)))
+
+    async def _write(self, stream) -> None:
+        try:
+            async for item in stream:
+                self._chunks.put_nowait(item)
+            self._chunks.put_nowait(None)
+        except Exception as e:  # noqa: BLE001 - raised again where the answer is used
+            self._chunks.put_nowait(e)
+        finally:
+            await stream.aclose()
+
+    async def read(self):
+        """The answer as router.stream gives it: at once what is written already, then the rest."""
+        try:
+            while (item := await self._chunks.get()) is not None:
+                if isinstance(item, Exception):
+                    raise item
+                yield item
+        finally:
+            self.drop()
+
+    def drop(self) -> None:
+        self._task.cancel()  # closes the request, which stops the engine
+
+
+def voice_instructions(services: Services, lang: str) -> ChatMessage:
+    """The start of every voice prompt in a language. It stays the same until the memories or the part of
+    the day change, so the engine reads it once (see VoiceSession._prime and main._prime_voice)."""
+    memories = services.store.steady_memories() if services.memory_enabled else []
+    return ChatMessage("system", build_system_prompt(lang, "native", voice=True, memories=memories))
+
+
+def trim_history(history: list[ChatMessage]) -> None:
+    """Drop the oldest turns once there are too many, down to the MAX_HISTORY_TURNS newest."""
+    # about 4 letters of English per token, and 2 of Telugu or Hindi
+    tokens = sum(len(m.content) / (4 if m.content.isascii() else 2) for m in history)
+    turns = len(history) // 2
+    if turns > MAX_HISTORY_TURNS and (turns > HISTORY_GROW_TURNS or tokens > HISTORY_GROW_TOKENS):
+        del history[:-MAX_HISTORY_TURNS * 2]
 
 
 class VoiceSession:
@@ -119,7 +188,7 @@ class VoiceSession:
         self._send_bytes = send_bytes
         self.cfg = VoiceConfig(stt_model=services.settings.stt_model, wake_model=services.settings.wake_stt_model)
         self.vad = StreamingVAD()
-        self.ep = Endpointer(EndpointConfig())
+        self.ep = Endpointer(EndpointConfig(pause_ms=PAUSE_MS))
         self.state = "idle"
         self.pcm_buf = np.zeros(0, dtype=np.float32)
         self.history: list[ChatMessage] = []
@@ -146,6 +215,12 @@ class VoiceSession:
         self.closed = False
         self.warm_task: asyncio.Task | None = None
         self._warmed_at = -1e9
+        self._primed: tuple[list[ChatMessage], float] = ([], -1e9)  # last prompt read ahead, and when
+        self.ahead: asyncio.Task | None = None  # speech-to-text begun at the latest pause (_transcribe_ahead)
+        self.pauses = 0  # its number; also counted up when they go on speaking, which makes it out of date
+        self.draft: Draft | None = None  # the answer begun after it (_answer_ahead)
+        self.play_until = 0.0  # when the sound sent so far will have been played (time.perf_counter)
+        self.voicing = False  # a piece of the reply is being turned into sound right now
         # (audio, strip_wake, speech_s) of a sentence that sounded unfinished, waiting for the rest
         self.held: tuple[np.ndarray, bool, float | None] | None = None
         self.last_audio = 0.0  # when the microphone was last heard (time.monotonic)
@@ -256,6 +331,9 @@ class VoiceSession:
 
     async def _on_frame(self, frame: np.ndarray) -> None:
         prob = self.vad(frame)
+        if self.ahead is not None and self.state == "listening" and prob >= self.ep.cfg.start_threshold:
+            self.pauses += 1  # they went on speaking: that was not the whole question
+            self._drop_draft()
         if self.state in ("thinking", "speaking"):
             if self.state == "speaking" and self.cfg.barge_in and not self._music_playing():
                 self.barge_run = self.barge_run + 1 if prob >= self.cfg.barge_in_threshold else 0
@@ -269,15 +347,19 @@ class VoiceSession:
             return
         for kind, audio in self.ep.push(frame, prob):
             if kind == "start":
+                self.ahead = None
+                self._drop_draft()
                 await self.emit("vad", speaking=True)
                 if self.state == "listening":
                     self._warm_llm()  # a command is coming: load the model while the user speaks
+            elif kind == "pause":
+                self._transcribe_ahead(audio)
             elif kind == "end":
                 await self.emit("vad", speaking=False)
                 if audio is None:
                     continue
                 if self.state == "listening":
-                    self._start_turn(audio, speech_s=self.ep.last_speech_s)
+                    self._start_turn(audio, speech_s=self.ep.last_speech_s, ahead=self._take_ahead())
                 elif self.state == "idle" and self.cfg.wake_enabled:
                     if self.wake_task is None or self.wake_task.done():
                         self.wake_task = asyncio.create_task(self._check_wake(audio))
@@ -424,43 +506,125 @@ class VoiceSession:
         return None if model in self.s.settings.voice_excluded_models else model
 
     def _warm_llm(self) -> None:
-        """Start loading the reply model in the background, so a model that was unloaded after
-        idle minutes loads while the user is still speaking (measured 2026-12-29, gemma3:4b:
-        8.2 s load from cold). At most once per WARM_EVERY_S; errors only skip the warm-up."""
-        now = time.monotonic()
-        if (not self.s.settings.warm_llm or now - self._warmed_at < WARM_EVERY_S
-                or (self.warm_task and not self.warm_task.done())):
+        """Get the reply model ready in the background while the user is still speaking. A model that was
+        unloaded after idle minutes is loaded (measured 2026-12-29, gemma3:4b: 8.2 s from cold), at most
+        once per WARM_EVERY_S, and the prompt is read ahead. Errors only skip the warm-up."""
+        if not self.s.settings.warm_llm or (self.warm_task and not self.warm_task.done()):
             return
-        self._warmed_at = now
-        self.warm_task = asyncio.create_task(self._warm())
+        load = time.monotonic() - self._warmed_at >= WARM_EVERY_S
+        if load:
+            self._warmed_at = time.monotonic()
+        self.warm_task = asyncio.create_task(self._warm(load))
 
-    async def _warm(self) -> None:
+    async def _warm(self, load: bool) -> None:
+        if load:
+            try:
+                res = await self.s.router.warm(self.cfg.provider, self._reply_model())
+            except Exception as e:  # noqa: BLE001 - the reply itself reports any real problem
+                await self.emit("notice", message=f"Model warm-up skipped: {e}", warm=False)
+                return
+            if res.get("warmed"):
+                self._primed = ([], -1e9)  # a fresh engine has read nothing yet
+                await self.emit("notice", message=f"Loaded {res['model']} while you were speaking.", warm=res)
+        await self._prime()
+
+    async def _prime(self) -> None:
+        """Have the engine read all of the next prompt but the question: the instructions, the memories and
+        the conversation so far. Measured 2026-12-31: a question that finds them read gets its first word
+        after 0.4 s instead of 2.5-4 s."""
         try:
-            res = await self.s.router.warm(self.cfg.provider, self._reply_model())
+            want = self._preferred()
+            start = self._prompt_start(self.language if want == "auto" else want)
+            done, at = self._primed
+            if start == done and time.monotonic() - at < PRIMED_S:
+                return
+            if await self.s.router.prime(start, self.cfg.provider, self._reply_model()):
+                self._primed = (start, time.monotonic())
         except Exception as e:  # noqa: BLE001 - the reply itself reports any real problem
-            await self.emit("notice", message=f"Model warm-up skipped: {e}", warm=False)
-            return
-        if res.get("warmed"):
-            await self.emit("notice", message=f"Loaded {res['model']} while you were speaking.", warm=res)
+            log.debug("the prompt was not read ahead: %s", e)
+
+    def _prompt_start(self, lang: str) -> list[ChatMessage]:
+        """Everything in the prompt that does not depend on the question."""
+        return [voice_instructions(self.s, lang), *self.history]
 
     # -- turns -------------------------------------------------------------------
+    def _transcribe_ahead(self, audio: np.ndarray) -> None:
+        """The speaker paused: start writing down what was said so far. Nothing is done with the text until
+        the turn is over; if they go on speaking instead, it is dropped and the next pause tries again."""
+        if (self.state != "listening" or self.held is not None or len(audio) > AHEAD_MAX_S * SR
+                or self.ep.speech_frames * FRAME / SR < MIN_SPEECH_S
+                or not self.s.stt.available(self.cfg.stt_model)):
+            return
+        self.pauses += 1
+        self.ahead = asyncio.create_task(self._text_ahead(audio, self.pauses, self.ahead))
+
+    async def _text_ahead(self, audio: np.ndarray, number: int, before: asyncio.Task | None) -> Transcript | None:
+        if before is not None:  # the text of an earlier pause: out of date, but the engine cannot be stopped
+            await asyncio.wait({before})
+            if number != self.pauses:
+                return None  # and so is this one by now: the next text need not wait for it
+        try:
+            tr = await self._hear(audio)
+        except Exception:  # noqa: BLE001 - the turn transcribes it again and reports a real problem
+            return None
+        # still silent, and the turn not begun
+        if number == self.pauses and self.ahead is asyncio.current_task() and self.ep.silence_run:
+            try:
+                self._answer_ahead(tr)
+            except Exception as e:  # noqa: BLE001 - the turn answers in the usual way
+                log.debug("no answer was begun ahead: %s", e)
+        return tr
+
+    def _answer_ahead(self, tr: Transcript) -> None:
+        """The words so far look like a whole question for the AI model: let it begin. Whatever is not
+        certainly that (a command, a search, half a sentence, a reply to something) is left to the turn,
+        which decides everything again anyway."""
+        text = fix_mishearings(clean_transcript(tr.text))
+        tools = self.s.tools
+        if (not self.s.settings.warm_llm or self.s.llm_router_enabled or self.ring_window or not text
+                or is_noise_phrase(text, self.ep.speech_frames * FRAME / SR) or is_fragment(text)
+                or looks_unfinished(text) or quit_command(text) or language_command(text) or is_search_followup(text)
+                or getattr(self, "pending_wa", None) or route_rules(text, self._route_ctx()) is not None
+                or (tools.web_search_enabled and tools.auto_web_search and auto_search_query(text))):
+            return
+        _, lang, _ = self._languages(text, tr.language)
+        wants = (self._prompt(text, lang), self._options(), self.cfg.provider, self._reply_model())
+        if self.draft is None or self.draft.wants != wants:  # else a click in the pause, and the same words again
+            self._drop_draft()
+            self.draft = Draft(self.s.router, *wants)
+
+    def _drop_draft(self) -> None:
+        if self.draft is not None:
+            self.draft.drop()
+            self.draft = None
+
+    def _take_ahead(self) -> asyncio.Task | None:
+        """The text begun in the pause that ended the utterance just finished, if there is one."""
+        task, self.ahead = self.ahead, None
+        return task if self.ep.paused else None
+
     def _start_turn(self, audio: np.ndarray, strip_wake: bool = False, speech_s: float | None = None,
-                    can_hold: bool = True) -> None:
+                    can_hold: bool = True, ahead: asyncio.Task | None = None) -> None:
         if self.held is not None:
             # the rest of a sentence that sounded unfinished: transcribe both parts together
             held, held_strip, held_speech = self.held
-            self.held = None
+            self.held = ahead = None
             audio = np.concatenate([held, np.zeros(SR // 4, dtype=np.float32), audio])
             strip_wake = strip_wake or held_strip
             speech_s = None if speech_s is None or held_speech is None else speech_s + held_speech
         if self.turn_task and not self.turn_task.done():
             self.turn_task.cancel()
         self.turn_task = asyncio.create_task(self._turn(audio, strip_wake=strip_wake, speech_s=speech_s,
-                                                        can_hold=can_hold))
+                                                        can_hold=can_hold, ahead=ahead,
+                                                        # not for a sentence that was held: they waited longer
+                                                        quiet_s=self.ep.last_silence_s if can_hold and not strip_wake else 0.0))
 
     async def _turn(self, audio: np.ndarray | None, typed: str | None = None, strip_wake: bool = False,
-                    speech_s: float | None = None, can_hold: bool = True) -> None:
-        turn = Turn(t_speech_end=time.perf_counter())
+                    speech_s: float | None = None, can_hold: bool = True, ahead: asyncio.Task | None = None,
+                    quiet_s: float = 0.0) -> None:
+        turn = Turn(t_speech_end=time.perf_counter(), ahead=ahead)
+        if quiet_s:
+            turn.metrics["end_silence_s"] = round(quiet_s, 3)  # the silence that ended it; first_audio_s comes after
         # as it was when this was said: the ringing can stop before the words are transcribed
         ringing, called, self.called = self.ring_window, self.called, False
         await self.set_state("thinking")
@@ -538,10 +702,7 @@ class VoiceSession:
             if want:
                 await self._switch_language(want, text, typed is not None)
                 return
-            det = detect_language(text, previous=self.language)
-            if stt_lang and det.script == "latin" and not det.transliterated and stt_lang != "en":
-                det.language = stt_lang  # Whisper heard Telugu/Hindi; trust the acoustic decision
-            lang, style = resolve_response_language(det, self._preferred())
+            det, lang, style = self._languages(text, stt_lang)
             if lang != self.language and lang in ("en", "te", "hi"):
                 self.s.store.set_setting("last_language", lang)
             self.language = lang
@@ -557,6 +718,15 @@ class VoiceSession:
             self.s.monitor.record_error("voice_turn", f"{type(e).__name__}: {e}")
             await self.emit("error", where="turn", message=f"{type(e).__name__}: {e}")
             await self.set_state("idle")
+        finally:
+            self._drop_draft()  # it was not a question for the model after all
+
+    def _languages(self, text: str, stt_lang: str | None) -> tuple:
+        """(what was detected, the language to reply in, the style)"""
+        det = detect_language(text, previous=self.language)
+        if stt_lang and det.script == "latin" and not det.transliterated and stt_lang != "en":
+            det.language = stt_lang  # Whisper heard Telugu/Hindi; trust the acoustic decision
+        return (det, *resolve_response_language(det, self._preferred()))
 
     async def _transcribe(self, audio: np.ndarray, turn: Turn) -> tuple[str | None, str | None]:
         if not self.s.stt.available(self.cfg.stt_model):
@@ -564,6 +734,17 @@ class VoiceSession:
                                               "Download it in AI Models, or type your message.")
             await self.set_state("idle")
             return None, None
+        tr = await turn.ahead if turn.ahead is not None else None
+        turn.metrics["stt_ahead"] = tr is not None
+        if tr is None:
+            tr = await self._hear(audio)
+        turn.metrics.update(stt_s=tr.processing_s, stt_rtf=tr.rtf, audio_s=tr.audio_s, stt_language=tr.language,
+                            stt_language_p=tr.language_probability, stt_language_model=tr.language_model,
+                            stt_wait_s=round(time.perf_counter() - turn.t_speech_end, 3))
+        await self.emit("stt", **tr.to_dict())
+        return tr.text, tr.language
+
+    async def _hear(self, audio: np.ndarray) -> Transcript:
         forced = self.cfg.language if self.cfg.language in ("en", "te", "hi") else self.pinned
         store = getattr(self.s, "store", None)
         if store is not None and hasattr(self.s.stt, "vocab"):
@@ -573,11 +754,7 @@ class VoiceSession:
                                     if n and n.isascii()]
             except Exception:  # noqa: BLE001 - a missing table must not stop speech recognition
                 pass
-        tr = await self.s.stt.transcribe(audio, self.cfg.stt_model, language=forced, hint=self.language)
-        turn.metrics.update(stt_s=tr.processing_s, stt_rtf=tr.rtf, audio_s=tr.audio_s, stt_language=tr.language,
-                            stt_language_p=tr.language_probability, stt_language_model=tr.language_model)
-        await self.emit("stt", **tr.to_dict())
-        return tr.text, tr.language
+        return await self.s.stt.transcribe(audio, self.cfg.stt_model, language=forced, hint=self.language)
 
     def _route_ctx(self) -> RouteContext:
         p = self.s.media.player if self.s.media else None
@@ -760,7 +937,7 @@ class VoiceSession:
         user_name = ""
         if self.s.memory_enabled:
             for m in self.s.store.relevant_memories("my name is"):
-                if hit := re.search(r"(?i)\bname is ([A-Z][\w.-]+(?: [A-Z][\w.-]+)?)", m.get("text", "")):
+                if hit := re.search(r"(?i)\bname is ([A-Z][\w.-]+(?: [A-Z][\w.-]+)?)", m):
                     user_name = hit.group(1)
                     break
         msgs = [ChatMessage(r, c) for r, c in
@@ -911,59 +1088,91 @@ class VoiceSession:
 
     async def _play_speech(self, sp, text: str, turn: Turn | None = None) -> None:
         await self.set_state("speaking")
-        await self.emit("audio_meta", seq=self.audio_seq + 1, text=text, voice=sp.voice, audio_s=sp.audio_s)
-        await self.send_audio(sp.pcm16, sp.sample_rate)
+        await self._send_piece(sp, text, first=True)
         if turn is not None:
             turn.metrics.setdefault("first_audio_s", round(time.perf_counter() - turn.t_speech_end, 3))
             turn.metrics["tts_rtf"] = round(sp.processing_s / sp.audio_s, 3) if sp.audio_s else None
 
+    async def _send_piece(self, sp, text: str, first: bool, after_break: bool = False) -> None:
+        """Send one piece of a reply to the page. The silence that the voice puts around each piece is cut
+        where the listener would wait through it: before the first piece, and where a sentence is split."""
+        pcm = trim_silence(sp.pcm16, sp.sample_rate, lead_s=0.04 if first or after_break else None,
+                           tail_s=None if ends_sentence(text) else 0.1)
+        audio_s = round(len(pcm) / 2 / sp.sample_rate, 3)
+        await self.emit("audio_meta", seq=self.audio_seq + 1, text=text, voice=sp.voice, audio_s=audio_s)
+        await self.send_audio(pcm, sp.sample_rate)
+        self.play_until = max(time.perf_counter(), 0.0 if first else self.play_until) + audio_s
+
+    def _prompt(self, text: str, lang: str, search: dict | None = None, screen: dict | None = None) -> list[ChatMessage]:
+        """The whole prompt of a reply. What only this question needs stands with the question, at the end:
+        the engine has read everything before it already (_prime), and reads that again if it changes."""
+        start = self._prompt_start(lang)
+        more = (self.s.store.matching_memories(text, self.s.store.steady_memories()) if self.s.memory_enabled else [])
+        return [*start, ChatMessage("user", question_with(
+            text, memory_block(more) if more else None, time_note(text),
+            search_context(search) if search else None, screen_context(screen) if screen else None))]
+
+    def _options(self, facts: bool = False) -> GenerationOptions:
+        return GenerationOptions(max_tokens=self.cfg.max_tokens, num_ctx=self.s.settings.num_ctx,
+                                 num_threads=self.s.settings.num_threads,
+                                 # stick close to search results or screen text instead of improvising
+                                 temperature=0.2 if facts else 0.5)
+
     async def _llm_reply(self, text: str, lang: str, style: str, turn: Turn, search: dict | None = None,
                          screen: dict | None = None) -> None:
-        memories = self.s.store.relevant_memories(text) if self.s.memory_enabled else []
-        system = build_system_prompt(lang, style, voice=True, memories=memories)
-        msgs = [ChatMessage("system", system)]
-        if search:
-            msgs.append(ChatMessage("system", search_context(search)))
-        if screen:
-            msgs.append(ChatMessage("system", screen_context(screen)))
-        msgs += [*self.history[-MAX_HISTORY_TURNS * 2:], ChatMessage("user", text)]
-        opts = GenerationOptions(max_tokens=self.cfg.max_tokens, num_ctx=self.s.settings.num_ctx,
-                                 num_threads=self.s.settings.num_threads,
-                                 # stick close to the search results instead of improvising
-                                 temperature=0.2 if (search or screen) else 0.5)
-        self.request_id = uuid.uuid4().hex
-        model = self.cfg.model
-        if model and model in self.s.settings.voice_excluded_models:
-            await self.emit("notice", message=f"{model} is not suitable for voice (it speaks its reasoning "
+        msgs = self._prompt(text, lang, search, screen)
+        opts = self._options(facts=bool(search or screen))
+        model = self._reply_model()
+        if model != self.cfg.model:
+            await self.emit("notice", message=f"{self.cfg.model} is not suitable for voice (it speaks its reasoning "
                                               f"aloud); using {self.s.router.default_model} instead.")
-            model = None  # router default
+        draft, self.draft = self.draft, None
+        if draft is not None and draft.wants != (msgs, opts, self.cfg.provider, model):
+            draft.drop()
+            draft = None
+        turn.metrics["llm_ahead"] = draft is not None
+        if draft is not None:  # begun while the speaker paused
+            self.request_id, answer = draft.request_id, draft.read()
+        else:
+            self.request_id = uuid.uuid4().hex
+            answer = self.s.router.stream(msgs, opts, provider=self.cfg.provider, model=model,
+                                          request_id=self.request_id)
         seg = SentenceSegmenter()
-        q: asyncio.Queue[str | None] = asyncio.Queue()
+        q: asyncio.Queue[tuple[str, bool] | None] = asyncio.Queue()  # (piece, does the reply go on after it)
+        self.play_until = 0.0  # nothing of this reply has been heard yet
         speaker = asyncio.create_task(self._tts_worker(q, lang, turn))
         full: list[str] = []
         try:
-            async for decision, chunk in self.s.router.stream(msgs, opts, provider=self.cfg.provider,
-                                                               model=model, request_id=self.request_id):
+            async for decision, chunk in answer:
                 if chunk.text:
                     full.append(chunk.text)
                     await self.emit("assistant_delta", text=chunk.text)
-                    for sentence in seg.feed(chunk.text):
-                        q.put_nowait(sentence)
+                    # Nothing is waiting to be said and the sound is about to run out (or has not begun):
+                    # part of a sentence is enough.
+                    hurry = q.empty() and not self.voicing and self.play_until - time.perf_counter() < HURRY_S
+                    for piece in seg.feed(chunk.text, hurry):
+                        q.put_nowait((piece, True))
                 if chunk.done:
                     m = chunk.metrics or {}
                     turn.metrics.update(provider=decision.provider, model=decision.model,
                                         llm_ttft_s=m.get("ttft_s"), tokens_per_s=m.get("tokens_per_s"),
                                         completion_tokens=m.get("completion_tokens"), llm_wall_s=m.get("wall_s"),
-                                        llm_load_s=m.get("load_s"), prompt_tokens=m.get("prompt_tokens"))
+                                        llm_load_s=m.get("load_s"), prompt_tokens=m.get("prompt_tokens"),
+                                        cached_tokens=m.get("cached_tokens"))
         except InferenceError as e:
             self.s.monitor.record_error("llm", str(e))
             await self.emit("error", where="llm", message=str(e))
             if not full:
-                q.put_nowait(say("llm_error", lang))
+                q.put_nowait((say("llm_error", lang), False))
+        except asyncio.CancelledError:
+            speaker.cancel()  # interrupted: what is still waiting to be said is not said any more
+            raise
         finally:
+            if draft is not None:
+                draft.drop()
             tail = seg.flush()
             if tail:
-                q.put_nowait(tail)
+                q.put_nowait((tail, False))
             q.put_nowait(None)
             self.request_id = None
         await speaker
@@ -973,32 +1182,43 @@ class VoiceSession:
         await self.emit("assistant_done", text=reply, metrics=turn.metrics)
         if reply:
             self.history += [ChatMessage("user", text), ChatMessage("assistant", reply)]
+            trim_history(self.history)
             self._remember_turn(text, reply, lang, turn.metrics)
+            # While the reply is being heard: read what changed in the prompt, for the next question.
+            if self.s.settings.warm_llm and (self.warm_task is None or self.warm_task.done()):
+                self.warm_task = asyncio.create_task(self._prime())
         await self._finish_if_silent()
 
     async def _tts_worker(self, q: asyncio.Queue, lang: str, turn: Turn) -> None:
         tts_time = audio_time = 0.0
+        broken = self.voicing = False  # broken: the piece before stopped inside a sentence
         while True:
-            sentence = await q.get()
-            if sentence is None:
+            item = await q.get()
+            if item is None:
                 break
+            sentence, goes_on = item
             s_lang = script_language(sentence, fallback=lang)
             voice = self.s.tts.voice_for(s_lang)
             if voice is None:
                 await self._notify_missing(f"tts_{s_lang}", f"No {s_lang} voice installed; replying with text only.")
                 continue
+            # Split before a word such as "because": the comma keeps the voice from falling as at an end.
+            said = sentence + "," if goes_on and unicodedata.category(sentence[-1])[0] in "LMN" else sentence
+            self.voicing = True
             try:
-                sp = await self.s.tts.synthesize(sentence, lang=s_lang, voice_id=voice, speed=self.cfg.speed)
+                sp = await self.s.tts.synthesize(said, lang=s_lang, voice_id=voice, speed=self.cfg.speed)
+                tts_time += sp.processing_s
+                audio_time += sp.audio_s
+                first = "first_audio_s" not in turn.metrics
+                if first:
+                    turn.metrics["first_audio_s"] = round(time.perf_counter() - turn.t_speech_end, 3)
+                await self.set_state("speaking")
+                await self._send_piece(sp, sentence, first, after_break=broken)
+                broken = goes_on and not ends_sentence(sentence)
             except TTSUnavailable as e:
                 await self.emit("error", where="tts", message=str(e))
-                continue
-            tts_time += sp.processing_s
-            audio_time += sp.audio_s
-            if "first_audio_s" not in turn.metrics:
-                turn.metrics["first_audio_s"] = round(time.perf_counter() - turn.t_speech_end, 3)
-            await self.set_state("speaking")
-            await self.emit("audio_meta", seq=self.audio_seq + 1, text=sentence, voice=sp.voice, audio_s=sp.audio_s)
-            await self.send_audio(sp.pcm16, sp.sample_rate)
+            finally:
+                self.voicing = False
         if audio_time:
             turn.metrics["tts_rtf"] = round(tts_time / audio_time, 3)
 
@@ -1049,7 +1269,8 @@ class VoiceSession:
     # -- control -----------------------------------------------------------------
     async def interrupt(self, reason: str) -> None:
         self.greet_pending = False
-        self.held = None
+        self.held = self.ahead = None
+        self._drop_draft()
         busy = self.state in ("thinking", "speaking")
         if self.request_id:
             self.s.router.cancel(self.request_id)

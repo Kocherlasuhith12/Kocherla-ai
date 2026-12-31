@@ -82,6 +82,20 @@ def deepen(pcm: bytes, sr: int, pitch: float, bass_db: float) -> bytes:
     return (np.clip(x, -1.0, 1.0) * 32767).astype(np.int16).tobytes()
 
 
+def trim_silence(pcm: bytes, sr: int, lead_s: float | None = None, tail_s: float | None = None) -> bytes:
+    """Shorten the silence before (``lead_s``) or after (``tail_s``) the speech to at most this long.
+    Measured 2026-12-31: the Piper voices put 0.22-0.26 s of silence before every piece and 0.23-0.34 s
+    after it, which a listener waits through (0.07 s for the SYSPIN Telugu voices)."""
+    x = np.frombuffer(pcm, dtype=np.int16)
+    level = np.abs(x.astype(np.int32))
+    loud = np.flatnonzero(level > max(100, int(level.max(initial=0)) // 100))
+    if not len(loud):
+        return pcm
+    start = 0 if lead_s is None else max(0, int(loud[0]) - int(lead_s * sr))
+    end = len(x) if tail_s is None else min(len(x), int(loud[-1]) + 1 + int(tail_s * sr))
+    return x[start:end].tobytes()
+
+
 class PiperTTS:
     """Offline TTS with per-language voices. Engines: Piper and VITS-ONNX (see catalog.engine)."""
 

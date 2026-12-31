@@ -47,12 +47,11 @@ trying it on a real music collection, and real spoken commands with music playin
    installer done on 29 December 2026 (`desktop-app.md`): it bundles Python and the backend, but not
    Ollama or the models. Still open: the licence decisions before sharing it, a check on a clean
    second computer, and the window starting its bundled backend (tested separately).
-2. **Warm voice-turn latency.** Target: first reply audio under 3 s. Measured and partly improved
-   on 29 December 2026 (`voice-latency.md`): English with the model loaded went from about 11.5 s
-   to 8.4–9.2 s (on battery, synthetic speech). A shorter Telugu voice guide cut the model's
-   first token from 6.83 s to 5.66 s (median, 12 questions) with the same script and register
-   checks. Still open: a native-speaker rating of those replies, Telugu's two-pass
-   speech-to-text, and a 1–3B model or a smaller first sentence for short answers.
+2. **Warm voice-turn latency.** Target: first reply audio under 3 s. Met for English on 31 December
+   2026 (`voice-latency.md`, on battery, synthetic speech): AI answers start 0.96 s after the end of
+   speech is detected, 2.0 s after the last word (medians). Hindi measured the same, and Telugu 4.2 s and
+   5.2 s. Still open: a check of the Hindi and Telugu replies by a native speaker, faster Telugu
+   speech-to-text (2–3.7 s per question), and a measurement with real voices.
 3. **Real-voice evaluation.** Record the 24 sentences in `benchmarks/datasets/speech_sentences.json`
    (see `docs/recording-guide.md`), then run `scripts/eval_speech.py --mode recordings`.
 4. **Wake word on real audio.** Measure false-accept and false-reject rates with 50 positives and

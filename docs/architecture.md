@@ -57,7 +57,8 @@ sequenceDiagram
     participant P as Piper (en/te/hi voice)
     B->>S: PCM frames (only after user pressed Start)
     S->>V: 32 ms frames
-    V-->>S: end of utterance
+    V-->>S: pause (0.19 s) ⇒ text and answer begun, dropped if speech goes on
+    V-->>S: end of utterance (1.0 s of silence)
     alt idle + wake enabled
         S->>W: whisper-base, prompt "Hey Kocherla."
         W-->>S: "Hey Kocherla, what time is it?"
@@ -69,8 +70,8 @@ sequenceDiagram
     S->>R: system prompt (voice style, reply language, memories) + history
     loop streaming tokens
         R-->>S: tokens
-        S->>S: sentence segmenter (। . ? ! , clause)
-        S->>P: sentence → PCM
+        S->>S: sentence segmenter (। . ? ! , clause; first words sooner)
+        S->>P: sentence or its first part → PCM
         P-->>S: audio
         S-->>B: KAUD frame (played gap-free)
     end

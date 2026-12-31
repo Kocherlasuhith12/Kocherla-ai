@@ -18,7 +18,8 @@ from fastapi.responses import Response, StreamingResponse
 
 from ..inference.base import ChatMessage, GenerationOptions, InferenceError
 from ..multilingual.detect import detect_language
-from ..multilingual.policy import build_system_prompt, resolve_response_language
+from ..multilingual.policy import (build_system_prompt, memory_block, question_with, resolve_response_language,
+                                   time_note)
 from ..services import Services
 from ..speech.stt.whisper_stt import STTUnavailable, load_audio_file
 from ..speech.tts.piper_tts import TTSUnavailable, pcm16_to_wav
@@ -67,8 +68,13 @@ async def chat_completions(request: Request):
     previous = detect_language(prev_user).language if prev_user else None
     det = detect_language(last_user, previous=previous)
     lang, style = resolve_response_language(det)
-    memories = s.store.relevant_memories(last_user) if s.memory_enabled and last_user else []
+    memories = s.store.steady_memories() if s.memory_enabled else []
     system = build_system_prompt(lang, style, voice=False, memories=memories)
+    # What only this question needs goes with it, so the engine reads the start of the chat only once.
+    if raw and raw[-1].role == "user":
+        more = s.store.matching_memories(last_user, memories) if s.memory_enabled else []
+        raw[-1] = ChatMessage("user", question_with(last_user, memory_block(more) if more else None,
+                                                    time_note(last_user)))
     # Client system prompts (Open WebUI settings, RAG templates) follow KOCHERLA's.
     msgs = [ChatMessage("system", system), *raw]
     opts = GenerationOptions(

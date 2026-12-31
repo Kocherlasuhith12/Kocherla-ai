@@ -3,7 +3,7 @@ import datetime as dt
 
 import pytest
 
-from backend.multilingual.policy import build_system_prompt
+from backend.multilingual.policy import build_system_prompt, time_note
 from backend.voice.intents import parse_intent
 from backend.voice.session import is_fragment
 
@@ -36,12 +36,14 @@ def test_short_real_speech_is_kept(text):
     assert not is_fragment(text)
 
 
-def test_prompt_contains_current_time_last():
+def test_prompt_contains_the_date_last():
     now = dt.datetime(2026, 12, 20, 14, 31)
     p = build_system_prompt("te", "native", voice=True, now=now)
-    assert "Sunday, 20 December 2026, 02:31 PM" in p
+    assert "Sunday, 20 December 2026, and it is afternoon." in p
     assert p.rstrip().endswith("never guess.)")  # last, for prompt caching
     assert "Do not mention the date or time unless" in p
+    # the minute would make the engine read everything again: it comes with the questions that need it
+    assert "31 PM" not in p and "2:31 PM" in time_note("What should I do now?", now)
 
 
 @pytest.mark.parametrize("text,lang", [

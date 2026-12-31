@@ -146,6 +146,11 @@ class InferenceProvider(abc.ABC):
         """Start an engine that KOCHERLA stopped while idle; True if it was asleep and now runs."""
         return False
 
+    async def prime(self, model: str, messages: list[ChatMessage]) -> bool:
+        """Read ``messages`` now, so a question that follows them later is answered sooner.
+        False: nothing was read, because this engine would read them again anyway (the default)."""
+        return False
+
     # -- generation ---------------------------------------------------------
     @abc.abstractmethod
     def stream_generate(

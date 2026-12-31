@@ -223,22 +223,30 @@ def test_voice_session_warms_at_most_once_per_window():
 
     from backend.voice import session as vs_mod
 
-    warmed = []
+    warmed, primed = [], []
 
     class Router:
         async def warm(self, provider, model):
             warmed.append((provider, model))
             return {"warmed": False}
 
+        async def prime(self, messages, provider, model):
+            primed.append((provider, model))
+            return True
+
     s = vs_mod.VoiceSession.__new__(vs_mod.VoiceSession)
-    s.s = SimpleNamespace(router=Router(), settings=SimpleNamespace(warm_llm=True, voice_excluded_models=["qwen3:4b"]))
+    s.s = SimpleNamespace(router=Router(), settings=SimpleNamespace(warm_llm=True, voice_excluded_models=["qwen3:4b"]),
+                          memory_enabled=False)
     s.cfg = vs_mod.VoiceConfig(model="qwen3:4b")
     s.warm_task, s._warmed_at, s.closed = None, -1e9, True
+    s._primed, s.language, s.history = ([], -1e9), "en", []
 
     async def run():
         s._warm_llm()
         await s.warm_task
-        s._warm_llm()  # within WARM_EVERY_S: skipped
+        s._warm_llm()  # within WARM_EVERY_S: not loaded again, and the same prompt is not read again
+        await s.warm_task
+        assert (len(warmed), len(primed)) == (1, 1)
         s._warmed_at -= vs_mod.WARM_EVERY_S
         s._warm_llm()
         await s.warm_task
@@ -248,4 +256,4 @@ def test_voice_session_warms_at_most_once_per_window():
 
     asyncio.run(run())
     # the voice-excluded model is never loaded for voice; the default model is warmed instead
-    assert warmed == [("auto", None), ("auto", None)]
+    assert warmed == [("auto", None), ("auto", None)] and primed == [("auto", None)]

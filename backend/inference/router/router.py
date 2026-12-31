@@ -232,6 +232,13 @@ class InferenceRouter:
         self._models.pop(decision.provider, None)  # "loaded" changed
         return {"provider": decision.provider, **res, "warmed": True}
 
+    async def prime(self, messages: list[ChatMessage], provider: str | None = None,
+                    model: str | None = None) -> bool:
+        """Have the engine a reply would use read ``messages`` (the instructions and the conversation so
+        far) ahead of the next question. False if that engine gains nothing from it."""
+        decision = await self.decide(provider, model)
+        return await self.providers[decision.provider].prime(decision.model, messages)
+
     def cancel(self, request_id: str) -> bool:
         name = self._active.get(request_id)
         return bool(name and self.providers[name].cancel_generation(request_id))

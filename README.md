@@ -228,8 +228,10 @@ The development laptop has an **Intel i5-1340P, 16 GB RAM and no GPU acceleratio
 
 - 🎯 Language detection was **100% correct** in all three languages.
 - 👂 Wake phrase: **8 of 9** synthetic positives detected, **0 of 5** false accepts.
-- 🧊 Fully offline spoken turn with a cold model: **15 s** to the first spoken words. A warm run
-  is expected to be much faster but has not been measured yet.
+- 🧊 Fully offline spoken turn with a cold model: **15 s** to the first spoken words.
+- 🚀 With the model loaded (llama.cpp on the Intel iGPU), AI answers in English start about **2 s** after your
+  last word, 1 s of which is the pause that shows you have finished
+  ([docs/voice-latency.md](docs/voice-latency.md)).
 - ⚡ Speech to text with whisper.cpp: the median for short commands was **0.81 s** in English,
   **0.96 s** in Hindi and **1.10 s** in Telugu ([docs/speech.md](docs/speech.md)).
 

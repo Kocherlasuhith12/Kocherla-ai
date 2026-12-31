@@ -23,7 +23,7 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 
 | Frame | Meaning |
 |---|---|
-| binary `KAUD` + uint32 seq + uint32 sample_rate + int16 PCM | one synthesized sentence; play in order, gap-free |
+| binary `KAUD` + uint32 seq + uint32 sample_rate + int16 PCM | one synthesized sentence, or part of one; play in order, gap-free |
 | `ready` | config, installed STT/wake models, voices, memory flag |
 | `state` | `idle` / `listening` / `thinking` / `speaking` |
 | `vad` | `{speaking: bool}` user speech start/end |
@@ -50,9 +50,16 @@ replies are not followed by a listening window.
 
 `audio_s`, `stt_s`, `stt_rtf`, `stt_language`, `stt_language_p`, `stt_language_model` (the Whisper
 model that decided the language; absent when the language was fixed), `provider`, `model`,
-`llm_ttft_s`, `llm_load_s` (model loading inside this reply), `prompt_tokens` (prompt tokens the
-engine read), `tokens_per_s`, `completion_tokens`, `llm_wall_s`, `first_audio_s` (end of user
-speech → first synthesized audio ready), `tts_rtf`, `turn_s`. All measured; absent when not measured.
+`llm_ttft_s`, `llm_load_s` (model loading inside this reply), `prompt_tokens` (length of the
+prompt), `cached_tokens` (how many of those the engine had read already), `tokens_per_s`,
+`completion_tokens`, `llm_wall_s`, `first_audio_s` (end of user speech → first synthesized audio
+ready), `tts_rtf`, `turn_s`. All measured; absent when not measured.
+
+The turn ends after one second of silence, and `first_audio_s` counts from there. `end_silence_s` is
+that silence; it is absent for push-to-talk, for typed text, after the wake phrase and for a sentence
+that was held for its rest. `stt_ahead` and `llm_ahead` say whether the text and the answer were begun during it, and
+`stt_wait_s` is how long the turn still waited for the text. An answer begun early counts its
+`llm_ttft_s` from its own start.
 
 A `notice` with `warm` is sent when the reply model was loaded while the user was speaking
 (see `voice-latency.md`).

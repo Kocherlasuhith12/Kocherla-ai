@@ -60,6 +60,8 @@ These rules work the same for every speaker. Nothing is trained on one person's 
 
 - **A pause is not the end.** An utterance ends after 1.0 s of silence (it was 0.7 s, which cut
   people off while they thought: "Can you...", "My mobile."). This adds about 0.3 s to each reply.
+  Speech-to-text already starts after 0.19 s of silence, and its text is dropped if you go on
+  (`voice-latency.md`).
 - **Unfinished sentences wait for the rest.** Some transcripts end on a word that needs more:
   - "Can you...", "Open.", "Amma ki", "phone lo";
   - "Open YouTube and", "..., " (a joining word or a trailing comma).

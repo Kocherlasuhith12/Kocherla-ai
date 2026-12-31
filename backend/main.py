@@ -27,6 +27,7 @@ from .multilingual.detect import detect_language
 from .phone.announce import CallAnnouncer
 from .security.guard import LocalGuard
 from .services import build_services
+from .voice.session import voice_instructions
 from .voice.templates import say
 
 log = logging.getLogger("kocherla")
@@ -102,6 +103,22 @@ async def _idle_unload_loop(app: FastAPI) -> None:
             app.state.services.monitor.record_error("idle_unload", str(e))
 
 
+async def _prime_voice(services, llama) -> None:
+    """Once the AI model is loaded, have it read KOCHERLA's voice instructions (about 2 s for each language),
+    so the first question is as quick as the later ones. The language conversations start in goes first."""
+    try:
+        if not await llama.wait_ready():
+            return
+        get = services.store.get_setting
+        first = get("language_lock") or get("default_language", "en")
+        for lang in sorted(("en", "te", "hi"), key=lambda x: x != first):
+            while services.router._active:  # someone is already asking: after that reply
+                await asyncio.sleep(0.5)
+            await services.router.prime([voice_instructions(services, lang)])
+    except Exception as e:  # noqa: BLE001 - only the first question is slower
+        log.info("the voice instructions were not read ahead: %s", e)
+
+
 async def _lan_follow_loop(app: FastAPI) -> None:
     """iPad & phone sharing follows the PC's address (phone hotspot or router gave it a new one)."""
     while True:
@@ -145,11 +162,14 @@ async def lifespan(app: FastAPI):
         from .inference.llamacpp_server import ManagedLlamaServer
 
         app.state.llama = ManagedLlamaServer(settings)
-        if not app.state.llama.start():
+        started = app.state.llama.start()
+        if not started:
             services.monitor.record_error("llamacpp", app.state.llama.error or "not started")
         llamacpp = services.router.providers.get("llamacpp")
         if llamacpp is not None:
             llamacpp.sleeper = app.state.llama  # can be stopped while idle (Settings > RAM saver)
+        if started and settings.warm_llm:
+            tasks.append(asyncio.create_task(_prime_voice(services, app.state.llama)))
     cpp = getattr(services.stt, "cpp", None)
     if cpp is not None and not os.environ.get("PYTEST_CURRENT_TEST"):
         # Load the everyday whisper.cpp model once, in the background, so the first command is fast.

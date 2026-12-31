@@ -136,22 +136,31 @@ class Store:
     def purge_expired(self) -> int:
         return self._x("DELETE FROM memories WHERE expires_at IS NOT NULL AND expires_at < ?", (_now(),))
 
+    def steady_memories(self, limit: int = 12, max_chars: int = 1500) -> list[str]:
+        """The memories every reply gets: preferences first, then the newest facts. The list does not
+        depend on the question, so the prompt that holds it stays the same from question to question."""
+        self.purge_expired()
+        out: list[str] = []
+        for r in self._q("SELECT text FROM memories ORDER BY category!='preference', updated_at DESC, rowid DESC"):
+            if r["text"] in out or (out and sum(map(len, out)) + len(r["text"]) > max_chars):
+                continue
+            out.append(r["text"])
+            if len(out) == limit:
+                break
+        return out
+
+    def matching_memories(self, query: str, known: list[str], limit: int = 3) -> list[str]:
+        """Memories about this question that are not in ``known`` (a store larger than steady_memories)."""
+        if self._q("SELECT COUNT(*) AS n FROM memories")[0]["n"] <= len(known):
+            return []
+        return [t for t in self._facts_about(query, limit + len(known)) if t not in known][:limit]
+
     def relevant_memories(self, query: str, limit: int = 6) -> list[str]:
         """Preferences are always included; facts are ranked with FTS5 BM25."""
         self.purge_expired()
         prefs = [r["text"] for r in self._q(
             "SELECT text FROM memories WHERE category='preference' ORDER BY updated_at DESC LIMIT ?", (limit,))]
-        terms = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 2][:12]
-        facts: list[str] = []
-        if terms:
-            match = " OR ".join(f'"{t}"' for t in terms)
-            try:
-                facts = [r["text"] for r in self._q(
-                    "SELECT m.text FROM memories_fts f JOIN memories m ON m.rowid=f.rowid "
-                    "WHERE memories_fts MATCH ? AND m.category!='preference' ORDER BY bm25(memories_fts) LIMIT ?",
-                    (match, limit))]
-            except sqlite3.OperationalError:
-                facts = []
+        facts = self._facts_about(query, limit)
         if not facts:  # small personal stores: fall back to most recent facts
             facts = [r["text"] for r in self._q(
                 "SELECT text FROM memories WHERE category!='preference' ORDER BY updated_at DESC LIMIT 3")]
@@ -161,6 +170,19 @@ class Store:
                 seen.add(t)
                 out.append(t)
         return out[:limit]
+
+    def _facts_about(self, query: str, limit: int) -> list[str]:
+        terms = [t for t in re.findall(r"\w+", query.lower()) if len(t) > 2][:12]
+        if not terms:
+            return []
+        match = " OR ".join(f'"{t}"' for t in terms)
+        try:
+            return [r["text"] for r in self._q(
+                "SELECT m.text FROM memories_fts f JOIN memories m ON m.rowid=f.rowid "
+                "WHERE memories_fts MATCH ? AND m.category!='preference' ORDER BY bm25(memories_fts) LIMIT ?",
+                (match, limit))]
+        except sqlite3.OperationalError:
+            return []
 
     # -- conversations ----------------------------------------------------------
     def create_conversation(self, title: str = "Voice conversation", mode: str = "voice") -> str:

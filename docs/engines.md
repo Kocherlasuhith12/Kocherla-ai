@@ -80,6 +80,8 @@ llama.cpp, Ollama, llama.cpp. "First audio" is the time from the end of speech t
 | Model first token, Telugu | 7.4–10.4 s | 4.3–5.1 s |
 | First question after idle (first audio) | 22.1 s (model load) | 12.0–14.5 s (already loaded) |
 
+These are the numbers of 29 December. Newer ones, about 1 s for English, are in `voice-latency.md`.
+
 The voice turn is about 3 s faster in English and about 5 s faster in Telugu. Telugu
 speech-to-text (6–9 s, against ~4 s in English) is now the largest part of a Telugu turn. Both
 engines got the same mishearings ("ఒక" heard as "జోక"), and Telugu answer quality was weak on both.
@@ -112,6 +114,13 @@ chat. With it, Ollama (also local) answers instead, and the reply's metrics say 
 Then, on the Models page, choose `gemma3:4b` under `llamacpp` → **Set default**.
 
 - It listens on 127.0.0.1:8080 only. The backend refuses any non-loopback address.
+- Web pages open in a browser on this computer are refused too (403, since 31 December 2026,
+  `--cors-origins localhost`; before that, llama-server's default let any page use the model). Other
+  programs on this computer can still use it: it has no password.
+- It keeps what it has read (since 31 December 2026): `--swa-full` keeps gemma3's whole prompt instead of a
+  sliding window, `-sps 0.5` lets the English, Telugu and Hindi instructions each keep their own slot, and
+  `--cache-ram 0` stops it from emptying the other slots. A question's first word comes after about 0.4 s
+  instead of 1.1–4 s, with the same graphics memory (3.5 GB). Details: `voice-latency.md`.
 - It keeps the model loaded (~3 GB) while the backend runs. On Windows it is tied to the backend
   process, so it closes even if the backend is killed or reloaded (checked).
 - llama.cpp is MIT-licensed.

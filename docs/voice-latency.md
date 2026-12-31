@@ -1,7 +1,84 @@
 # Voice reply latency
 
 How long KOCHERLA takes from the end of your speech to the first word of its reply
-(`first_audio_s`), where that time goes, and what was changed on 29 December 2026.
+(`first_audio_s`), where that time goes, and what was changed on 29 and 31 December 2026. The newest
+work comes first.
+
+## AI answers that start sooner (31 December 2026)
+
+Commands ("open YouTube") already got their reply in about a second. Answers written by the AI model took
+much longer. Measured in the running app on the same laptop (on battery, gemma3:4b in llama.cpp on the
+Intel iGPU), with synthetic questions streamed in real time, as the microphone does. Medians:
+
+| | After your last word: before | now | `first_audio_s`: before | now |
+|---|---|---|---|---|
+| English, 7 questions | 4.67 s | **2.00 s** (1.8–2.7) | 3.66 s | **0.96 s** (0.8–1.7) |
+| Hindi, 3 | 6.11 s | 1.91 s | 5.09 s | 0.91 s |
+| Telugu, 3 | 7.87 s | 5.24 s | 6.84 s | 4.23 s |
+
+`first_audio_s` counts from the moment KOCHERLA decides that you have finished, after one second of
+silence. "After your last word" includes that second: it is the wait you notice.
+
+- The "now" run leaves time to hear each reply before the next question. The "before" run asked the next
+  question at once; asked that way, a nearly finished version took 2.62 s in English (see "The slow window").
+- Hindi and Telugu were measured shortly before the last change, which is for English only. Whether
+  their replies still sound right is not checked yet.
+- Real voices and noisy rooms are not measured.
+
+### What changed
+
+1. **The engine keeps what it has read.** gemma3 normally remembers only a sliding window of the prompt,
+   so llama.cpp read the instructions and the conversation again for most questions. The server that
+   KOCHERLA starts now keeps all of it (`engines.md`). It uses no more graphics memory than before.
+2. **The instructions stay the same from question to question.** The exact time was part of them, so
+   everything after it was read again when the minute changed. They now hold the date and the part of the
+   day. The exact time, web results, text from the screen and memories that fit only one question
+   go with that question.
+3. **Reading ahead.** The engine reads the instructions when the app starts, and the conversation so far
+   while you listen to a reply. Only your question is left: the first word comes after 0.4–0.5 s.
+4. **Speech-to-text starts in the pause.** It begins after 0.19 s of silence, while KOCHERLA still waits
+   the full second to be sure that you have finished. If you go on, that text is dropped. It had the same
+   words as after the full second in 19 of 20 English clips, and in all 3 Telugu and 3 Hindi clips.
+5. **So does the answer.** When the text is a whole question for the AI model, the model starts writing in
+   the rest of that second. Nothing of it is shown, spoken or saved unless your turn ends there with the
+   same question. Commands, web searches, half sentences and replies such as "yes" are never begun early.
+6. **The first words don't wait for the whole sentence.** While there is nothing to hear yet, a part is
+   enough: up to a comma, up to a word such as "because" ("The sea is salty | because ..."), or, in a
+   long English sentence, up to the end of a phrase ("The moon is slowly moving away from Earth | at a
+   rate of ...").
+7. **No silence before the first word.** The Piper voices put about a quarter of a second of silence before
+   every piece. It is cut before the first word and where a sentence is split.
+
+Questions about the time were compared with the real model, 3 tries each at 2:20 PM ("How long until
+5 pm?"): English was right 3 times (before: 1), Hindi 3 (before: 0), and Telugu said "two hours" both ways.
+The model is not a calculator: at another time of day it got the difference wrong.
+
+### The slow window
+
+A question that reaches the engine 1 to 2 seconds after its last work waited 0.5–1.3 s for its first
+word instead of 0.4 s. Earlier or later it was quick. The graphics driver may be tidying up at that moment;
+the cause is not confirmed. In normal use you are listening to the reply then. KOCHERLA reads nothing
+ahead while someone is speaking unless the instructions have changed or were last read over 10 minutes ago.
+
+### Tried and not used
+
+- **Asking for a very short first sentence** (four wordings): the Telugu and Hindi answers got worse
+  ("I'm sorry, I can't do that"), or every answer opened with a filler ("That's a great question!").
+- **Small "stay awake" requests** against the slow window: they didn't remove it.
+- **Stopping an outdated transcription:** whisper-server finishes it even when the connection is closed.
+  So one that is known to be out of date is never started.
+
+### What is still slow
+
+- **Telugu speech-to-text** takes 2–3.7 s per question and is now the largest part.
+- **Push-to-talk:** nothing is begun early, because the button says when you have finished. The one English
+  question measured with the final version took 3.8 s after the last word, and 2.3 s the second time.
+- **Long first phrases**, and sentences with a pause in the middle: up to 3 s after the last word.
+- Every pause of 0.19 s or more inside a sentence starts a transcription, which costs some battery.
+- These gains need llama.cpp started by KOCHERLA (`KOCHERLA_LLAMACPP_MANAGED=true`). With Ollama only
+  points 4 to 7 apply.
+
+The sections below are the earlier work of 29 December 2026.
 
 All numbers below were measured on the development laptop (Intel i5-1340P, 16 GB RAM, CPU only,
 **on battery, Balanced power plan**, gemma3:4b in Ollama 0.40). The input speech was
@@ -62,7 +139,7 @@ English is clearly faster. Telugu did not measurably improve: run-to-run noise i
 the gain from more STT threads. (One Telugu "after" run, 9.1 s, is excluded: the test repeated the
 identical conversation, which let Ollama reuse its cache. Real conversations do not do that.)
 
-The roadmap target of first audio under 3 s is not met.
+The roadmap target of first audio under 3 s is not met. (Met for English and Hindi on 31 December, see above.)
 
 ## Shorter Telugu voice instructions
 
@@ -139,7 +216,8 @@ about a third of the CPU and slowed English STT too, so it is not reported as a 
    be running whisper-te-small on the iGPU (OpenVINO's Whisper pipeline, after converting the model),
    which is not done.
 3. **Prompt cache.** Ollama does not reuse the shared start of the prompt with gemma3:4b. Another
-   engine or model that does would remove most of the prompt reading.
+   engine or model that does would remove most of the prompt reading. (Done with llama.cpp on
+   31 December, see above.)
 4. **Keeping the model loaded longer** (`KOCHERLA_KEEP_ALIVE`, now 10 minutes) avoids cold
    starts at the cost of about 4 GB of RAM held while idle.
 5. **Plugged-in power** and the Best performance power plan.

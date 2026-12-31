@@ -145,7 +145,7 @@ def _session(model_reply: str, contacts: list[dict]):
             yield types.SimpleNamespace(provider="p", model="m"), types.SimpleNamespace(text=model_reply, done=False, metrics=None)
             yield types.SimpleNamespace(provider="p", model="m"), types.SimpleNamespace(text="", done=True, metrics={})
 
-    store = types.SimpleNamespace(list_contacts=lambda: contacts, relevant_memories=lambda q: [{"text": "My name is Ryan"}],
+    store = types.SimpleNamespace(list_contacts=lambda: contacts, relevant_memories=lambda q: ["My name is Ryan"],
                                   audit=lambda *a: audits.append(a))
     vs = VoiceSession.__new__(VoiceSession)
     vs.s = types.SimpleNamespace(store=store, router=Router(), memory_enabled=True,
@@ -182,6 +182,18 @@ def test_session_shows_the_draft_and_never_says_sent():
     assert replies == ["Here's a draft to Boss. Check it, then press Send to open it in Gmail."]
     assert "sent" not in replies[0].lower().replace("send", "")
     assert audits and audits[0][0] == "email_draft" and "not sent" in audits[0][3]
+
+
+def test_the_name_comes_from_the_saved_memories(tmp_path):
+    from backend.memory.store import Store
+
+    vs, turn, events, replies, _ = _session('{"subject": "Hi", "body": "Hi,\\nSee you."}', [])
+    vs.s.store = Store(tmp_path / "t.db")  # the real one: any saved memory used to stop the draft with an error
+    vs.s.store.add_memory("Likes tea")
+    vs.s.store.add_memory("My name is Ryan Reddy")
+    asyncio.run(vs._email_draft({"to": "my teacher", "about": "see you"}, "en", turn, "x"))
+    assert "Ryan Reddy" in next(k for kind, k in events if kind == "prompt")[0]
+    assert any(kind == "email_draft" for kind, _ in events) and len(replies) == 1
 
 
 def test_session_without_an_address_asks_for_one_and_handles_an_empty_reply():

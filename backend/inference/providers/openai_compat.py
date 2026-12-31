@@ -6,6 +6,7 @@ reach a cloud API.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from typing import AsyncIterator
@@ -29,6 +30,7 @@ from ..base import (
 from ..textfilter import ThinkStripper
 
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+AHEAD_WAIT_S = 15.0  # a question waits at most this long for its own prompt to be read ahead
 
 
 class OpenAICompatProvider(InferenceProvider):
@@ -48,6 +50,8 @@ class OpenAICompatProvider(InferenceProvider):
         # The backend-managed llama-server (ManagedLlamaServer) when it may be put to sleep while
         # idle; set by the app at startup. None for engines KOCHERLA does not start itself.
         self.sleeper = None
+        # The prompt being read ahead of a question: (model, messages) and its request (see prime)
+        self._ahead: tuple[tuple[str, list[ChatMessage]], asyncio.Task] | None = None
 
     def _client(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(base_url=self.base_url, timeout=self.timeout, verify=shared_ssl_context())
@@ -84,14 +88,60 @@ class OpenAICompatProvider(InferenceProvider):
             raise ProviderUnavailable(self.name, str(e)) from e
         return [ModelInfo(id=m["id"], provider=self.name) for m in data]
 
+    # -- reading ahead ------------------------------------------------------
+    async def prime(self, model: str, messages: list[ChatMessage]) -> bool:
+        """Have the engine read ``messages`` before the question that will follow them. Only for the
+        llama-server KOCHERLA starts itself: its settings (llamacpp_server.build_command) keep what
+        was read. A server started by hand may not, and would read everything twice."""
+        if self.sleeper is None or self._asleep():
+            return False
+        want = (model, merge_system(messages))
+        if self._ahead is None or self._ahead[0] != want:
+            if self._ahead is not None:
+                self._ahead[1].cancel()  # another prompt is wanted now
+            task = asyncio.create_task(self._read_ahead(*want))
+            self._ahead = (want, task)
+            task.add_done_callback(self._ahead_done)
+        task = self._ahead[1]
+        await asyncio.wait({task})
+        return not task.cancelled() and task.result()  # cancelled: another prompt or a question came first
+
+    async def _read_ahead(self, model: str, messages: list[ChatMessage]) -> bool:
+        # "." stands where the question will be, and one word is written: the least the engine does.
+        body = {"model": model, "max_tokens": 1, "temperature": 0,
+                "messages": [*({"role": m.role, "content": m.content} for m in messages),
+                             {"role": "user", "content": "."}],
+                "chat_template_kwargs": {"enable_thinking": False}}
+        try:
+            async with self._client() as c:
+                return (await c.post("/chat/completions", json=body)).status_code < 400
+        except httpx.HTTPError:
+            return False  # the question itself reports an engine that does not answer
+
+    def _ahead_done(self, task: asyncio.Task) -> None:
+        if self._ahead is not None and self._ahead[1] is task:
+            self._ahead = None
+
+    async def _settle_ahead(self, model: str, messages: list[ChatMessage]) -> None:
+        """A prompt is being read ahead when a question comes. If the question starts with it, let that
+        finish: a second request would read all of it again in another slot. If not, stop it."""
+        if self._ahead is None:
+            return
+        (ahead_model, start), task = self._ahead
+        if ahead_model == model and messages[:len(start)] == start:
+            await asyncio.wait({task}, timeout=AHEAD_WAIT_S)
+        else:
+            task.cancel()
+
     async def stream_generate(
         self, model: str, messages: list[ChatMessage], options: GenerationOptions, request_id: str
     ) -> AsyncIterator[StreamChunk]:
         await self.wake()
+        messages = merge_system(messages)
         cancel = self._cancel_event(request_id)
         body = {
             "model": model,
-            "messages": [{"role": m.role, "content": m.content} for m in merge_system(messages)],
+            "messages": [{"role": m.role, "content": m.content} for m in messages],
             "stream": True,
             "temperature": options.temperature,
             "top_p": options.top_p,
@@ -109,6 +159,7 @@ class OpenAICompatProvider(InferenceProvider):
         n_chunks = 0
         usage: dict = {}
         try:
+            await self._settle_ahead(model, messages)
             async with self._client() as c:
                 async with c.stream("POST", "/chat/completions", json=body) as r:
                     if r.status_code >= 400:
@@ -150,6 +201,8 @@ class OpenAICompatProvider(InferenceProvider):
             "ttft_s": round(ttft, 3) if ttft is not None else None,
             "wall_s": round(wall, 3),
             "prompt_tokens": usage.get("prompt_tokens"),
+            # of those, not read again because the engine still had them (llama-server reports it)
+            "cached_tokens": (usage.get("prompt_tokens_details") or {}).get("cached_tokens"),
             "completion_tokens": comp,
             # Only computed from engine-reported token counts; stream chunk counts
             # are not tokens, so no tokens/s is claimed without usage data.

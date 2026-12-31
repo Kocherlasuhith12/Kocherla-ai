@@ -76,6 +76,16 @@ def build_command(server: Path, gguf: Path, alias: str, host: str, port: int, *,
         # The conversation memory (KV cache) stored at 8 bits instead of 16: about half its size.
         # A quantized V cache needs flash attention.
         cmd += ["-fa", "on", "-ctk", kv_cache, "-ctv", kv_cache]
+    # Text the model has read once is not read again. Without --swa-full, gemma3 keeps only a sliding
+    # window of it, and the engine read KOCHERLA's instructions and the whole conversation again for
+    # most questions. Measured 2026-12-31 (docs/voice-latency.md): first word of a new question
+    # 2.5-4 s -> 0.4 s, with the same graphics memory.
+    # --cache-ram 0: no second copy of old prompts in RAM; with one, every new question would empty
+    # the other slots. -sps 0.5: a prompt takes over a slot only when half of it is already there, so
+    # the English, Telugu and Hindi instructions each keep their own slot.
+    cmd += ["--swa-full", "--cache-ram", "0", "-sps", "0.5"]
+    # Web pages open in a browser on this computer get a 403 (by default any page may use the server).
+    cmd += ["--cors-origins", "localhost"]
     return cmd
 
 
@@ -180,22 +190,29 @@ class ManagedLlamaServer:
             t0 = time.monotonic()
             if not await asyncio.to_thread(self.start):
                 raise RuntimeError(self.error or "llama-server did not start")
-            base = self.settings.llamacpp_url.rstrip("/").removesuffix("/v1")
-            async with httpx.AsyncClient(timeout=2.0) as c:
-                while time.monotonic() - t0 < timeout_s:
-                    if not self.running():
-                        raise RuntimeError("llama-server exited while loading the model")
-                    try:
-                        if (await c.get(base + "/health")).status_code == 200:  # 503 while loading
-                            self.asleep = False
-                            self.touch()
-                            log.info("llama-server woken in %.1f s", time.monotonic() - t0)
-                            return True
-                    except httpx.HTTPError:
-                        pass
-                    await asyncio.sleep(0.25)
+            if await self.wait_ready(timeout_s):
+                self.asleep = False
+                self.touch()
+                log.info("llama-server woken in %.1f s", time.monotonic() - t0)
+                return True
             self.stop()
             raise RuntimeError(f"llama-server did not load the model within {timeout_s:.0f} s")
+
+    async def wait_ready(self, timeout_s: float = 120.0) -> bool:
+        """Wait until the started server has loaded its model; False if it takes longer than that."""
+        t0 = time.monotonic()
+        base = self.settings.llamacpp_url.rstrip("/").removesuffix("/v1")
+        async with httpx.AsyncClient(timeout=2.0) as c:
+            while time.monotonic() - t0 < timeout_s:
+                if not self.running():
+                    raise RuntimeError("llama-server exited while loading the model")
+                try:
+                    if (await c.get(base + "/health")).status_code == 200:  # 503 while loading
+                        return True
+                except httpx.HTTPError:
+                    pass
+                await asyncio.sleep(0.25)
+        return False
 
     def command(self) -> list[str]:
         s = self.settings
