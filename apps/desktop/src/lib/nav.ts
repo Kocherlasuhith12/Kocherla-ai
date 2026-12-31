@@ -43,8 +43,8 @@ export const pageOf = (id: Page) => PAGES.find((p) => p.id === id)!
 export const entryOf = (id: Page): Page => GROUPS.flatMap((g) => g.pages).find((e) => TABS[e]?.tabs.some((t) => t.id === id)) ?? id
 export const entryName = (entry: Page): string => TABS[entry]?.label ?? pageOf(entry).label
 
-/** The page to open first: the one in the address, else the Voice Assistant. */
-export const startPage = (hash: string): Page => PAGES.find((p) => p.id === hash.slice(1))?.id ?? 'assistant'
+/** The page to open first: the one in the address, else Home. */
+export const startPage = (hash: string): Page => PAGES.find((p) => p.id === hash.slice(1))?.id ?? 'home'
 
 /**
  * Pages that fit what was typed, the best first: the start of a name, then words anywhere in it, then

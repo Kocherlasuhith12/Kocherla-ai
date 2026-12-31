@@ -213,8 +213,9 @@ function Answer({ talk, turn, close, openTalk }: { talk: Talk; turn: Line[]; clo
     box.current?.scrollTo({ top: box.current.scrollHeight })
   }, [lines, pending])
 
-  // nothing to show: no question yet, the answer was closed, or the question was stopped before an answer
-  if (!turn.some((l) => l.role === 'assistant') && !busy && !error && !pending && !connLost) return null
+  // nothing to show: no question yet, the answer was closed, the question was stopped before an answer, or
+  // only an alarm is being spoken (it has its own card)
+  if (!turn.some((l) => l.role === 'assistant') && !(busy && (view === 'thinking' || turn.length)) && !error && !pending && !connLost) return null
   const small = 'btn-ghost indic min-h-10 shrink-0 !px-3.5 !py-1 !text-[13px] pointer-coarse:min-h-11'
   return (
     <section className="panel fade-up flex max-h-[min(calc(46vh/var(--fit)),420px)] items-start gap-2 overflow-hidden max-sm:flex-col-reverse max-sm:gap-0" aria-label={L('Answer')}>

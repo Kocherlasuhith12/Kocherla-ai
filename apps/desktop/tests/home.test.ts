@@ -90,10 +90,10 @@ test('the menu has 14 entries, and every page is one of them or a tab in one', (
   assert.deepEqual((['models', 'security', 'settings', 'notes'] as Page[]).map(entryName), ['AI Models & Engines', 'Security & Permissions', 'Settings', 'Notes'])
 })
 
-test('the address opens its page; anything else opens the Voice Assistant', () => {
-  assert.equal(startPage('#home'), 'home')
-  assert.equal(startPage(''), 'assistant')
-  assert.equal(startPage('#no-such-page'), 'assistant')
+test('the address opens its page; anything else opens Home', () => {
+  assert.equal(startPage('#assistant'), 'assistant')
+  assert.equal(startPage(''), 'home')
+  assert.equal(startPage('#no-such-page'), 'home')
 })
 
 test('the menu search: names first, then other words, in English and the interface language', () => {

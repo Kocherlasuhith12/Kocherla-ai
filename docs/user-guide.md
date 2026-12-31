@@ -20,7 +20,8 @@ Resources*).
 
 ## Home
 
-**Home** shows your day on one page. Everything on it comes from KOCHERLA's own data.
+KOCHERLA opens on **Home**. It shows your day on one page. Everything on it comes from KOCHERLA's own
+data.
 
 - **Under the greeting:** the weather, your phone's battery, and the next alarm, timer or reminder.
 - **Today:** your open tasks and the ones you finished today. Each click on the circle moves a task

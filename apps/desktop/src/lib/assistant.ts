@@ -45,7 +45,10 @@ function linksOf(r: { status: string; tool?: string; result?: Record<string, unk
 let lineId = 0
 let picked = '' // the model chosen here, kept while the window is open
 
-/** `onPage`: the Voice Assistant page is open. It connects at once; Home connects with the first question. */
+/**
+ * `onPage`: the Voice Assistant page is open, not Home. Both connect at once, so that an alarm is spoken; the
+ * microphone stays off until it is turned on.
+ */
 export function useAssistant({ onPage, status, onStatusChange }: { onPage: boolean; status: Status | null; onStatusChange: () => void }) {
   const [state, setState] = useState<VoiceState>('off')
   const [connected, setConnected] = useState(false)
@@ -193,7 +196,8 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
     return () => c.close()
   }, [onEvent])
   useEffect(() => {
-    if (onPage) client.current?.connect().catch(() => setConnLost(true)) // it keeps retrying by itself
+    // it keeps retrying by itself; Home says so only when a connection was lost
+    client.current?.connect().catch(() => onPage && setConnLost(true))
   }, [onPage])
 
   useEffect(() => {
