@@ -12,6 +12,8 @@ class ShopTest {
         assertEquals("https://www.swiggy.com/search?query=chicken+biryani",
             Shop.searchUrl(Shop.STORES.getValue("swiggy"), " chicken biryani "))
         assertEquals("https://blinkit.com/s/?q=milk", Shop.searchUrl(Shop.STORES.getValue("blinkit"), "milk"))
+        assertEquals("https://www.zeptonow.com/search?query=brown+bread",
+            Shop.searchUrl(Shop.STORES.getValue("zepto"), "brown bread"))
         assertEquals("https://www.swiggy.com/instamart/search?custom_back=true&query=eggs",
             Shop.searchUrl(Shop.STORES.getValue("instamart"), "eggs"))
     }

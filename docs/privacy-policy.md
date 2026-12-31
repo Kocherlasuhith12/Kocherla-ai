@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Applies to KOCHERLA AI for Windows, version 0.x. Last updated 2026-12-22.*
+*Applies to KOCHERLA AI for Windows, version 0.x. Last updated 2026-12-31.*
 
 KOCHERLA AI is designed so that your voice, conversations and personal information never
 leave your computer.
@@ -97,6 +97,15 @@ leave the computer.
 **Local actions** (music from your own folders, volume, apps, timers, routines) use no network at all. This is
 checked by tests that block every non-local connection.
 
+**Your Android phone (optional, off until you pair it).** With the KOCHERLA Companion app, your phone
+and your computer talk directly over your home Wi-Fi, encrypted; nothing goes through a server. The
+phone sends its battery, network and screen state, the names of its installed apps, and the result
+of each command. If you allow "Say who is calling" in the app (Android calls this permission "Call
+logs"), it also sends the number of a call that is ringing. Your computer keeps that number in memory
+only while the phone rings, and does not write it to the audit log. The app does not read your call
+history, contacts, messages or what is on the phone's screen. A number you ask KOCHERLA to call or
+dial is recorded in the local audit log.
+
 **Live weather (optional, off by default).** If you turn on "Live weather" in Tools &
 Permissions, asking for the weather sends the city name to Open-Meteo's geocoding service and
 the city's coordinates to its forecast service (open-meteo.com). Nothing else is sent: no
@@ -119,7 +128,9 @@ The optional Open WebUI workbench runs with its offline mode and telemetry turne
 
 ## Security
 
-- The assistant's service only accepts connections from this computer (127.0.0.1).
+- The assistant's service only accepts connections from this computer (127.0.0.1). If you turn on
+  iPad & phone access (off by default), devices you paired can also connect over your home network,
+  encrypted.
 - Other websites open in your browser cannot use it.
 - Other programs need a per-install access key.
 - Tools can only open allowed apps and approved folders.

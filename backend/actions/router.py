@@ -1,6 +1,7 @@
 """Intent router: text -> action intent, or None for ordinary conversation.
 
 Order:
+0. While a call rings on the paired phone: "answer it", "cut it", "who is it" (backend/phone).
 1. Core intents (backend/voice/intents.py): stop, yes/no, remember, notes, reminders, time,
    weather, calculator, open app.
 2. Routine triggers ("good morning", "coding mode on", "స్టడీ మోడ్ ఆన్ చేయి").
@@ -20,6 +21,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+from ..phone.intents import phone_intent, ringing_intent
 from ..voice.intents import Intent, parse_intent
 from .commands import QUESTION, parse_command
 from .routines import match_routine
@@ -31,7 +33,7 @@ ACTION_HINT = re.compile(
     r"\b(open|launch|play|close|quit|set|turn|start|stop|pause|resume|skip|increase|decrease|raise|lower|mute|"
     r"unmute|search|show|put|switch|volume|sound|music|song|songs|timer|alarm|youtube|spotify|routine|mode|"
     r"brightness|screen|dim|task|tasks|todo|google|news|headlines|varthalu|khabar|gmail|inbox|whatsapp|"
-    r"swiggy|zomato|blinkit|instamart|"
+    r"swiggy|zomato|blinkit|instamart|zepto|flashlight|torch|"
     r"pettu|cheyyi|chey|karo|kar do|chalao|lagao|bajao|band|kholo|penchu|tagginchu|aapu|vinipinchu)\b|"
     r"పెట్టు|చేయి|చెయ్యి|తెరువు|పెంచు|తగ్గించు|ఆపు|మూసేయి|వినిపించు|ఓపెన్|ప్లే|"
     r"करो|चलाओ|लगाओ|बजाओ|खोलो|बढ़ाओ|घटाओ|बंद|प्ले", re.I)
@@ -47,11 +49,15 @@ class RouteContext:
     routines: list[dict] = field(default_factory=list)
     player_active: bool = False
     player_paused: bool = False
+    phone_ringing: bool = False  # a call rings on the paired phone: "answer it", "cut it", "who is it"
 
 
 # Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
 QUERY_TOOLS = {"media_play", "youtube_open", "youtube_play", "spotify_open", "web_search", "task_add", "news",
-               "whatsapp_send", "type_text", "email_draft", "shop_search"}
+               "whatsapp_send", "type_text", "email_draft", "shop_search", "phone_media"}
+
+
+_ALSO_ON_PHONE = {"media_play", "media_control", "set_alarm", "set_timer"}
 
 
 def _multi(text: str, ctx: RouteContext) -> Intent | None:
@@ -61,6 +67,9 @@ def _multi(text: str, ctx: RouteContext) -> Intent | None:
     steps = []
     for p in parts:
         s = parse_intent(p) or parse_command(p, ctx.player_active, ctx.player_paused)
+        if s and steps and steps[-1]["tool"] == "phone_open_app" and s.tool in _ALSO_ON_PHONE:
+            # "open youtube on my phone and play music": the music is on the phone too
+            s = phone_intent(p + " on my phone") or s
         if s is None or s.kind != "tool":
             return None
         steps.append({"tool": s.tool, "args": s.args})
@@ -84,6 +93,8 @@ def _multi(text: str, ctx: RouteContext) -> Intent | None:
 
 def route_rules(text: str, ctx: RouteContext) -> Intent | None:
     """Deterministic routing only (no model)."""
+    if ctx.phone_ringing and (ring := ringing_intent(text)):
+        return ring
     it = parse_intent(text)
     if it is not None and it.kind != "tool":
         return it  # stop / yes / no / remember

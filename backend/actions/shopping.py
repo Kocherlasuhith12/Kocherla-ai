@@ -12,7 +12,7 @@ the PC never sends it a link to open.
 
 Zomato has no public search link, so it opens Zomato and the user types the dish there.
 Ordering by voice is not built in: Swiggy's ordering service for assistants (Swiggy Builders
-Club) needs Swiggy's approval, Zomato's allows only listed apps, and Blinkit has none.
+Club) needs Swiggy's approval, Zomato's allows only listed apps, and Blinkit and Zepto have none.
 """
 from __future__ import annotations
 
@@ -41,6 +41,9 @@ STORES = {
                        "https://www.swiggy.com/instamart"),
     "zomato": Store("Zomato", "జొమాటో", "ज़ोमैटो", None, "https://www.zomato.com/"),
     "blinkit": Store("Blinkit", "బ్లింకిట్", "ब्लिंकिट", "https://blinkit.com/s/?q={q}", "https://blinkit.com/"),
+    # Zepto's app opens www.zeptonow.com links itself, on its search (checked on a phone, 2026-12-31)
+    "zepto": Store("Zepto", "జెప్టో", "ज़ेप्टो", "https://www.zeptonow.com/search?query={q}",
+                   "https://www.zeptonow.com/"),
 }
 DEVICES = ["auto", "phone", "pc"]
 QUERY_MAX = 80
@@ -155,9 +158,9 @@ class ShopActions:
 def register_shop_actions(reg: ToolRegistry, hub=None) -> ShopActions:
     a = ShopActions(reg, hub)
     reg.register(Tool(
-        "shop_search", "Open Swiggy, Swiggy Instamart, Zomato or Blinkit on a search for food or groceries, on the "
-        "user's paired phone when it is connected, otherwise in the browser (device phone or pc chooses). It only "
-        "opens the search: the user adds to the cart and pays in the app; KOCHERLA never orders or pays",
+        "shop_search", "Open Swiggy, Swiggy Instamart, Zomato, Blinkit or Zepto on a search for food or groceries, "
+        "on the user's paired phone when it is connected, otherwise in the browser (device phone or pc chooses). It "
+        "only opens the search: the user adds to the cart and pays in the app; KOCHERLA never orders or pays",
         {"store": {"type": "string", "enum": list(STORES)}, "query": {"type": "string", "maxLength": QUERY_MAX},
          "device": {"type": "string", "enum": DEVICES}}, a.search, verifies=True, online=True, category="shopping"))
     return a
@@ -170,6 +173,7 @@ _STORE_WORDS = {
     "swiggy": r"(?:swiggy|swiggi|swigy|swiggie|స్విగ్గీ|స్విగ్గి|स्विगी|स्विग्गी)",
     "zomato": r"(?:zomato|zomatto|jomato|జొమాటో|జోమాటో|జొమాటొ|ज़ोमैटो|जोमैटो|ज़ोमाटो|जोमाटो)",
     "blinkit": r"(?:blink\s*it|blinket|blinkitt|బ్లింకిట్|బ్లింక్‌?\s*ఇట్|ब्लिंकिट|ब्लिंक\s*इट)",
+    "zepto": r"(?:zepto\s*now|zepto|zeptto|jepto|జెప్టో|జెప్టొ|జేప్టో|ज़ेप्टो|जेप्टो)",
 }
 STORE = "(?P<store>" + "|".join(_STORE_WORDS.values()) + ")"
 _PH = r"(?:phone|mobile|cell\s*phone|smart\s*phone|ఫోన్|ఫోను|మొబైల్|फ़ोन|फोन|मोबाइल)"

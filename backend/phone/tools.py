@@ -1,18 +1,23 @@
 """Phone actions in the action engine: validated, audited, and verified by what the phone reports."""
 from __future__ import annotations
 
+import datetime as dt
 import re
 
 from ..actions import contacts
 from ..tools.registry import Tool, ToolError, ToolRegistry
 from .hub import UNLOCK_TIMEOUT_S, PhoneError, PhoneHub
 
+SETTING_ANNOUNCE = "phone_announce_calls"  # say who is calling when the phone rings; on unless turned off
+
 
 def _run(hub: PhoneHub, cmd: str, args: dict | None = None, timeout: float | None = None) -> dict:
     try:
         return hub.call_sync(cmd, args, **({"timeout": timeout} if timeout else {}))
     except PhoneError as e:
-        raise ToolError(str(e), e.code) from None
+        # the arguments are checked before they get here, so a refused command means that the
+        # Companion app on the phone is older than the command
+        raise ToolError(str(e), "phone_needs_update" if e.code == "phone_bad_command" else e.code) from None
 
 
 # What the phone reports for "close X on my phone". Android does not let one app close another,
@@ -37,7 +42,41 @@ END_NOTES = {
     "no_call": "no call was ringing or on",
     "still_on": "the phone was asked to end the call, but it is still on",
 }
+ANSWER_NOTES = {
+    "answered": "the call was ringing, and the phone reports it is on now",
+    "no_call": "no call was ringing",
+    "already_on": "a call was already on, so nothing was done",
+    "not_answered": "the phone was asked to answer, but the call did not start",
+}
+MEDIA_NOTES = {
+    "playing": "the phone reports that music or a video is playing",
+    "already_playing": "something was already playing on the phone, so nothing was done",
+    "not_started": "the phone was asked to play, but nothing started",
+    "paused": "something was playing, and the phone reports that nothing is now",
+    "still_playing": "the phone was asked to pause, but something is still playing",
+    "not_playing": "nothing was playing on the phone, so nothing was done",
+    "sent": "the phone passed it to its player; Android does not say whether the song changed",
+}
+ALARM_NOTES = {
+    "set": "the phone reports that its next alarm is at this time",
+    "set_unseen": "the phone's clock was asked; an earlier alarm, maybe another app's, hides whether it was saved",
+    "not_seen": "the phone's clock was asked, but the phone reports no alarm at this time",
+    "waiting_for_unlock": "the phone shows its lock screen; its clock is asked if it is unlocked now",
+    "locked": "the phone stayed locked, so its clock was not asked",
+}
 _NUMBER = re.compile(r"\+?[\d\s\-()]{3,25}")
+
+
+def caller_of(call: dict, saved: list[dict]) -> dict:
+    """Who is ringing (hub.clean_call): the name only from KOCHERLA's own Contacts, by the same number."""
+    number = call.get("number", "")
+    try:
+        key = contacts.normalise_phone(number)
+    except contacts.ContactError:  # a private caller, or a short service number
+        key = ""
+    c = next((x for x in saved if key and x.get("phone") == key), None)
+    return {"number": number, "hidden": call.get("hidden") is True, "name": c["name"] if c else "",
+            "names": contacts.names_of(c) if c else []}
 
 
 def _level_args(level: int | None, delta: int | None) -> dict:
@@ -193,6 +232,88 @@ class PhoneActions:
         return {"state": state, "verified": state in ("declined", "ended"),
                 "verification": END_NOTES.get(state, "the phone did not say what happened")}
 
+    def answer_call(self) -> dict:
+        r = _run(self.hub, "answer_call")
+        state = r.get("state") if r.get("state") in ANSWER_NOTES else "unknown"
+        return {"state": state, "verified": state == "answered",
+                "verification": ANSWER_NOTES.get(state, "the phone did not say what happened")}
+
+    def who_calling(self) -> dict:
+        try:
+            conn = self.hub.phone()
+        except PhoneError as e:
+            raise ToolError(str(e), e.code) from None
+        if "can_see_caller" not in conn.info:
+            raise ToolError("the Companion app on the phone is too old to say who is calling", "phone_needs_update")
+        if conn.info.get("can_call") is False and not conn.info["can_see_caller"]:  # either one shows it that it rings
+            raise ToolError("'Phone calls' is not allowed in the Companion app", "phone_needs_call_permission")
+        return {"state": conn.call["state"], "can_see": conn.info["can_see_caller"],
+                **caller_of(conn.call, self.store.list_contacts() if self.store else [])}
+
+    def announce_calls(self, on: bool = True) -> dict:
+        self.store.set_setting(SETTING_ANNOUNCE, bool(on))
+        saved = bool(self.store.get_setting(SETTING_ANNOUNCE, True)) is bool(on)
+        return {"on": bool(on), "verified": saved,
+                "verification": "saved in KOCHERLA's settings" if saved else "the setting was not saved"}
+
+    def media(self, action: str, song: str = "") -> dict:
+        if song.strip():
+            raise ToolError("a song cannot be chosen on the phone yet", "phone_media_song")
+        r = _run(self.hub, "media", {"action": action})
+        state = r.get("state") if r.get("state") in MEDIA_NOTES else "unknown"
+        return {"action": action, "state": state, "verified": state in ("playing", "already_playing", "paused"),
+                "verification": MEDIA_NOTES.get(state, "the phone did not say what happened")}
+
+    def flashlight(self, on: bool) -> dict:
+        r = _run(self.hub, "torch", {"state": "on" if on else "off"})
+        ok = r.get("set") is True and r.get("on") is bool(on)
+        return {"on": bool(on), "verified": ok, "verification": f"the phone reports its flashlight is {'on' if on else 'off'}"
+                if ok else "the phone's flashlight did not change"}
+
+    def alarm(self, at: str = "", day: str = "") -> dict:
+        """A one-time alarm in the phone's own Clock app, the next time the clock shows ``at`` ("HH:MM")."""
+        if day == "other":
+            raise ToolError("phone alarms ring once, within 24 hours", "phone_alarm_once")
+        m = re.fullmatch(r"([01]?\d|2[0-3]):([0-5]\d)", at.strip())
+        if not m:
+            raise ToolError("what time?", "phone_alarm_when")
+        now = dt.datetime.now()
+        due = now.replace(hour=int(m[1]), minute=int(m[2]), second=0, microsecond=0)
+        due += dt.timedelta(days=due <= now)
+        days = (due.date() - now.date()).days
+        if day == "today" and days:
+            raise ToolError("that time has passed today", "phone_alarm_past")
+        # "tomorrow 6 pm" at 3 pm: the phone's clock would ring today. Soon after midnight, "tomorrow
+        # morning" is the morning that is coming; the reply says "today".
+        if day == "tomorrow" and not days and now.hour >= 4:
+            raise ToolError("that is more than 24 hours away", "phone_alarm_once")
+        r = _run(self.hub, "set_alarm", {"hour": due.hour, "minute": due.minute}, timeout=UNLOCK_TIMEOUT_S)
+        state = r.get("state") if r.get("state") in ALARM_NOTES else "unknown"
+        return {"at": f"{due:%H:%M}", "day": "tomorrow" if days else "today", "state": state, "verified": state == "set",
+                "verification": ALARM_NOTES.get(state, "the phone did not say what happened")}
+
+    def timer(self, minutes: float = 0) -> dict:
+        seconds = round(float(minutes) * 60)
+        if seconds < 1:
+            raise ToolError("how long?", "phone_timer_how_long")
+        if seconds > 24 * 3600:
+            raise ToolError("a timer on the phone runs for 24 hours at most", "phone_timer_too_long")
+        r = _run(self.hub, "set_timer", {"seconds": seconds}, timeout=UNLOCK_TIMEOUT_S)
+        state = r.get("state") if r.get("state") in ("started", "waiting_for_unlock", "locked") else "unknown"
+        # Android tells apps about alarms, not timers, so a timer is never reported as checked
+        return {"minutes": float(minutes), "state": state, "verified": False, "verification":
+                ALARM_NOTES[state] if state in ALARM_NOTES else "the phone's clock was asked; Android does not report timers"}
+
+    def clock(self, tab: str = "alarms", change: bool = False) -> dict:
+        """Open the alarms or timers in the phone's Clock app. ``change``: the user asked to turn one off."""
+        r = _run(self.hub, "show_clock", {"tab": tab}, timeout=UNLOCK_TIMEOUT_S)
+        state = r.get("state") if r.get("state") in ("started", "waiting_for_unlock", "locked") else "unknown"
+        ok = state == "started" and r.get("in_front") is True
+        note = ("the phone reports its clock is on the screen" if ok else ALARM_NOTES[state] if state in ALARM_NOTES else
+                "the clock was not seen on the screen" if r.get("in_front") is False else
+                "the phone opened its clock; without Usage access it cannot check the screen")
+        return {"tab": tab, "change": change, "state": state, "verified": ok, "verification": note}
+
     def list_apps(self) -> dict:
         r = _run(self.hub, "list_apps")
         return {"apps": [a["label"] for a in self.hub.phone().apps], "count": len(r.get("apps") or [])}
@@ -234,6 +355,31 @@ def register_phone_actions(reg: ToolRegistry, hub: PhoneHub) -> PhoneActions:
              summarize=a._call_summary),
         Tool("phone_end_call", "Decline the call ringing on the user's paired Android phone, or end the call "
              "that is on", {}, a.end_call, verifies=True, category="phone"),
+        # calls: only by a rule or a button, never picked by the language model
+        Tool("phone_answer_call", "Answer the call ringing on the user's paired Android phone (the talking happens "
+             "on the phone)", {}, a.answer_call, verifies=True, category="phone", routable=False),
+        Tool("phone_who_calling", "Who is calling the user's paired Android phone right now", {}, a.who_calling,
+             category="phone", routable=False,
+             audit_result=lambda r: f"{r.get('state')} (who called is not written to the log)"),
+        Tool("phone_announce_calls", "Say who is calling when the user's phone rings, or stop saying it",
+             {"on": {"type": "boolean"}}, a.announce_calls, verifies=True, category="phone", routable=False),
+        Tool("phone_media", "Play (carry on), pause, or go to the next or previous song in the music or video app "
+             "on the user's paired Android phone",
+             {"action": {"type": "string", "enum": ["play", "pause", "next", "previous"]},
+              "song": {"type": "string", "maxLength": 200}}, a.media, verifies=True, category="phone"),
+        Tool("phone_flashlight", "Turn the flashlight (torch) of the user's paired Android phone on or off",
+             {"on": {"type": "boolean"}}, a.flashlight, verifies=True, category="phone"),
+        Tool("phone_alarm", "Set a one-time alarm (HH:MM, 24-hour, within the next 24 hours) in the clock app of "
+             "the user's paired Android phone",
+             {"at": {"type": "string", "maxLength": 5},
+              "day": {"type": "string", "enum": ["", "today", "tomorrow", "other"]}}, a.alarm, verifies=True,
+             category="phone"),
+        Tool("phone_timer", "Start a countdown timer in the clock app of the user's paired Android phone",
+             {"minutes": {"type": "number", "minimum": 0}}, a.timer, verifies=True,
+             category="phone"),
+        Tool("phone_clock", "Open the list of alarms or timers in the clock app of the user's paired Android phone",
+             {"tab": {"type": "string", "enum": ["alarms", "timers"]}, "change": {"type": "boolean"}}, a.clock,
+             verifies=True, category="phone"),
         Tool("phone_list_apps", "List the apps installed on the user's paired Android phone", {}, a.list_apps,
              category="phone", routable=False),
     ):

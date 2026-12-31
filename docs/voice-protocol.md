@@ -34,9 +34,17 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 | `audio_meta` | text, voice and duration of the next audio frame |
 | `tool`, `confirm_required` | tool request/result; pending sensitive action |
 | `memory_saved` | a fact the user asked to remember |
-| `interrupted` | reason: `barge_in`, `user`, `ptt`, `text` |
-| `notice` | e.g. missing voice → text-only reply, reminders |
+| `interrupted` | reason: `barge_in`, `user`, `ptt`, `text`, `call` (the phone stopped ringing, or the talk button was pressed, while the caller was being announced) |
+| `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `ignored: "ringing"` (see below) |
 | `error` | `{where, message}` |
+
+### While the paired phone rings
+
+After KOCHERLA has said who is calling, the state stays `listening` until the ringing stops, for
+longer than a follow-up window. Without the wake phrase only call commands, "stop" and "no" are
+taken; anything else gives a `notice` with `ignored: "ringing"`, because the microphone may be hearing
+the ringtone. Push-to-talk, typed text and "Hey Kocherla, …" take any command. While a call is on,
+replies are not followed by a listening window.
 
 ## Turn metrics (`assistant_done.metrics`)
 

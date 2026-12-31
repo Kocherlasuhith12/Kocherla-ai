@@ -24,6 +24,9 @@ object Shop {
             "https://www.swiggy.com/instamart", appLink = "https://www.swiggy.com/instamart"),
         "zomato" to Store("com.application.zomato", null, "https://www.zomato.com/"),
         "blinkit" to Store("com.grofers.customerapp", "https://blinkit.com/s/?q={q}", "https://blinkit.com/"),
+        // Zepto's app opens www.zeptonow.com links itself, on its search (checked on a phone, 2026-12-31)
+        "zepto" to Store("com.zeptoconsumerapp", "https://www.zeptonow.com/search?query={q}",
+            "https://www.zeptonow.com/"),
     )
 
     private val CONTROL = Regex("[\\x00-\\x1f\\x7f]")

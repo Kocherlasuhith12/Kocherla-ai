@@ -42,7 +42,17 @@ class MainActivity : Activity() {
 
     private val CALL_PERMS = arrayOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE,
         Manifest.permission.ANSWER_PHONE_CALLS)
-    private var askedCalls = false
+    private val CALLER_PERMS = arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG)
+    private val asked = HashSet<Int>()
+
+    /** Ask with Android's prompt; after two "Don't allow" it stops asking, and App info → Permissions has the switch. */
+    private fun ask(perms: Array<String>, code: Int) {
+        if (perms.any { shouldShowRequestPermissionRationale(it) } || asked.add(code)) {
+            requestPermissions(perms, code)
+        } else {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        }
+    }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -61,9 +71,10 @@ class MainActivity : Activity() {
         }
         root.addView(text("KOCHERLA Companion", 24f, Color.WHITE, bold = true))
         root.addView(text("Lets KOCHERLA on your PC wake, unlock (with Smart Lock or your face), lock and open " +
-            "apps, change the volume and brightness, make or decline calls, and open Swiggy, Zomato or Blinkit on " +
-            "a search on this phone over your home Wi-Fi. You order and pay in the app yourself. KOCHERLA never " +
-            "stores or types your PIN.", 14f, muted))
+            "apps, change the volume and brightness, make, answer or decline calls, say who is calling, play or " +
+            "pause music, use the flashlight, set alarms and timers, and open Swiggy, Zomato, Blinkit or Zepto on a " +
+            "search on this phone over your home Wi-Fi. You order and pay in the app yourself. KOCHERLA never stores " +
+            "or types your PIN.", 14f, muted))
         status = text("", 16f, Color.WHITE, bold = true).also { it.setPadding(0, dp(18), 0, dp(2)) }
         pcLine = text("", 13f, muted)
         root.addView(status)
@@ -109,7 +120,8 @@ class MainActivity : Activity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Pair with this PC?")
-            .setMessage("KOCHERLA at ${link.host}:${link.port} will be able to wake, lock and open apps on this phone, and make calls after asking you. " +
+            .setMessage("KOCHERLA at ${link.host}:${link.port} will be able to wake, lock and open apps on this phone, use its " +
+                "music, flashlight and clock, answer or decline calls, and make calls after asking you. " +
                 "Only do this with your own PC.")
             .setPositiveButton("Pair") { _, _ -> doPair(link) }
             .setNegativeButton("Cancel", null)
@@ -201,17 +213,13 @@ class MainActivity : Activity() {
             Foreground.allowed(this)) {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
-        perm("Phone calls", "Lets you say \"call Amma on my phone\" (KOCHERLA asks you first) and \"decline the " +
-            "call\". KOCHERLA calls only the number it read back to you; it does not read your contacts or call log.",
-            Commands.canCall(this)) {
-            if (CALL_PERMS.any { shouldShowRequestPermissionRationale(it) } || !askedCalls) {
-                askedCalls = true
-                requestPermissions(CALL_PERMS, 4)
-            } else {
-                // Android stops asking after two "Don't allow": allow it in App info → Permissions → Phone.
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-            }
-        }
+        perm("Phone calls", "Lets you say \"call Amma on my phone\" (KOCHERLA asks you first), \"answer the call\" and " +
+            "\"decline the call\". KOCHERLA calls only the number it read back to you, and does not read this phone's " +
+            "contacts.", Commands.canCall(this)) { ask(CALL_PERMS, 4) }
+        perm("Say who is calling", "KOCHERLA says who it is when this phone rings aloud, and answers \"who is " +
+            "calling?\". Android calls this permission \"Call logs\", but the app uses only the number of the call that " +
+            "is ringing and sends it only to your PC; it never reads your call history. Names come from the Contacts " +
+            "page on your PC.", Commands.canSeeCaller(this)) { ask(CALLER_PERMS, 5) }
         perm("Modify system settings (brightness)", "Lets \"phone brightness 40\" change the screen brightness. " +
             "Settings → Modify system settings → KOCHERLA Companion → On.", Settings.System.canWrite(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))

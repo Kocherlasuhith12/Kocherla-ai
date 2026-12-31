@@ -3,8 +3,11 @@
 On 2026-12-20 the plan was reprioritised:
 - **The voice-first MVP comes first.** Open WebUI covers text chat, RAG and model experiments
   during prototyping.
-- **Android is deferred.** The project owner decided it is not needed for now. The design is
-  kept in `android-plan.md`.
+- **KOCHERLA itself running on Android is deferred.** The project owner decided it is not needed for
+  now. The design is kept in `android-plan.md`.
+
+Since 2026-12-31 there is the **Android Companion** instead: a small app that lets KOCHERLA on the PC
+control the phone. The AI and the voice stay on the PC.
 
 | Phase | Scope | Status |
 |---|---|---|
@@ -14,7 +17,7 @@ On 2026-12-20 the plan was reprioritised:
 | 4 Voice (MVP) | VAD, wake phrase, STT with Telugu/Hindi fine-tunes, Piper TTS, streaming sentences, barge-in, follow-up window, PTT, intents, spoken confirmations | ✅ backend + UI · offline end-to-end voice turn tested · speech quality measured on synthetic audio only · **real-voice evaluation needs user recordings** |
 | 5 Memory & RAG | SQLite memory (FTS5), voice history, review/edit/delete/disable, export/erase · RAG via Open WebUI | ✅ memory · ✅ RAG via workbench · Indic embedding evaluation pending |
 | 6 Advanced desktop | tools + permissions + audit, system dashboard, evaluation scripts, Windows packaging | ✅ tools, dashboard, eval scripts · ✅ Tauri window that starts the backend · ✅ self-contained installer (frozen backend, `desktop-app.md`) · Ollama and speech models installed separately |
-| 7 Android | native app, on-device inference | ⏸ deferred by decision · design in `android-plan.md` |
+| 7 Android | Companion app: KOCHERLA on the PC controls the phone · KOCHERLA itself on the phone | 🟡 Companion: phase 1 (unlock, lock, apps, volume, calls, store searches) and phase 4 (answering and announcing calls, music, flashlight, alarms) built, experimental; notifications (phase 2) and screen reading (phase 3) not started (`android-companion.md`) · ⏸ on-device: deferred by decision, design in `android-plan.md` |
 | 8 Release | E2E, offline verification, licence/security review, installers | ✅ offline test passing · ✅ CI workflow, privacy policy, third-party notices · ✅ NSIS installer built and install/uninstall tested · 🟡 not to be shared until the licence decisions (piper-tts GPL-3.0) |
 
 ## Measured so far (dev laptop: i5-1340P, 16 GB RAM, CPU only)
@@ -61,4 +64,6 @@ trying it on a real music collection, and real spoken commands with music playin
    voice prompt about twice as fast as Ollama on the same gemma3 file, so the first token comes
    1.7–3.5 s sooner. Still open: a voice end-to-end timing with it as the default, and a Telugu-capable
    model in OpenVINO format (the gemma3 export is gated; Qwen3-4B's Telugu is poor).
-8. *(Deferred)* Android: see `android-plan.md`.
+8. **Android Companion.** Try the features not yet tested on a real phone (`android-companion.md`,
+   at the top), then notifications (phase 2) and screen reading (phase 3).
+9. *(Deferred)* KOCHERLA itself on Android: see `android-plan.md`.

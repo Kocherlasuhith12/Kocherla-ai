@@ -115,7 +115,8 @@ devices you pair can connect, and it is **off by default**. See [docs/ipad.md](d
 
 ### 🤖 Control your Android phone <sub>(experimental)</sub>
 With the **KOCHERLA Companion** app, say *"unlock my phone"*, *"open YouTube on my phone"*,
-*"call Amma"*, *"phone volume up"* or *"order biryani on Swiggy"*, in any of the three languages.
+*"call Amma"*, *"answer the call"*, *"turn on the flashlight"* or *"order biryani on Swiggy"*, in any
+of the three languages.
 [More below ↓](#android-companion)
 
 </td>
@@ -186,12 +187,17 @@ See [docs/music-hub.md](docs/music-hub.md).
 - Say *"unlock my phone"*, *"lock my phone"*, *"open YouTube on my phone"*, *"close YouTube on my
   phone"*, *"phone volume up"*, *"phone brightness 40"*, *"call Amma"*, *"decline the call"* or
   *"what's my phone battery"*, in any of the three languages.
+- When the phone rings, KOCHERLA says who is calling, and *"answer it"* or *"decline"* needs no wake
+  phrase. You talk on the phone.
+- *"Pause the music on my phone"*, *"turn on the flashlight"*, *"set an alarm for 6:30 am on my
+  phone"* and *"set a 10 minute timer on my phone"* work too (checked on one real phone; answering
+  calls and saying who is calling have not been yet).
 - Calls always ask first (*"Shall I call Amma on your phone?"*), and go only to a contact saved in
-  KOCHERLA or a number you say. The app does not read your phone's contacts or call log.
-- *"Order biryani on Swiggy"*, *"blinkit lo milk kavali"* or *"zomato se pizza mangao"* opens the
-  store on a search for it (on the laptop's browser when the phone is not connected). KOCHERLA
-  never orders or pays: you add to the cart and pay in the app, with your own fingerprint or UPI
-  PIN.
+  KOCHERLA or a number you say. The app does not read your phone's contacts or call history.
+- *"Order biryani on Swiggy"*, *"blinkit lo milk kavali"* or *"zepto se doodh mangao"* opens
+  Swiggy, Instamart, Zomato, Blinkit or Zepto on a search for it (on the laptop's browser when the
+  phone is not connected). KOCHERLA never orders or pays: you add to the cart and pay in the app,
+  with your own fingerprint or UPI PIN.
 - KOCHERLA **never stores or types your PIN**. Unlocking relies on Android's own Extend Unlock
   (Smart Lock) or face unlock.
 - It works even when the PC is on the phone's own hotspot.

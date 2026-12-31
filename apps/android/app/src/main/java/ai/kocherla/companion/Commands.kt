@@ -2,6 +2,7 @@ package ai.kocherla.companion
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.content.ActivityNotFoundException
@@ -9,22 +10,32 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
+import android.provider.AlarmClock
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
+import android.view.KeyEvent
 import kotlin.math.roundToInt
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.ZonedDateTime
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 class CmdError(val code: String, message: String) : Exception(message)
 
@@ -33,7 +44,8 @@ class CmdError(val code: String, message: String) : Exception(message)
  * messages, contacts or the call log, type text or touch the lock screen's PIN: "unlock" asks
  * Android to dismiss the lock screen, which it does only when Smart Lock or face recognition allows.
  * "call" dials only the number the PC sends, after the user said yes on the PC. "shop" opens a store
- * from the fixed list in Shop.kt on a search; it never orders or pays.
+ * from the fixed list in Shop.kt on a search; it never orders or pays. (Who is calling comes from
+ * Android's own broadcast while the phone rings, only with the user's permission: CallTracker.kt.)
  */
 object Commands {
     private val PACKAGE = Regex("^[A-Za-z][\\w]*(\\.[A-Za-z_][\\w]*)+$")
@@ -51,6 +63,12 @@ object Commands {
         "dial" -> dial(ctx, args.optString("number"))
         "call" -> call(ctx, args.optString("number"))
         "end_call" -> endCall(ctx)
+        "answer_call" -> answerCall(ctx)
+        "media" -> media(ctx, args.optString("action"))
+        "torch" -> torch(ctx, args.optString("state"))
+        "set_alarm" -> setAlarm(ctx, args)
+        "set_timer" -> setTimer(ctx, args)
+        "show_clock" -> showClock(ctx, args.optString("tab"))
         "shop" -> shop(ctx, args.optString("store"), args.optString("query"))
         else -> throw CmdError("bad_command", "unknown command")
     }
@@ -62,6 +80,22 @@ object Commands {
     /** Make calls, see whether a call is ringing or on, and end it: one "Phone" permission on screen. */
     fun canCall(ctx: Context) = granted(ctx, Manifest.permission.CALL_PHONE) &&
         granted(ctx, Manifest.permission.READ_PHONE_STATE) && granted(ctx, Manifest.permission.ANSWER_PHONE_CALLS)
+
+    /** The number of a ringing call ("Say who is calling"); Android calls this permission "Call logs". */
+    fun canSeeCaller(ctx: Context) =
+        granted(ctx, Manifest.permission.READ_CALL_LOG) && granted(ctx, Manifest.permission.READ_PHONE_STATE)
+
+    /** "ringing", "active" (a call is on) or "idle"; "idle" too when the app may not see it. */
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION") // callState: its replacement asks one SIM at a time
+    fun callState(ctx: Context): String {
+        if (!granted(ctx, Manifest.permission.READ_PHONE_STATE)) return "idle"
+        return when (ctx.getSystemService(TelephonyManager::class.java).callState) {
+            TelephonyManager.CALL_STATE_RINGING -> "ringing"
+            TelephonyManager.CALL_STATE_OFFHOOK -> "active"
+            else -> "idle"
+        }
+    }
 
     /** One of "level" (0..100) or "delta" (-100..100), as checked on the PC; checked again here. */
     private fun target(args: JSONObject, before: Int): Int {
@@ -97,7 +131,8 @@ object Commands {
             .put("locked", km.isKeyguardLocked).put("secure", km.isDeviceSecure)
             .put("can_lock", LockService.available || adminActive(ctx)).put("can_side_lock", LockService.available)
             .put("can_wake", Settings.canDrawOverlays(ctx)).put("can_see_apps", Foreground.allowed(ctx))
-            .put("can_call", canCall(ctx)).put("can_brightness", Settings.System.canWrite(ctx))
+            .put("can_call", canCall(ctx)).put("can_see_caller", canSeeCaller(ctx))
+            .put("can_brightness", Settings.System.canWrite(ctx))
             .put("model", Build.MODEL).put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT)
             .put("app_version", BuildConfig.VERSION_NAME)
@@ -450,5 +485,165 @@ object Commands {
         if (!tm.endCall()) return JSONObject().put("state", "no_call")
         val done = waitFor(3000) { if (wasRinging) !ringing() else !tm.isInCall }
         return JSONObject().put("state", if (!done) "still_on" else if (wasRinging) "declined" else "ended")
+    }
+
+    /**
+     * Answer the ringing call. Like the answer button on the lock screen it needs no unlock; the
+     * talking happens on the phone. SIM calls only: Android lets no other app answer WhatsApp's.
+     */
+    @SuppressLint("MissingPermission") // canCall() checks all three permissions
+    @Suppress("DEPRECATION") // still the way for an app with ANSWER_PHONE_CALLS that is not the phone app
+    private fun answerCall(ctx: Context): JSONObject {
+        if (!canCall(ctx)) throw CmdError("needs_call_permission", "Allow 'Phone calls' in the Companion app.")
+        val state = when (callState(ctx)) {
+            "idle" -> "no_call"
+            "active" -> "already_on"
+            else -> {
+                ctx.getSystemService(TelecomManager::class.java).acceptRingingCall()
+                if (waitFor(4000) { callState(ctx) == "active" }) "answered" else "not_answered"
+            }
+        }
+        return JSONObject().put("state", state)
+    }
+
+    /**
+     * Play (carry on), pause, next, previous: the media key of a headset, sent to the player that was used
+     * last. Whether something plays is read back; which song it is, Android does not say. During a
+     * call nothing is sent, because phones also use these keys for calls.
+     */
+    private fun media(ctx: Context, action: String): JSONObject {
+        val key = when (action) {
+            "play" -> KeyEvent.KEYCODE_MEDIA_PLAY
+            "pause" -> KeyEvent.KEYCODE_MEDIA_PAUSE
+            "next" -> KeyEvent.KEYCODE_MEDIA_NEXT
+            "previous" -> KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            else -> throw CmdError("bad_command", "bad action")
+        }
+        val am = ctx.getSystemService(AudioManager::class.java)
+        if (am.mode != AudioManager.MODE_NORMAL) throw CmdError("on_a_call", "There is a call on the phone.")
+        val playing = am.isMusicActive
+        val nothingToDo = if (action == "play") playing else !playing
+        if (!nothingToDo) {
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, key))
+            am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, key))
+        }
+        val state = when {
+            nothingToDo -> if (playing) "already_playing" else "not_playing"
+            action == "play" -> if (waitFor(5000) { am.isMusicActive }) "playing" else "not_started"
+            action == "pause" -> if (waitFor(3000) { !am.isMusicActive }) "paused" else "still_playing"
+            else -> "sent"
+        }
+        return JSONObject().put("state", state)
+    }
+
+    /** The flashlight, checked by what Android reports. Android turns it off if this app stops. */
+    private fun torch(ctx: Context, state: String): JSONObject {
+        val on = when (state) {
+            "on" -> true
+            "off" -> false
+            else -> throw CmdError("bad_command", "bad state")
+        }
+        val cams = ctx.getSystemService(CameraManager::class.java)
+        try {
+            fun <T> about(id: String, what: CameraCharacteristics.Key<T>) = cams.getCameraCharacteristics(id).get(what)
+            val lights = cams.cameraIdList.filter { about(it, CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+            val id = lights.firstOrNull {
+                about(it, CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+            } ?: lights.firstOrNull() ?: throw CmdError("no_flash", "This phone has no flashlight.")
+            val lit = AtomicReference<Boolean?>()
+            val seen = object : CameraManager.TorchCallback() {
+                override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                    if (cameraId == id) lit.set(enabled)
+                }
+            }
+            cams.registerTorchCallback(seen, Handler(Looper.getMainLooper()))
+            try {
+                cams.setTorchMode(id, on)
+                val ok = waitFor(2000) { lit.get() == on }
+                return JSONObject().put("on", lit.get() == true).put("set", ok)
+            } finally {
+                cams.unregisterTorchCallback(seen)
+            }
+        } catch (e: CameraAccessException) {
+            throw CmdError("flash_busy", "The camera is in use.")
+        }
+    }
+
+    /**
+     * Hand [i] (one of Android's alarm-clock actions) to the phone's clock app: "started"; or, on a locked
+     * phone, once Android's own unlock is done: "waiting_for_unlock" while the lock screen asks for
+     * the PIN, "locked" when it was sent away (then nothing is asked of the clock).
+     */
+    private fun startClock(ctx: Context, i: Intent): String {
+        if (!Settings.canDrawOverlays(ctx)) {
+            throw CmdError("needs_overlay", "Allow 'Display over other apps' for the Companion app.")
+        }
+        i.setPackage(clockPackage(ctx, i) ?: throw CmdError("no_clock", "This phone has no clock app that takes alarms."))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        wakeScreen(ctx)
+        if (ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+            return when (askToDismiss(ctx, null, i)) {
+                "unlocked" -> "started"
+                "cancelled" -> "locked"
+                else -> "waiting_for_unlock"
+            }
+        }
+        try {
+            ctx.startActivity(i)
+        } catch (e: ActivityNotFoundException) {
+            throw CmdError("no_clock", "This phone has no clock app that takes alarms.")
+        }
+        return "started"
+    }
+
+    /** The clock app the user chose, or the phone's own when Android would ask which one to use. */
+    @Suppress("DEPRECATION") // the flags form of these is API 33+
+    private fun clockPackage(ctx: Context, i: Intent): String? {
+        val pm = ctx.packageManager
+        val chosen = pm.resolveActivity(i, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        if (chosen != "android") return chosen
+        return pm.queryIntentActivities(i, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo }
+            .firstOrNull { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }?.packageName
+    }
+
+    /**
+     * An alarm in the phone's own clock app, the next time the clock shows this time. Checked by the
+     * next alarm Android reports (ClockApp.check). The clock app keeps it: it also rings with the PC off.
+     */
+    private fun setAlarm(ctx: Context, args: JSONObject): JSONObject {
+        val hour = args.optInt("hour", -1)
+        val minute = args.optInt("minute", -1)
+        if (hour !in 0..23 || minute !in 0..59) throw CmdError("bad_command", "bad time")
+        val state = startClock(ctx, Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, minute).putExtra(AlarmClock.EXTRA_MESSAGE, "KOCHERLA")
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true))
+        if (state != "started") return JSONObject().put("state", state)
+        val due = ClockApp.next(ZonedDateTime.now(), hour, minute).toInstant().toEpochMilli()
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        fun check() = ClockApp.check(am.nextAlarmClock?.triggerTime, due)
+        waitFor(5000) { check() == "set" }
+        return JSONObject().put("state", check())
+    }
+
+    /** A timer in the phone's own clock app. Android does not tell other apps about timers. */
+    private fun setTimer(ctx: Context, args: JSONObject): JSONObject {
+        val seconds = args.optInt("seconds", -1)
+        if (seconds !in 1..86_400) throw CmdError("bad_command", "bad length")
+        return JSONObject().put("state", startClock(ctx, Intent(AlarmClock.ACTION_SET_TIMER)
+            .putExtra(AlarmClock.EXTRA_LENGTH, seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, true)))
+    }
+
+    /** Show the clock app's alarms or timers, where the user can change or stop them. */
+    private fun showClock(ctx: Context, tab: String): JSONObject {
+        val i = Intent(when (tab) {
+            "alarms" -> AlarmClock.ACTION_SHOW_ALARMS
+            "timers" -> AlarmClock.ACTION_SHOW_TIMERS
+            else -> throw CmdError("bad_command", "bad tab")
+        })
+        val r = JSONObject().put("state", startClock(ctx, i))
+        if (r.getString("state") == "started" && Foreground.allowed(ctx)) {
+            r.put("in_front", waitFor(3000) { Foreground.app(ctx) == i.`package` })
+        }
+        return r
     }
 }

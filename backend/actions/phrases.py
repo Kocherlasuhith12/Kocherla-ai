@@ -42,6 +42,11 @@ def te_clock(t: dt.datetime | dt.time) -> str:
     return f"{part} {te_number(h12)} గంటల" + (f" {te_number(m)} నిమిషాలు" if m else "కి")
 
 
+def te_at(t: dt.datetime | dt.time) -> str:
+    """"ఉదయం ఆరు గంటలకి" / "... ముప్పై నిమిషాలకి": te_clock with the "at" ending on either form."""
+    return re.sub(r"నిమిషాలు$", "నిమిషాలకి", te_clock(t))
+
+
 def te_date(d: dt.date) -> str:
     return f"{TE_DAYS[d.weekday()]}, {TE_MONTHS[d.month - 1]} {te_number(d.day)}"
 
@@ -54,6 +59,10 @@ def duration(minutes: float, lang: str) -> str:
         h = secs // 3600
         return {"en": f"{h} hour" + ("s" if h > 1 else ""), "te": f"{te_number(h)} గంటల", "hi": f"{h} घंटे"}[lang] \
             if lang in ("en", "te", "hi") else f"{h} h"
+    if secs % 60 and secs < 600:  # "1 minute 30 seconds", not "2 minutes"
+        m, s = divmod(secs, 60)
+        return {"en": f"{m} minute{'s' if m > 1 else ''} {s} second{'s' if s > 1 else ''}",
+                "te": f"{te_number(m)} నిమిషాల {te_number(s)} సెకన్ల", "hi": f"{m} मिनट {s} सेकंड"}.get(lang, f"{m} min {s} s")
     m = round(secs / 60)
     return {"en": f"{m} minute" + ("s" if m != 1 else ""), "te": f"{te_number(m)} నిమిషాల",
             "hi": f"{m} मिनट"}.get(lang, f"{m} min")
@@ -173,7 +182,7 @@ P: dict[str, dict[str, str]] = {
     "contact_updated": {"en": "Updated {name}'s number.", "te": "{name} నంబర్ మార్చాను.",
                         "hi": "{name} का नंबर बदल दिया।"},
     "timer": {"en": "Timer set for {dur}.", "te": "{dur} టైమర్ పెట్టాను.", "hi": "{dur} का टाइमर लगा दिया।"},
-    "alarm": {"en": "Alarm set for {time}.", "te": "{time}కి అలారం పెట్టాను.", "hi": "{time} का अलार्म लगा दिया।"},
+    "alarm": {"en": "Alarm set for {time}.", "te": "{time} అలారం పెట్టాను.", "hi": "{time} का अलार्म लगा दिया।"},
     "now_playing": {"en": "Now playing: {track}.", "te": "ఇప్పుడు ప్లే అవుతున్న పాట: {track}.",
                     "hi": "अभी चल रहा है: {track}।"},
     "nothing_playing": {"en": "Nothing is playing right now.", "te": "ఇప్పుడు ఏ పాటా ప్లే అవ్వడం లేదు.",
@@ -540,7 +549,7 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return p("timer", lang, dur=duration(r.get("minutes", 0), lang))
     if tool == "set_alarm":
         due = dt.datetime.fromtimestamp(r["due_at"])
-        return p("alarm", lang, time=te_clock(due) if lang == "te" else due.strftime("%I:%M %p").lstrip("0"))
+        return p("alarm", lang, time=te_at(due) if lang == "te" else due.strftime("%I:%M %p").lstrip("0"))
     if tool == "list_routines":
         return p("routines", lang, names=", ".join(x["name"] for x in r.get("routines", [])))
     if tool == "run_routine":

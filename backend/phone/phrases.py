@@ -1,9 +1,133 @@
 """Spoken replies for the phone actions, in English, Telugu and Hindi."""
 from __future__ import annotations
 
+import datetime as dt
+import re
+
 from ..tools.weather import te_number
 
 P = {
+    "phone_needs_update": ("Update the KOCHERLA Companion app on your phone, then try again.",
+                           "మీ ఫోన్‌లో KOCHERLA Companion యాప్‌ని అప్‌డేట్ చేసి మళ్ళీ ప్రయత్నించండి.",
+                           "फ़ोन पर KOCHERLA Companion ऐप अपडेट करके फिर कोशिश करें।"),
+    # a ringing call: worded without "he" or "she"
+    "ring_name": ("{name} is calling your phone.", "మీ ఫోన్‌కి {name} నుండి కాల్ వస్తోంది.",
+                  "आपके फ़ोन पर {name} की कॉल आ रही है।"),
+    "ring_number": ("{number} is calling your phone.", "మీ ఫోన్‌కి {number} నంబర్ నుండి కాల్ వస్తోంది.",
+                    "आपके फ़ोन पर {number} नंबर से कॉल आ रही है।"),
+    "ring_hidden": ("A private number is calling your phone.", "మీ ఫోన్‌కి ప్రైవేట్ నంబర్ నుండి కాల్ వస్తోంది.",
+                    "आपके फ़ोन पर प्राइवेट नंबर से कॉल आ रही है।"),
+    "ring": ("Your phone is ringing.", "మీ ఫోన్ మోగుతోంది.", "आपके फ़ोन की घंटी बज रही है।"),
+    "ring_allow": (" To hear who it is, allow 'Say who is calling' in the Companion app.",
+                   " ఎవరో చెప్పాలంటే Companion యాప్‌లో 'Say who is calling' అనుమతి ఇవ్వండి.",
+                   " कौन है यह जानने के लिए Companion ऐप में 'Say who is calling' की अनुमति दें।"),
+    "not_ringing": ("No one is calling your phone right now.", "ఇప్పుడు మీ ఫోన్‌కి ఎవరూ కాల్ చేయడం లేదు.",
+                    "अभी आपके फ़ोन पर कोई कॉल नहीं आ रही है।"),
+    "on_a_call": ("Your phone is already on a call.", "మీ ఫోన్‌లో ఇప్పుడు కాల్ నడుస్తోంది.", "आपके फ़ोन पर अभी कॉल चल रही है।"),
+    "answered": ("Answered. Talk on your phone.", "కాల్ ఎత్తాను. ఫోన్‌లో మాట్లాడండి.",
+                 "कॉल उठा ली। फ़ोन पर बात कीजिए।"),
+    "answer_failed": ("I asked your phone to answer, but the call did not start.",
+                      "కాల్ ఎత్తమని ఫోన్‌కి చెప్పాను, కానీ కాల్ మొదలవలేదు.",
+                      "मैंने फ़ोन को कॉल उठाने को कहा, पर कॉल शुरू नहीं हुई।"),
+    "announce_on": ("When your phone rings, I'll say who is calling.",
+                    "మీ ఫోన్ మోగినప్పుడు ఎవరు కాల్ చేస్తున్నారో చెప్తాను.",
+                    "आपके फ़ोन की घंटी बजने पर बताऊँगा कि किसकी कॉल है।"),
+    "announce_off": ("I won't announce calls any more.", "ఇకపై కాల్స్ వచ్చినప్పుడు చెప్పను.",
+                     "अब कॉल आने पर नहीं बताऊँगा।"),
+    # music and videos on the phone
+    "media_playing": ("Playing on your phone.", "మీ ఫోన్‌లో ప్లే అవుతోంది.", "आपके फ़ोन पर चल रहा है।"),
+    "media_already_playing": ("Something is already playing on your phone.", "మీ ఫోన్‌లో ఇప్పటికే ప్లే అవుతోంది.",
+                              "आपके फ़ोन पर पहले से कुछ चल रहा है।"),
+    "media_not_started": ("I asked your phone to play, but nothing started. Play something in its music app once, "
+                          "then try again.",
+                          "ప్లే చేయమని ఫోన్‌కి చెప్పాను, కానీ ఏదీ మొదలవలేదు. ఫోన్‌లో మ్యూజిక్ యాప్‌లో ఒకసారి ఏదైనా ప్లే చేసి "
+                          "మళ్ళీ ప్రయత్నించండి.",
+                          "मैंने फ़ोन को चलाने को कहा, पर कुछ शुरू नहीं हुआ। फ़ोन के म्यूज़िक ऐप में एक बार कुछ चलाकर फिर "
+                          "कोशिश करें।"),
+    "media_paused": ("Paused on your phone.", "మీ ఫోన్‌లో పాజ్ చేశాను.", "आपके फ़ोन पर रोक दिया।"),
+    "media_still_playing": ("I asked your phone to pause, but something is still playing.",
+                            "పాజ్ చేయమని ఫోన్‌కి చెప్పాను, కానీ ఇంకా ప్లే అవుతోంది.",
+                            "मैंने फ़ोन को रोकने को कहा, पर अभी भी कुछ चल रहा है।"),
+    "media_not_playing": ("Nothing is playing on your phone.", "మీ ఫోన్‌లో ఏదీ ప్లే అవడం లేదు.",
+                          "आपके फ़ोन पर कुछ नहीं चल रहा है।"),
+    "media_next": ("I asked your phone's player for the next song.", "తర్వాతి పాట పెట్టమని ఫోన్‌కి చెప్పాను.",
+                   "मैंने फ़ोन को अगला गाना चलाने को कहा।"),
+    "media_previous": ("I asked your phone's player for the previous song.", "ముందటి పాట పెట్టమని ఫోన్‌కి చెప్పాను.",
+                       "मैंने फ़ोन को पिछला गाना चलाने को कहा।"),
+    "phone_media_song": ("I can't choose a song on your phone yet. Say 'play music on my phone' to carry on with what "
+                         "was playing there.",
+                         "ఫోన్‌లో ఒక పాటను ఎంచుకోవడం నాకు ఇంకా రాదు. అక్కడ ఆగిన పాట కొనసాగించడానికి 'ఫోన్‌లో పాటలు పెట్టు' "
+                         "అని చెప్పండి.",
+                         "फ़ोन पर कोई गाना चुनना मुझे अभी नहीं आता। वहाँ जो चल रहा था उसे जारी रखने के लिए 'फ़ोन पर गाने "
+                         "चलाओ' कहिए।"),
+    "phone_on_a_call": ("There is a call on your phone right now, so I left its music alone.",
+                        "మీ ఫోన్‌లో ఇప్పుడు కాల్ ఉంది, అందుకే మ్యూజిక్ ముట్టుకోలేదు.",
+                        "आपके फ़ोन पर अभी कॉल है, इसलिए मैंने म्यूज़िक नहीं छेड़ा।"),
+    "torch_on": ("Your phone's flashlight is on.", "మీ ఫోన్ ఫ్లాష్‌లైట్ ఆన్ అయింది.", "आपके फ़ोन की फ़्लैशलाइट चालू है।"),
+    "torch_off": ("Your phone's flashlight is off.", "మీ ఫోన్ ఫ్లాష్‌లైట్ ఆఫ్ అయింది.", "आपके फ़ोन की फ़्लैशलाइट बंद है।"),
+    "torch_failed": ("Your phone's flashlight did not change.", "మీ ఫోన్ ఫ్లాష్‌లైట్ మారలేదు.",
+                     "आपके फ़ोन की फ़्लैशलाइट नहीं बदली।"),
+    "phone_no_flash": ("Your phone has no flashlight.", "మీ ఫోన్‌లో ఫ్లాష్‌లైట్ లేదు.", "आपके फ़ोन में फ़्लैशलाइट नहीं है।"),
+    "phone_flash_busy": ("Your phone's camera is in use, so I can't change the flashlight. Close the camera and try "
+                         "again.",
+                         "మీ ఫోన్ కెమెరా వాడుకలో ఉంది, అందుకే ఫ్లాష్‌లైట్ మార్చలేకపోయాను. కెమెరా మూసేసి మళ్ళీ ప్రయత్నించండి.",
+                         "आपके फ़ोन का कैमरा इस्तेमाल में है, इसलिए फ़्लैशलाइट नहीं बदल पाया। कैमरा बंद करके फिर कोशिश करें।"),
+    # the phone's own clock app
+    "alarm_set": ("Alarm set for {time} on your phone.", "మీ ఫోన్‌లో {time} అలారం పెట్టాను.",
+                  "आपके फ़ोन में {time} का अलार्म लगा दिया।"),
+    # an earlier alarm hides it; not said, because that one can be another app's (Samsung's Find My Mobile has one)
+    "alarm_set_unseen": ("I asked your phone's clock for an alarm at {time}, but I couldn't check that it was saved.",
+                         "మీ ఫోన్ క్లాక్‌లో {time} అలారం పెట్టమన్నాను, కానీ అది సేవ్ అయిందో లేదో చూడలేకపోయాను.",
+                         "मैंने फ़ोन की घड़ी में {time} का अलार्म लगाने को कहा, पर पक्का नहीं कर पाया कि वह सेव हुआ।"),
+    "alarm_not_seen": ("I asked your phone's clock for an alarm at {time}, but I couldn't see it there. Please check "
+                       "your phone.",
+                       "మీ ఫోన్ క్లాక్‌లో {time} అలారం పెట్టమన్నాను, కానీ అది కనిపించలేదు. ఒకసారి ఫోన్‌లో చూడండి.",
+                       "मैंने फ़ोन की घड़ी में {time} का अलार्म लगाने को कहा, पर वह दिखा नहीं। एक बार फ़ोन में देख लीजिए।"),
+    # the phone shows its lock screen now; if it is not unlocked there, its clock is not asked
+    "alarm_waiting": ("Your phone is locked. Unlock it now, and the alarm for {time} will be set.",
+                      "మీ ఫోన్ లాక్‌లో ఉంది. ఇప్పుడు అన్‌లాక్ చేస్తే {time} అలారం పెడుతుంది.",
+                      "आपका फ़ोन लॉक है। अभी अनलॉक करें, तो {time} का अलार्म लग जाएगा।"),
+    "clock_locked": ("Your phone stayed locked, so I couldn't use its clock. Unlock it and ask me again.",
+                     "మీ ఫోన్ లాక్‌లోనే ఉంది, అందుకే దాని క్లాక్ వాడలేకపోయాను. అన్‌లాక్ చేసి మళ్ళీ అడగండి.",
+                     "आपका फ़ोन लॉक ही रहा, इसलिए मैं उसकी घड़ी इस्तेमाल नहीं कर सका। अनलॉक करके फिर कहिए।"),
+    "phone_alarm_when": ("What time should the alarm on your phone ring? For example, say: set an alarm for 6:30 AM on "
+                         "my phone.",
+                         "ఫోన్‌లో అలారం ఏ సమయానికి పెట్టాలి? ఉదాహరణకు: ఫోన్‌లో ఉదయం ఆరున్నరకి అలారం పెట్టు.",
+                         "फ़ोन पर अलार्म कितने बजे का लगाना है? जैसे: फ़ोन पर सुबह साढ़े छह बजे का अलार्म लगाओ।"),
+    "phone_alarm_once": ("On your phone I can only set an alarm that rings once, within the next 24 hours. For other "
+                         "days, use the phone's clock app.",
+                         "మీ ఫోన్‌లో వచ్చే ఇరవై నాలుగు గంటల్లో ఒక్కసారి మోగే అలారం మాత్రమే పెట్టగలను. వేరే రోజుల కోసం ఫోన్ క్లాక్ యాప్ "
+                         "వాడండి.",
+                         "आपके फ़ोन पर मैं सिर्फ़ अगले 24 घंटों में एक बार बजने वाला अलार्म लगा सकता हूँ। दूसरे दिनों के लिए फ़ोन "
+                         "का क्लॉक ऐप इस्तेमाल करें।"),
+    "phone_alarm_past": ("That time has already passed today.", "ఈ రోజు ఆ సమయం దాటిపోయింది.", "आज वह समय निकल चुका है।"),
+    "timer_started": ("I asked your phone's clock to start a timer for {dur}.",
+                      "మీ ఫోన్ క్లాక్‌లో {dur} టైమర్ మొదలుపెట్టమన్నాను.",
+                      "मैंने फ़ोन की घड़ी में {dur} का टाइमर शुरू करने को कहा।"),
+    "timer_waiting": ("Your phone is locked. Unlock it now, and the timer for {dur} will start.",
+                      "మీ ఫోన్ లాక్‌లో ఉంది. ఇప్పుడు అన్‌లాక్ చేస్తే {dur} టైమర్ మొదలవుతుంది.",
+                      "आपका फ़ोन लॉक है। अभी अनलॉक करें, तो {dur} का टाइमर शुरू हो जाएगा।"),
+    "phone_timer_how_long": ("How long should the timer on your phone be? For example, say: set a 10 minute timer on my "
+                             "phone.",
+                             "ఫోన్‌లో టైమర్ ఎంతసేపు పెట్టాలి? ఉదాహరణకు: ఫోన్‌లో పది నిమిషాల టైమర్ పెట్టు.",
+                             "फ़ोन पर कितनी देर का टाइमर लगाना है? जैसे: फ़ोन पर दस मिनट का टाइमर लगाओ।"),
+    "phone_timer_too_long": ("A timer on your phone can run for 24 hours at most.",
+                             "ఫోన్‌లో టైమర్ ఇరవై నాలుగు గంటల వరకే పెట్టగలను.",
+                             "फ़ोन पर टाइमर ज़्यादा से ज़्यादा 24 घंटे का लग सकता है।"),
+    "clock_alarms": ("Opened the alarms on your phone.", "మీ ఫోన్‌లో అలారాలు తెరిచాను.", "आपके फ़ोन पर अलार्म खोल दिए।"),
+    "clock_timers": ("Opened the timers on your phone.", "మీ ఫోన్‌లో టైమర్లు తెరిచాను.", "आपके फ़ोन पर टाइमर खोल दिए।"),
+    "clock_change_alarms": ("I can't change or stop alarms on your phone, so I opened them there for you.",
+                            "మీ ఫోన్‌లో అలారాలను నేను మార్చలేను, ఆపలేను. అందుకే వాటిని ఫోన్‌లో తెరిచాను.",
+                            "आपके फ़ोन के अलार्म मैं बदल या बंद नहीं कर सकता, इसलिए उन्हें फ़ोन पर खोल दिया।"),
+    "clock_change_timers": ("I can't change or stop timers on your phone, so I opened them there for you.",
+                            "మీ ఫోన్‌లో టైమర్లను నేను మార్చలేను, ఆపలేను. అందుకే వాటిని ఫోన్‌లో తెరిచాను.",
+                            "आपके फ़ोन के टाइमर मैं बदल या बंद नहीं कर सकता, इसलिए उन्हें फ़ोन पर खोल दिया।"),
+    "clock_waiting": ("Your phone is locked. Unlock it now, and its clock will open.",
+                      "మీ ఫోన్ లాక్‌లో ఉంది. ఇప్పుడు అన్‌లాక్ చేస్తే క్లాక్ తెరుచుకుంటుంది.",
+                      "आपका फ़ोन लॉक है। अभी अनलॉक करें, तो उसकी घड़ी खुल जाएगी।"),
+    "phone_no_clock": ("Your phone has no clock app that takes alarms from other apps.",
+                       "వేరే యాప్‌ల నుండి అలారాలు తీసుకునే క్లాక్ యాప్ మీ ఫోన్‌లో లేదు.",
+                       "आपके फ़ोन में ऐसा क्लॉक ऐप नहीं है जो दूसरे ऐप से अलार्म ले।"),
     "phone_off": ("Phone control is turned off. Turn it on in KOCHERLA's Mobile page.",
                   "ఫోన్ కంట్రోల్ ఆఫ్‌లో ఉంది. KOCHERLA మొబైల్ పేజీలో ఆన్ చేయండి.",
                   "फ़ोन कंट्रोल बंद है। KOCHERLA के मोबाइल पेज में इसे चालू करें।"),
@@ -61,9 +185,9 @@ P = {
     "close_locked": ("Your phone is locked, so no app is open on its screen.",
                      "మీ ఫోన్ లాక్‌లో ఉంది, కాబట్టి స్క్రీన్ మీద ఏ యాప్ తెరిచి లేదు.",
                      "आपका फ़ोन लॉक है, इसलिए उसकी स्क्रीन पर कोई ऐप खुला नहीं है।"),
-    "phone_needs_call_permission": ("To make and decline calls, allow 'Phone calls' in the Companion app.",
-                                    "కాల్స్ చేయడానికి, కట్ చేయడానికి Companion యాప్‌లో 'Phone calls' అనుమతి ఇవ్వండి.",
-                                    "कॉल करने और काटने के लिए Companion ऐप में 'Phone calls' की अनुमति दें।"),
+    "phone_needs_call_permission": ("To make, answer and decline calls, allow 'Phone calls' in the Companion app.",
+                                    "కాల్స్ చేయడానికి, ఎత్తడానికి, కట్ చేయడానికి Companion యాప్‌లో 'Phone calls' అనుమతి ఇవ్వండి.",
+                                    "कॉल करने, उठाने और काटने के लिए Companion ऐप में 'Phone calls' की अनुमति दें।"),
     "phone_needs_write_settings": ("To change the brightness, allow 'Modify system settings' in the Companion app.",
                                    "బ్రైట్‌నెస్ మార్చడానికి Companion యాప్‌లో 'Modify system settings' అనుమతి ఇవ్వండి.",
                                    "ब्राइटनेस बदलने के लिए Companion ऐप में 'Modify system settings' की अनुमति दें।"),
@@ -129,6 +253,40 @@ def _p(key: str, lang: str, **kw) -> str:
     return P[key][_I.get(lang, 0)].format(**kw)
 
 
+def spoken_number(number: str, lang: str) -> str:
+    """"+919876543210" -> "9 8 7 6 5, 4 3 2 1 0": digit by digit, without India's country code."""
+    d = re.sub(r"\D", "", number)
+    if len(d) == 12 and d.startswith("91"):
+        d = d[2:]
+    size = 5 if len(d) == 10 and d[0] in "6789" else 4  # an Indian mobile number is said in two halves
+    return ", ".join(" ".join(te_number(int(x)) if lang == "te" else x for x in d[i:i + size])
+                     for i in range(0, len(d), size))
+
+
+def ring_phrase(who: dict, lang: str) -> str:
+    """Who is calling (tools.caller_of), as said when the phone rings."""
+    if who.get("name"):
+        from ..actions.phrases import _spoken_name
+
+        return _p("ring_name", lang, name=_spoken_name("", who.get("names") or [who["name"]], lang))
+    if who.get("number"):
+        return _p("ring_number", lang, number=spoken_number(who["number"], lang))
+    return _p("ring_hidden" if who.get("hidden") else "ring", lang)
+
+
+_DAY = {"today": ("today", "ఈరోజు", "आज"), "tomorrow": ("tomorrow", "రేపు", "कल")}
+
+
+def _clock(r: dict, lang: str) -> str:
+    """"6:30 AM tomorrow": the day is said too, so a time that was heard wrong is noticed."""
+    from ..actions.phrases import te_at
+
+    t = dt.time(*map(int, r.get("at", "0:00").split(":")))
+    day = _DAY.get(r.get("day"), ("", "", ""))[_I.get(lang, 0)]
+    said = te_at(t) if lang == "te" else t.strftime("%I:%M %p").lstrip("0")
+    return (f"{day} {said}" if lang in ("te", "hi") else f"{said} {day}").strip()
+
+
 def phone_phrase(tool: str, res: dict, lang: str) -> str:
     n = te_number if lang == "te" else (lambda x: x)
     status = res.get("status")
@@ -174,6 +332,36 @@ def phone_phrase(tool: str, res: dict, lang: str) -> str:
     if tool == "phone_end_call":
         return _p({"declined": "declined", "ended": "call_ended", "no_call": "no_call"}.get(r.get("state"),
                                                                                            "call_still_on"), lang)
+    if tool == "phone_answer_call":
+        return _p({"answered": "answered", "no_call": "no_call", "already_on": "on_a_call"}.get(
+            r.get("state"), "answer_failed"), lang)
+    if tool == "phone_who_calling":
+        if r.get("state") != "ringing":
+            return _p("on_a_call" if r.get("state") == "active" else "not_ringing", lang)
+        return ring_phrase(r, lang) + ("" if r.get("can_see") else _p("ring_allow", lang))
+    if tool == "phone_announce_calls":
+        return _p("announce_on" if r.get("on") else "announce_off", lang)
+    if tool == "phone_media":
+        state, action = r.get("state"), r.get("action", "")
+        if action in ("next", "previous") and state != "not_playing":
+            return _p("media_" + action, lang)
+        return _p(f"media_{state}" if f"media_{state}" in P else
+                  "media_still_playing" if action == "pause" else "media_not_started", lang)
+    if tool == "phone_flashlight":
+        return _p(("torch_on" if r.get("on") else "torch_off") if r.get("verified") else "torch_failed", lang)
+    if tool == "phone_alarm":
+        key = {"set": "alarm_set", "set_unseen": "alarm_set_unseen", "waiting_for_unlock": "alarm_waiting",
+               "locked": "clock_locked"}.get(r.get("state"), "alarm_not_seen")
+        return _p(key, lang, time=_clock(r, lang))
+    if tool == "phone_timer":
+        from ..actions.phrases import duration
+
+        key = {"waiting_for_unlock": "timer_waiting", "locked": "clock_locked"}.get(r.get("state"), "timer_started")
+        return _p(key, lang, dur=duration(r.get("minutes", 0), lang))
+    if tool == "phone_clock":
+        if r.get("state") in ("waiting_for_unlock", "locked"):
+            return _p("clock_waiting" if r["state"] == "waiting_for_unlock" else "clock_locked", lang)
+        return _p(("clock_change_" if r.get("change") else "clock_") + r.get("tab", "alarms"), lang)
     if tool == "phone_open_app":
         return _p("opening", lang, app=r.get("app", ""))
     if tool == "phone_status":

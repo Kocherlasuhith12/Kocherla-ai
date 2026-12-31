@@ -10,12 +10,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.telephony.TelephonyManager
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -27,7 +29,8 @@ import java.util.concurrent.Executors
 /**
  * Keeps one encrypted WebSocket open to KOCHERLA on the PC (wss://<PC>/ws/phone), reconnecting
  * with a growing delay when the Wi-Fi or the PC goes away. Shows a notification while it runs,
- * as Android requires. Commands from the PC run one at a time on a worker thread.
+ * as Android requires. Commands from the PC run one at a time on a worker thread. When the phone rings
+ * or a call starts or ends, the PC is told (CallTracker.kt), if the user allowed it.
  */
 class CompanionService : Service() {
     companion object {
@@ -84,6 +87,17 @@ class CompanionService : Service() {
         }
     }
 
+    private val tracker = CallTracker({ ms, what -> main.postDelayed({ what() }, ms) }) { sendCall(ws, it) }
+    private val calls = object : BroadcastReceiver() {
+        // deprecated in favour of being the phone's call-screening app, which would see (and could block) every call
+        @Suppress("DEPRECATION")
+        override fun onReceive(c: Context, i: Intent) {
+            val number = TelephonyManager.EXTRA_INCOMING_NUMBER
+            tracker.on(i.getStringExtra(TelephonyManager.EXTRA_STATE) ?: return, i.hasExtra(number),
+                i.getStringExtra(number), Commands.canSeeCaller(this@CompanionService))
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -99,6 +113,8 @@ class CompanionService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
         }
         registerReceiver(events, f)
+        // Android sends it only if the user allowed "Phone calls"; the number, only with "Say who is calling"
+        registerReceiver(calls, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -116,6 +132,7 @@ class CompanionService : Service() {
         state = "Not connected"
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(netCallback) }
         runCatching { unregisterReceiver(events) }
+        runCatching { unregisterReceiver(calls) }
         worker.shutdownNow()
         super.onDestroy()
     }
@@ -196,6 +213,23 @@ class CompanionService : Service() {
         if (connected) ws?.send(JSONObject().put("type", "status").put("info", info).toString())
     }
 
+    private fun sendCall(to: WebSocket?, call: CallTracker.Call) {
+        if (!connected || to == null) return
+        val j = JSONObject().put("type", "call").put("state", call.state)
+        if (call.state == "ringing") {
+            if (call.number != null) j.put("number", call.number) else if (call.hidden) j.put("hidden", true)
+            j.put("quiet", ringsQuietly())
+        }
+        to.send(j.toString())
+    }
+
+    /** On vibrate, silent or Do Not Disturb the PC does not say aloud who is calling either. */
+    private fun ringsQuietly(): Boolean {
+        val dnd = getSystemService(NotificationManager::class.java).currentInterruptionFilter
+        return getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL ||
+            dnd != NotificationManager.INTERRUPTION_FILTER_ALL && dnd != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+    }
+
     private inner class Listener(val pc: PairedPc) : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: Response) {
             delayMs = 1000
@@ -205,6 +239,10 @@ class CompanionService : Service() {
                 webSocket.send(JSONObject().put("type", "hello").put("app_version", BuildConfig.VERSION_NAME)
                     .put("info", Commands.info(this@CompanionService)).toString())
                 webSocket.send(JSONObject().put("type", "apps").put("apps", Commands.apps(this@CompanionService)).toString())
+                main.post { // it may be ringing already
+                    val call = tracker.sync(Commands.callState(this@CompanionService))
+                    if (call.state != "idle") sendCall(webSocket, call)
+                }
             }
         }
 

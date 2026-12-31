@@ -5,8 +5,9 @@ not installed) · 🧪 experimental · 📋 planned · ❌ not applicable / not 
 
 ## Inference engines
 
-The Android columns describe the deferred plan in `docs/android-plan.md`. No Android work is in
-progress.
+The Android columns describe the deferred plan in `docs/android-plan.md` (engines running on the
+phone itself). The Android Companion app (`docs/android-companion.md`) runs no engine: it lets
+KOCHERLA on the PC control the phone.
 
 | Engine | Windows desktop | Android | KOCHERLA status | Load/unload | Engine metrics | Notes |
 |---|---|---|---|---|---|---|

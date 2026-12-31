@@ -107,3 +107,6 @@ llama.cpp (JNI, GGUF Q4) or LiteRT-LM; STT via whisper.cpp (JNI) with the same T
 fine-tunes converted to GGML; TTS via Piper/sherpa-onnx (ONNX Runtime Mobile) or the
 platform TTS engine where it has offline Telugu/Hindi voices. Room for memory. Blocked
 here: JDK 17 and Android SDK are not installed. See `docs/android-plan.md`.
+
+*Note, 2026-12-31:* the Android Companion (`docs/android-companion.md`) is a separate app, without AI
+on the phone, that lets KOCHERLA on the PC control it. This decision is unchanged.

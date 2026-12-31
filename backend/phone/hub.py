@@ -12,6 +12,9 @@ Protocol (JSON text frames):
   phone -> PC  {"type": "hello", "app_version": "...", "info": {...}}
                {"type": "status", "info": {...}}             (battery or screen changed)
                {"type": "apps", "apps": [{"label", "package"}]}
+               {"type": "call", "state": "ringing|active|idle", ...}   (the phone rings, a call starts or ends;
+                   while ringing: "number", or "hidden": true for a private caller, only if the user allowed
+                   "Say who is calling" on the phone; "quiet": true on vibrate, silent or Do Not Disturb)
                {"type": "result", "id": "...", "ok": true, "result": {...}}
                {"type": "result", "id": "...", "ok": false, "code": "...", "error": "..."}
   PC -> phone  {"type": "cmd", "id": "...", "cmd": "wake", "args": {}}
@@ -19,6 +22,9 @@ Protocol (JSON text frames):
 The phone itself enforces its lock screen: "unlock" only asks Android to dismiss the keyguard,
 which succeeds without a PIN only when Smart Lock (a trusted device) or face recognition allows
 it. No PIN or password is ever sent, stored or typed by KOCHERLA.
+
+Who is calling is kept in memory only while the phone rings: it is not in the command history, the
+audit log or the status the Mobile page shows.
 """
 from __future__ import annotations
 
@@ -30,13 +36,17 @@ import logging
 import re
 import time
 import uuid
+from collections.abc import Callable
 
 log = logging.getLogger("kocherla.phone")
 
 PACKAGE_RX = re.compile(r"^[A-Za-z][\w]*(?:\.[A-Za-z_][\w]*)+$")
 NUMBER_RX = re.compile(r"^\+?\d{3,15}$")
-STORE_RX = re.compile(r"^(?:swiggy|instamart|zomato|blinkit)\Z")  # the phone builds the search link itself
+STORE_RX = re.compile(r"^(?:swiggy|instamart|zomato|blinkit|zepto)\Z")  # the phone builds the search link itself
 QUERY_RX = re.compile(r"^(?=.*\S)[^\x00-\x1f\x7f]{1,80}\Z")
+MEDIA_RX = re.compile(r"^(?:play|pause|next|previous)\Z")
+TORCH_RX = re.compile(r"^(?:on|off)\Z")
+CLOCK_TAB_RX = re.compile(r"^(?:alarms|timers)\Z")
 LEVEL = range(0, 101)
 DELTA = range(-100, 101)
 # command -> allowed argument names and their checks: a pattern for text, a range for whole numbers
@@ -54,6 +64,13 @@ COMMANDS: dict[str, dict] = {
     "call": {"number": NUMBER_RX},
     "end_call": {},
     "shop": {"store": STORE_RX, "query": QUERY_RX},
+    # from Companion 0.6.0
+    "answer_call": {},
+    "media": {"action": MEDIA_RX},
+    "torch": {"state": TORCH_RX},
+    "set_alarm": {"hour": range(0, 24), "minute": range(0, 60)},
+    "set_timer": {"seconds": range(1, 24 * 3600 + 1)},
+    "show_clock": {"tab": CLOCK_TAB_RX},
 }
 # arguments that may be left out; "level" / "delta" are a pair of which exactly one is given
 OPTIONAL = {"volume": {"level", "delta"}, "brightness": {"level", "delta"}, "dial": {"number"}, "shop": {"query"}}
@@ -66,7 +83,9 @@ SETTING_ENABLED = "phone_control_enabled"
 INFO_KEYS = {"model": str, "manufacturer": str, "android": str, "sdk": int, "battery": int, "charging": bool,
              "network": str, "wifi": bool, "screen_on": bool, "locked": bool, "secure": bool,
              "can_lock": bool, "can_side_lock": bool, "can_wake": bool, "can_see_apps": bool, "can_call": bool,
-             "can_brightness": bool, "app_version": str}
+             "can_see_caller": bool, "can_brightness": bool, "app_version": str}
+CALL_STATES = ("ringing", "active", "idle")
+CALLER_RX = re.compile(r"^\+?\d{3,15}\Z")
 
 
 class PhoneError(RuntimeError):
@@ -109,6 +128,22 @@ def clean_apps(raw) -> list[dict]:
     return sorted(apps, key=lambda a: a["label"].lower())
 
 
+def clean_call(m: dict) -> dict | None:
+    """The phone's "call" message, trimmed: the caller's number only as digits, and only while it rings."""
+    state = m.get("state")
+    if state not in CALL_STATES:
+        return None
+    out: dict = {"state": state}
+    if state == "ringing":
+        number = re.sub(r"[\s\-().]", "", m["number"]) if isinstance(m.get("number"), str) else ""
+        if CALLER_RX.match(number):
+            out["number"] = number
+        elif m.get("hidden") is True:
+            out["hidden"] = True
+        out["quiet"] = m.get("quiet") is True
+    return out
+
+
 def check_command(cmd: str, args: dict | None) -> dict:
     spec = COMMANDS.get(cmd)
     if spec is None:
@@ -141,6 +176,7 @@ class PhoneConn:
         self.last_msg = time.time()
         self.pending: dict[str, asyncio.Future] = {}
         self.app_version = ""
+        self.call: dict = {"state": "idle"}  # see clean_call; "waiting": it rings while another call is on
 
 
 class PhoneHub:
@@ -149,6 +185,8 @@ class PhoneHub:
         self.conns: dict[str, PhoneConn] = {}  # device id -> live connection
         self.history: collections.deque = collections.deque(maxlen=HISTORY)
         self.last_seen: dict[str, dict] = {}  # device id -> last info, kept after a disconnect
+        # called in the event loop when the phone starts to ring, a call starts, or it is over (announce.py)
+        self.on_call: Callable[[PhoneConn], None] | None = None
 
     # -- settings -------------------------------------------------------------------
     @property
@@ -183,6 +221,7 @@ class PhoneHub:
                 del self.conns[device["id"]]
                 self.last_seen[device["id"]] = {"name": device.get("name"), "info": conn.info, "at": time.time()}
                 self._log("disconnected", "", "ok", device=device)
+            self._call_changed(conn, {"state": "idle"})
             for f in conn.pending.values():
                 if not f.done():
                     f.set_exception(PhoneError("the phone disconnected", "phone_offline"))
@@ -203,6 +242,9 @@ class PhoneHub:
                 conn.app_version = _text(m.get("app_version", ""), 20)
         elif kind == "apps":
             conn.apps = clean_apps(m.get("apps"))
+        elif kind == "call":
+            if (call := clean_call(m)) is not None:
+                self._call_changed(conn, call)
         elif kind == "result":
             f = conn.pending.pop(str(m.get("id", "")), None)
             if f is None or f.done():
@@ -215,6 +257,19 @@ class PhoneHub:
                 f.set_exception(PhoneError(_text(m.get("error", "the phone could not do that"), 200),
                                            "phone_" + code if code and not code.startswith("phone_") else
                                            (code or "phone_failed")))
+
+    def _call_changed(self, conn: PhoneConn, call: dict) -> None:
+        prev, conn.call = conn.call, call
+        if call["state"] == "ringing":
+            call["waiting"] = prev["state"] == "active" or prev.get("waiting", False)
+        # the number can come a moment after the first ring: that is not a new call
+        if call["state"] != prev["state"] and self.on_call is not None:
+            self.on_call(conn)
+
+    def call_state(self) -> str:
+        """"ringing", "active" (a call is on, even if another one is waiting) or "idle", over every phone."""
+        states = {"active" if c.call.get("waiting") else c.call["state"] for c in self.conns.values()}
+        return next((s for s in CALL_STATES if s in states), "idle")
 
     # -- commands -------------------------------------------------------------------
     def phone(self, device_id: str | None = None) -> PhoneConn:

@@ -5,6 +5,9 @@ hub that checks each command like the real one (backend/phone/hub.check_command)
 """
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 
 from backend.actions import system
@@ -12,7 +15,7 @@ from backend.actions.phrases import phrase
 from backend.actions.router import RouteContext, route_rules
 from backend.actions.shopping import STORES, register_shop_actions, restaurant_first, search_url, shop_intent
 from backend.memory.store import Store
-from backend.phone.hub import PhoneError, check_command
+from backend.phone.hub import STORE_RX, PhoneError, check_command
 from backend.tools.registry import ToolRegistry
 
 
@@ -42,11 +45,17 @@ from backend.tools.registry import ToolRegistry
     ("biryani zomato se mangao", {"store": "zomato", "query": "biryani"}),
     ("zomato pe pizza order karo", {"store": "zomato", "query": "pizza"}),
     ("स्विगी से बिरयानी मंगाओ", {"store": "swiggy", "query": "बिरयानी"}),
+    ("Order brown bread on Zepto.", {"store": "zepto", "query": "brown bread"}),
+    ("zepto lo eggs kavali", {"store": "zepto", "query": "eggs"}),
+    ("జెప్టోలో పాలు ఆర్డర్ చేయి", {"store": "zepto", "query": "పాలు"}),
+    ("zepto se doodh mangao", {"store": "zepto", "query": "doodh"}),
+    ("ज़ेप्टो से दूध मंगाओ", {"store": "zepto", "query": "दूध"}),
     # the store with nothing to search: it opens
     ("Open Swiggy.", {"store": "swiggy", "query": ""}),
     ("order from swiggy", {"store": "swiggy", "query": ""}),
     ("open zomato on my phone", {"store": "zomato", "query": "", "device": "phone"}),
     ("swiggy open cheyyi", {"store": "swiggy", "query": ""}),
+    ("open zepto", {"store": "zepto", "query": ""}),
 ])
 def test_shop_commands(text, args):
     it = route_rules(text, RouteContext())
@@ -76,6 +85,7 @@ def test_other_commands_are_unchanged():
 def test_search_links_come_from_the_fixed_list():
     assert search_url("swiggy", "chicken biryani") == "https://www.swiggy.com/search?query=chicken+biryani"
     assert search_url("blinkit", "milk") == "https://blinkit.com/s/?q=milk"
+    assert search_url("zepto", "brown bread") == "https://www.zeptonow.com/search?query=brown+bread"
     assert search_url("instamart", "eggs").startswith("https://www.swiggy.com/instamart/search?")
     assert search_url("zomato", "pizza") == "https://www.zomato.com/"  # no public search link
     assert search_url("swiggy", "") == "https://www.swiggy.com/"
@@ -104,8 +114,18 @@ def test_the_restaurant_goes_first(said, searched):
     assert restaurant_first(said) == searched
 
 
+def test_the_phone_app_lists_the_same_stores_and_links():
+    # the PC checks the store name (hub.STORE_RX); the phone builds the link from its own list (Shop.kt)
+    shop_kt = Path(__file__).resolve().parents[2] / "apps/android/app/src/main/java/ai/kocherla/companion/Shop.kt"
+    phone = {key: (None if search == "null" else search.strip('"'), web) for key, search, web in re.findall(
+        r'"(\w+)" to Store\(\s*"[\w.]+",\s*(null|"[^"]*"),\s*"([^"]*)"', shop_kt.read_text(encoding="utf-8"))}
+    assert phone == {key: (s.search, s.home) for key, s in STORES.items()}
+    assert all(STORE_RX.match(key) for key in STORES) and not STORE_RX.match("amazon")
+
+
 def test_the_phone_gets_only_a_store_and_words():
     assert check_command("shop", {"store": "swiggy", "query": "biryani"})
+    assert check_command("shop", {"store": "zepto", "query": "milk"})
     assert check_command("shop", {"store": "zomato"}) == {"store": "zomato"}
     for args in [{}, {"store": "amazon", "query": "x"}, {"store": "swiggy", "query": ""},
                  {"store": "swiggy", "query": "   "}, {"store": "swiggy", "query": "a\nb"},

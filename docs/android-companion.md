@@ -1,24 +1,28 @@
 # KOCHERLA Companion (Android)
 
-**Status: phase 1, experimental.** Tested with a simulated phone over the real encrypted
+**Status: phase 1 and the small additions of phase 4, experimental.** Tested with a simulated phone over the real encrypted
 connection (`tests/unit/test_phone.py`), and on one real phone (Samsung Galaxy A53 5G, Android 15,
 2026-12-31), with the PC on the phone's own hotspot:
 - pairing, wake, open app, battery and the admin lock worked;
 - unlock worked with Extend Unlock (the PC as a trusted Bluetooth device);
-- after the admin lock, unlock needed the PIN, which led to the side-key lock below.
+- after the admin lock, unlock needed the PIN, which led to the side-key lock below;
+- with app 0.6.0, by typed commands: the flashlight, music in Spotify (play, pause, next, previous),
+  an alarm (Android showed it as the next one), a timer, opening both lists, the side-key lock, and a
+  command to a locked phone that Extend Unlock opened.
 
-Not yet tested on the phone: the side-key lock (app 0.2.0), closing apps (0.3.0), volume,
-brightness, the dialer, calls and declining calls (0.4.0).
+Not yet tested on the phone: closing apps (0.3.0), volume, brightness, the dialer, calls and
+declining calls (0.4.0), answering calls and saying who is calling (0.6.0), and a locked phone that
+needs the PIN (0.6.0 keeps its PIN screen open; before, that screen could close at once).
 
-Store searches (0.5.0) were checked on the same phone on 2026-12-31 (see "Food and groceries").
-Not yet tested there: Zomato, a locked phone, a phone without the store's app, and the laptop's
-browser.
+Store searches (0.5.0, and Zepto in 0.5.1) were checked on the same phone on 2026-12-31 (see
+"Food and groceries"). Not yet tested there: Zomato, a locked phone, a phone without the store's
+app, and the laptop's browser.
 
 The Companion app lets KOCHERLA on your PC control your Android phone over your home Wi-Fi.
 KOCHERLA, its AI model and its voice keep running on the PC. The phone only runs the small
 app (`apps/android`, Kotlin, about 3 MB).
 
-## What works in phase 1
+## What you can say
 
 | Say (English / Telugu / Hindi) | What happens |
 |---|---|
@@ -33,7 +37,18 @@ app (`apps/android`, Kotlin, about 3 MB).
 | "open the dialer", "open calls on my phone", "dial 98765 43210" | Opens the Phone app's dialer, with the number typed in. Nothing is called |
 | "call Amma", "Amma ki call cheyyi", "papa ko call karo", "call 98765 43210" | Asks "Shall I call Amma on your phone?", and calls only after you say yes (see "Calls") |
 | "decline the call", "hang up", "call cut cheyyi", "कॉल काटो" | Declines a ringing call, or ends the call that is on |
+| "answer the call", "phone ettu", "कॉल उठाओ" | Answers the ringing call; you talk on the phone (see "When your phone rings") |
+| "who is calling?", "evaru call chestunnaru", "किसकी कॉल है" | Says who is calling. KOCHERLA also says it by itself when the phone rings aloud |
+| "announce calls", "stop announcing calls" | Turns saying who is calling on or off |
+| "play music on my phone", "phone lo paata aapu", "फ़ोन पर अगला गाना" | Plays (carries on), pauses, next or previous, in the phone's music or video app (see "Music and videos") |
+| "turn on the flashlight", "torch aapu", "टॉर्च जलाओ" | The phone's flashlight |
+| "set an alarm for 6:30 am on my phone", "ఫోన్‌లో ఉదయం ఆరున్నరకి అలారం పెట్టు" | A one-time alarm in the phone's own clock app (see "Alarms and timers") |
+| "set a 10 minute timer on my phone", "फ़ोन पर दस मिनट का टाइमर लगाओ" | A timer in the phone's own clock app |
+| "show the alarms on my phone", "turn off my phone alarm" | Opens the alarms (or timers) on the phone, where you change them |
 | "order biryani on Swiggy", "blinkit lo milk kavali", "स्विगी से बिरयानी मंगाओ" | Opens the store's app on a search for it. You add to the cart and pay yourself (see "Food and groceries") |
+
+Answering calls, saying who is calling, music, the flashlight, alarms and timers need Companion
+**0.6.0**. With an older app, KOCHERLA asks you to update it, and does not say who is calling.
 
 The **Mobile Companion** page on the PC shows:
 - the phone, with battery, network and screen state;
@@ -45,8 +60,7 @@ The **Mobile Companion** page on the PC shows:
 Every command is also written to the audit log (Tools & Permissions).
 
 Coming in later phases: notifications and replies (phase 2), reading the screen and multi-step
-commands (phase 3), answering calls, saying who is calling, media controls, flashlight and alarms
-(phase 4).
+commands (phase 3).
 
 ## How unlocking works (and what it does not do)
 
@@ -102,8 +116,8 @@ same words without the phone ("volume up") still change the PC.
   in KOCHERLA's own **Contacts** page, the same list WhatsApp messages use, and asks "Shall I call
   Amma on your phone?". A number said aloud works too ("call 98765 43210"; +91 is added to a
   10-digit number).
-- The app **does not read your phone's contacts or call log**. Only the number to call is sent to
-  the phone.
+- The app **does not read your phone's contacts or call history**. Only the number to call is sent
+  to the phone.
 - The phone must be unlocked, by Extend Unlock or your face. Otherwise KOCHERLA says the phone is
   locked, and nothing is called.
 - KOCHERLA says "Calling Amma" only once Android reports a call is on. A dual-SIM phone set to
@@ -114,12 +128,72 @@ same words without the phone ("volume up") still change the PC.
 - "Open the dialer" and "dial 98765 43210" only open the Phone app. You tap call yourself.
 
 Calls need the **Phone calls** permission (one Android prompt: make calls, see whether a call is
-ringing or on, and end calls).
+ringing or on, and answer or end calls).
+
+### When your phone rings
+
+- **KOCHERLA says who is calling, once:** "Amma is calling your phone." From then until the ringing
+  stops, call commands need no "Hey Kocherla": "answer it", "decline", "who is it", "leave it",
+  "ettu", "cut cheyyi", "उठाओ", "काट दो". Anything else is ignored meanwhile, because the microphone
+  may be hearing the ringtone. "Hey Kocherla, …" still works for every command.
+- **Names come from KOCHERLA's own Contacts page on the PC.** A number that is not saved there is
+  read out digit by digit. The app does not read the phone's contacts.
+- **It is silent when the phone is:** on vibrate, silent or Do Not Disturb, and for a second call
+  during a call. "Who is calling?" still answers. "Stop announcing calls" turns it off,
+  "announce calls" turns it on again.
+- **"Answer the call"** answers it, also on the lock screen, like the answer button there. **You talk
+  on the phone:** the call's sound does not go through the PC. While a call is on, KOCHERLA waits
+  for "Hey Kocherla" before every command, so your talk is not taken for commands.
+- **SIM calls only.** Android does not let other apps see or answer WhatsApp calls.
+- Two permissions: **Phone calls** (to see that it rings, and to answer), and **Say who is
+  calling**. Android calls the second one **"Call logs"** and has no smaller one for the number of
+  a ringing call. The app uses only that number, and never reads the call history. With "Phone calls"
+  alone, KOCHERLA says "Your phone is ringing."
+- **Privacy:** the number goes only to your PC, over the encrypted connection. The PC keeps it in
+  memory while the phone rings; it is not in the command history or the audit log. If you ask "who
+  is calling?", the answer is kept in the voice history like any other answer, unless you turned
+  that off.
+
+### Music and videos
+
+"Play music on my phone", "pause the music on my phone" and "next song on my phone" press the same
+keys as a headset, for the app that played last on the phone (Spotify, YouTube and so on).
+
+- Name the phone. "Pause" alone still controls the PC's music.
+- KOCHERLA says "Playing" or "Paused" only when Android reports it. Android does not say which song
+  plays, so after "next song" KOCHERLA only says that it asked.
+- **You cannot choose a song on the phone yet.** "Play Believer on my phone" is answered with that,
+  and nothing is played.
+- Some players do not start this way until you have played something in them once.
+- During a call nothing is sent, because phones also use these keys for calls.
+
+### Flashlight
+
+"Turn on the flashlight" needs no "on my phone": only the phone has one. The answer is what Android
+reports. It cannot change while the camera is open, and it goes off if the Companion app stops.
+
+### Alarms and timers
+
+- "Set an alarm for 6:30 am **on my phone**" uses the phone's own clock app, so it rings even when
+  the PC is off. Without "on my phone", the alarm is set on the PC, as before.
+- **Alarms ring once, within the next 24 hours.** Other days ("Monday") and repeating alarms ("every
+  day") are refused, never set for the wrong day: use the phone's clock app for them.
+- KOCHERLA says the time and the day back ("Alarm set for 6:30 AM tomorrow on your phone."), so a
+  time that was heard wrong is noticed. If it did not understand the whole time, it asks.
+- It says "set" only when Android reports that the phone's next alarm is at that time. If an earlier
+  alarm comes first, Android does not show the new one, and KOCHERLA says it could not check. The
+  earlier one can be another app's: Samsung's Find My Mobile keeps a hidden one of its own.
+- **Timers** cannot be checked: Android does not report them. KOCHERLA says that it asked the clock.
+- KOCHERLA cannot change, turn off or stop an alarm or a timer on the phone. "Turn off my phone
+  alarm" opens the list there for you.
+- The phone must be unlocked, by Extend Unlock or your face. Otherwise it shows its PIN screen, and
+  the alarm is set only if you unlock it then.
 
 ### Food and groceries
 
-"Order biryani on Swiggy", "get milk from Blinkit", "swiggy lo biryani order cheyyi", "zomato se
-pizza mangao", "on Instamart, find eggs": KOCHERLA opens the store on a search for what you said.
+"Order biryani on Swiggy", "get milk from Blinkit", "order bread on Zepto", "swiggy lo biryani order
+cheyyi", "zomato se pizza mangao", "on Instamart, find eggs": KOCHERLA opens the store on a search
+for what you said.
 
 - **KOCHERLA never adds to a cart, orders or pays.** You pick, add to the cart and pay in the app.
   When you choose UPI, the store's checkout opens PhonePe (or your other UPI app), and your
@@ -127,8 +201,8 @@ pizza mangao", "on Instamart, find eggs": KOCHERLA opens the store on a search f
 - **Where it opens.** On the phone when it is connected (the store apps and the UPI apps are
   there), otherwise in the laptop's browser. Say "on my phone" or "on my laptop" to choose.
 - **What opens on the phone:**
-  - the store's app on its search page, when the app takes the search link (Swiggy and Blinkit
-    do);
+  - the store's app on its search page, when the app takes the search link (Swiggy, Blinkit and
+    Zepto do);
   - for Instamart, the Swiggy app's Instamart tab: the app has no link for an Instamart search, so
     you type what you want there;
   - for Zomato, which has no public search link, the Zomato app. You type the dish there;
@@ -145,7 +219,7 @@ pizza mangao", "on Instamart, find eggs": KOCHERLA opens the store on a search f
 - If the phone is locked, it opens after Android's own unlock (Extend Unlock or your face), or
   once you unlock it yourself.
 - **Only a store name and the words go to the phone.** The app builds the link itself, from a
-  fixed list of four stores (`Shop.kt`), so the PC can never make the phone open a link of its own.
+  fixed list of five stores (`Shop.kt`), so the PC can never make the phone open a link of its own.
 - With Usage access, KOCHERLA checks that the store's app (or the browser) came to the front. It
   cannot check the search results inside the app.
 - **Checked on a real phone (2026-12-31):**
@@ -153,14 +227,17 @@ pizza mangao", "on Instamart, find eggs": KOCHERLA opens the store on a search f
     tool API, opened the Swiggy app on its results with Paradise Biryani first, and KOCHERLA saw
     the app in front. Saying it aloud has not been tested yet;
   - the Telugu-script and Hindi-script orders above, through the same path;
+  - "Order bread on Zepto.", through the same path, opened the Zepto app on its results for bread
+    (Companion 0.5.1). Telugu and Hindi words on Zepto are not tested yet;
   - the Blinkit search link and the Instamart tab, opened directly over USB.
-- The phone needs Companion **0.5.0**. An older app answers "update the Companion app".
+- The phone needs Companion **0.5.0**, or **0.5.1** for Zepto. An older app answers "update the
+  Companion app".
 
 **Ordering by voice is not built in:**
 - Swiggy has an official ordering service for assistants (Swiggy Builders Club), but it needs
   Swiggy's approval, and orders through it are capped at ₹1000.
 - Zomato's ordering service accepts only the apps it lists.
-- Blinkit has no public ordering service.
+- Blinkit and Zepto have no public ordering service.
 - Tapping through the store apps for you would break their terms, and would spend money on
   guessed taps, so it is not done either.
 
@@ -208,6 +285,9 @@ The APK is built on the PC at
 5. If Play Protect warns about an unknown app, tap **More details** → **Install anyway**. It is
    unknown to Google only because it is not from the Play Store.
 
+Updating works the same way. From 0.5.1, a paired app reconnects by itself after an update, as it
+does after a restart. Older versions reconnect once you open the app.
+
 ### 3. Pair
 1. On the PC: **Mobile Companion** → **Show pairing QR code**.
 2. On the phone: open **KOCHERLA Companion** → **Scan the PC's QR code**.
@@ -224,7 +304,8 @@ pretend to be your PC.
 | Notifications | Android shows "KOCHERLA Companion: Connected" while the app stays connected |
 | Display over other apps | Lets the app bring up the lock screen and open apps when you ask from the PC |
 | Usage access | Optional: lets KOCHERLA check which app is in front, for "close …" and to confirm "open …". App names and times only |
-| Phone calls | Optional: "call Amma" (after you say yes) and "decline the call". No contacts or call log are read |
+| Phone calls | Optional: "call Amma" (after you say yes), "answer the call" and "decline the call". No contacts are read |
+| Say who is calling | Optional: the caller's number while the phone rings. Android calls it "Call logs"; the call history is never read |
 | Modify system settings | Optional: "phone brightness 40". Settings → Modify system settings → KOCHERLA Companion → On |
 | Lock like the side key (accessibility) | "Lock my phone" without making the next unlock need the PIN. Lock only; see "Locking" |
 | Lock the screen (device admin) | Fallback for "lock my phone". This is its only admin power: no wiping, no reading |
@@ -275,14 +356,19 @@ A53 5G, Android 15.
 - **PC only.** The Mobile page's API (`/api/phone/*`) is refused from the network, so a paired
   phone cannot control KOCHERLA's phone settings.
 - **Fixed commands.** The app refuses anything not on this list:
-  - `status`, `wake`, `unlock`, `lock`, `list_apps` and `end_call`;
+  - `status`, `wake`, `unlock`, `lock`, `list_apps`, `answer_call` and `end_call`;
   - `open_app` and `close_app`, with a validated package name;
   - `volume` and `brightness`, with a whole number (0 to 100, or a change of -100 to 100);
   - `dial` and `call`, with a validated phone number. `call` is sent only after you say yes on
-    the PC.
-  - `shop`, with a store from a fixed list (Swiggy, Instamart, Zomato, Blinkit) and at most 80
-    characters of search words. The app builds the link itself.
-  - Nothing the phone sends is run: app names and device details are trimmed text.
+    the PC;
+  - `media` (play, pause, next, previous), `torch` (on, off) and `show_clock` (alarms, timers);
+  - `set_alarm`, with an hour and a minute, and `set_timer`, with 1 to 86,400 seconds;
+  - `shop`, with a store from a fixed list (Swiggy, Instamart, Zomato, Blinkit, Zepto) and at
+    most 80 characters of search words. The app builds the link itself.
+  - Nothing the phone sends is run: app names and device details are trimmed text, and a caller's
+    number is digits only.
+- **Never chosen by the AI model:** answering calls, saying who is calling, and turning that on or
+  off work only by the fixed voice rules.
 - **Stopping it:**
   - **Emergency disconnect** on the PC cuts the phone off at once and turns phone control off.
   - **Remove** (Mobile page, or Settings → iPad & phone) unpairs it; the app is disconnected
@@ -313,21 +399,30 @@ Libraries (both Apache-2.0):
 
 ## Tests
 
-- **PC side (`tests/unit/test_phone.py`, and `tests/unit/test_shopping.py` for store searches):**
+- **PC side (`tests/unit/test_phone*.py`, `test_spoken_times.py` for clock times as people say them,
+  and `test_shopping.py` for store searches):**
   - command and argument validation;
   - cleaning of what the phone reports;
   - voice commands in three languages, plus talk about phones that must stay conversation;
   - replies that never claim more than the phone said;
+  - the store list on the PC and in the app (`Shop.kt`) match;
   - a live run over the real HTTPS/WSS listener (on 127.0.0.1 only):
     - pairing, connecting, unlock with and without trust, opening, closing apps and locking;
     - volume, brightness and the dialer;
     - a call that is sent only after "yes", and declining and ending calls;
+    - a ringing phone: who is calling is said once, "answer it" answers, and the caller is in
+      neither the audit log nor the phone's history;
+    - music, the flashlight, alarms and timers, and an older app, which is asked to update;
     - a store search, sent as a store name and words only;
     - emergency disconnect (close code 4403) and removal (4401);
-    - browser devices refused.
+    - browser devices refused;
+  - while the phone rings: only call commands without the wake phrase, silence when the phone is
+    silent, and nothing taken from your talk on the phone (`test_phone_ringing.py`).
 - **App (`apps/android/app/src/test`):**
   - pairing-link checks (home addresses only, fingerprint required);
   - the brightness slider curve;
   - the store search links (words cannot change the link);
+  - what the PC is told about a call, from the two broadcasts Android sends for it;
+  - when an alarm counts as set;
   - the QR scanner's runtime libraries.
 - **Real phone:** see the status at the top.

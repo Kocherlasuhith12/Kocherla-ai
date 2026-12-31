@@ -4,8 +4,9 @@ KOCHERLA can act on the computer: play local music, control the volume, open and
 open YouTube or Spotify, set timers and alarms, and run routines. Commands work by voice or
 typed, in English, Telugu or Hindi, in native script, romanised, or mixed.
 
-Status on 2026-12-20: **Windows only**. Android automation, smart-home control and Spotify
-playback control through its API are not built yet (see [Not yet built](#not-yet-built)).
+Status on 2026-12-31: the actions work on **Windows**, and a paired Android phone can be controlled
+too ([Android phone](#android-phone), experimental). What is missing is under
+[Not yet built](#not-yet-built).
 
 ## How a command is handled
 
@@ -47,7 +48,7 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `web_search` | Looks something up: Google through SerpApi (your key), then Brave Search (your key), then Wikipedia + DuckDuckGo Instant Answers. Internet, off by default | no | (data) |
 | `news` | Reads the latest 5 headlines (top stories, or about a topic) in English, Telugu or Hindi, as published, with links in the chat. Google News RSS, or BBC News when Google cannot be reached. Internet, off by default | no | (data) |
 | `spotify_open` | Connected account: plays the song, artist, album, playlist or Liked Songs in the Spotify app. Not connected: opens Spotify search | no | Spotify reports that item playing (connected); Spotify or the browser is seen running (search) |
-| `shop_search` | "Order biryani on Swiggy", "blinkit lo milk kavali", "स्विगी से बिरयानी मंगाओ": opens Swiggy, Swiggy Instamart, Zomato or Blinkit on a search for it. A named restaurant goes first ("biryani from Paradise" searches "Paradise biryani"). Used on the paired phone when it is connected, otherwise in your browser; "on my phone" / "on my laptop" choose. Zomato has no public search link, so it opens Zomato and you type the dish. **It never adds to a cart, orders or pays**: you do that in the app, and its checkout opens your UPI app (PhonePe or another) for your fingerprint or UPI PIN. Full details: [android-companion.md](android-companion.md#food-and-groceries) | no | phone: with Usage access, the store's app (or the browser) is seen in front; the search results themselves cannot be checked. Browser: the default browser is seen running |
+| `shop_search` | "Order biryani on Swiggy", "blinkit lo milk kavali", "स्विगी से बिरयानी मंगाओ": opens Swiggy, Swiggy Instamart, Zomato, Blinkit or Zepto on a search for it. A named restaurant goes first ("biryani from Paradise" searches "Paradise biryani"). Used on the paired phone when it is connected, otherwise in your browser; "on my phone" / "on my laptop" choose. Zomato has no public search link, so it opens Zomato and you type the dish. **It never adds to a cart, orders or pays**: you do that in the app, and its checkout opens your UPI app (PhonePe or another) for your fingerprint or UPI PIN. Full details: [android-companion.md](android-companion.md#food-and-groceries) | no | phone: with Usage access, the store's app (or the browser) is seen in front; the search results themselves cannot be checked. Browser: the default browser is seen running |
 | `gmail_open` | Opens Gmail (`https://mail.google.com/mail/`) in your default browser, or in Chrome or Edge when you name it. It only opens the page: your browser keeps your own Google sign-in, and KOCHERLA never reads or sends mail | no | the browser is seen running; the reply says "Opened Gmail" only when a window whose title shows Gmail (or Google's sign-in page) appears. The title itself is not stored, because it can contain your email address |
 | `email_draft` (voice only) | "Send an email to my boss saying I'm sick" (also Telugu and Hindi). The local model writes the subject and body; the card shows them, editable, with the address from Contacts (or a box to type it). **Send** opens the draft in Gmail's compose window in your browser (`POST /api/email/compose`, mail.google.com links only), and you press Send there | no | KOCHERLA never sends mail and never says an email was sent. The audit log keeps the address only, not the subject or body |
 | `whatsapp_send` | Sends a WhatsApp message to a saved contact through your own WhatsApp Desktop app: opens the chat with the message typed in, then clicks WhatsApp's Send button | **yes, always** (the message is read back) | the message is seen in the chat's typing box before sending, and gone from it afterwards. Delivery (the ticks) cannot be checked |
@@ -90,7 +91,7 @@ not report whether that player reacted, so these are always `unverified`, and th
 | Volume | "volume up", "set volume to 40", "mute" | "సౌండ్ పెంచు", "వాల్యూమ్ యాభై పెట్టు", "sound penchu" | "आवाज़ बढ़ाओ", "वॉल्यूम 60 करो", "awaaz kam karo" |
 | YouTube | "play believer on youtube" | "యూట్యూబ్ లో బాహుబలి పాటలు పెట్టు", "youtube lo pushpa songs pettu" | "यूट्यूब पर भजन चलाओ", "youtube pe lofi chalao" |
 | Apps | "open notepad", "close the calculator" | "నోట్‌ప్యాడ్ ఓపెన్ చేయి", "vs code close cheyyi" | "नोटपैड खोलो", "chrome band karo" |
-| Timers | "set a timer for 5 minutes", "set an alarm for 6:30 am" | "ఐదు నిమిషాలు టైమర్ పెట్టు", "ఉదయం ఆరు గంటలకి అలారం పెట్టు" | "दस मिनट का टाइमर लगाओ", "सुबह 6 बजे का अलार्म लगाओ" |
+| Timers | "set a timer for 1 hour 30 minutes", "set an alarm for 6:30 am", "wake me up at half past six" | "ఐదు నిమిషాలు టైమర్ పెట్టు", "ఉదయం ఆరున్నరకి అలారం పెట్టు" | "दस मिनट का टाइमर लगाओ", "सुबह साढ़े छह बजे का अलार्म लगाओ" |
 | Routines | "good morning", "start coding mode" | "శుభోదయం", "కోడింగ్ మోడ్ ఆన్ చేయి" | "सुप्रभात", "coding mode chalu karo" |
 | Brightness | "set brightness to 70", "dim the screen" | "బ్రైట్‌నెస్ పెంచు", "brightness takkuva cheyyi" | "ब्राइटनेस कम करो", "brightness 50 karo" |
 | Tasks | "add buy milk to my tasks", "what are my tasks", "mark buy milk as done", "remove task 2" | "పాలు కొనాలి టాస్క్‌లో యాడ్ చేయి", "నా టాస్క్‌లు ఏంటి", "pani list lo milk add cheyyi", "buy milk task ayipoyindi" | "दूध लाना टास्क में जोड़ो", "मेरे टास्क क्या हैं", "task list mein doodh add karo" |
@@ -346,6 +347,14 @@ Android phone over the home Wi-Fi. Full guide: [android-companion.md](android-co
 | `phone_dialer` | Opens the dialer ("open the dialer", "open calls on my phone"), with a number typed in ("dial 98765 43210"). Does not call | no | with Usage access: the dialer is seen in front |
 | `phone_call` | "Call Amma", "Amma ki call cheyyi", "call 98765 43210": a contact from KOCHERLA's Contacts page, or a number said aloud. The phone must be unlocked by Android's own unlock. Needs Phone calls | **yes, always** ("Shall I call Amma (+91…) on your phone?") | Android reports a call is on |
 | `phone_end_call` | "Decline the call", "hang up", "call cut cheyyi", "कॉल काटो": declines a ringing call or ends the call that is on | no | the phone reports the ringing stopped or the call ended |
+| `phone_answer_call` | "Answer the call", "phone ettu", "कॉल उठाओ": answers the ringing call; you talk on the phone. Needs Phone calls. Rules only: never chosen by the LLM router | no | the phone reports the call is on |
+| `phone_who_calling` | "Who is calling?": the name from KOCHERLA's Contacts page, or the number. Needs Say who is calling. Rules only | no | (read-only; the caller is not written to the audit log) |
+| `phone_announce_calls` | "Announce calls", "stop announcing calls": whether KOCHERLA says who is calling when the phone rings aloud. Rules only | no | the saved setting |
+| `phone_media` | "Play music on my phone", "phone lo paata aapu", "फ़ोन पर अगला गाना": play (carry on), pause, next, previous, for the app that played last on the phone. A song cannot be chosen yet | no | Android reports that something plays, or nothing does. Next and previous: not verified, and the reply says it asked |
+| `phone_flashlight` | "Turn on the flashlight", "torch aapu", "टॉर्च जलाओ" | no | the state Android reports |
+| `phone_alarm` | "Set an alarm for 6:30 am on my phone": a one-time alarm within 24 hours, in the phone's clock app. Other days are refused | no | Android reports the phone's next alarm at that time; with an earlier alarm first, the reply says it could not check |
+| `phone_timer` | "Set a 10 minute timer on my phone", in the phone's clock app | no | not verified: Android does not report timers, and the reply says it asked |
+| `phone_clock` | "Show the alarms on my phone"; also "turn off my phone alarm", because KOCHERLA cannot change the phone's alarms and opens them for you | no | with Usage access: the clock is seen in front |
 
 The phone accepts only this fixed list, with validated arguments.
 
@@ -439,9 +448,9 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.
 * Home Assistant / smart home.
-* Android phone: notifications and replies, reading the phone's screen, calls, media, volume,
-  flashlight and alarms (phases 2 to 4 of the Companion app). Phase 1 is built: see
-  "Android phone" above.
+* Android phone: notifications and replies, and reading the phone's screen (phases 2 and 3 of the
+  Companion app); choosing a song on the phone; repeating alarms and alarms for other days. What is
+  built: see "Android phone" above.
 * Known limit: music playing loudly near the microphone can trigger the wake-word check
   often, which uses CPU. Ducking lowers it only while KOCHERLA is listening or speaking.
 * Music: playlists can't be reordered, no Most played view, no gapless playback, and the Windows

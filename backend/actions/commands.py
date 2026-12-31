@@ -6,7 +6,6 @@ missed command falls through to the LLM router or to conversation, but a wrong a
 """
 from __future__ import annotations
 
-import datetime as dt
 import re
 
 from ..voice.intents import Intent
@@ -17,23 +16,28 @@ _NUM = {
     "zero": 0, "one": 1, "a": 1, "an": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
     "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20, "thirty": 30,
     "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100,
+    "thirteen": 13, "fourteen": 14, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
     # Telugu (script)
     "సున్నా": 0, "ఒకటి": 1, "ఒక": 1, "రెండు": 2, "మూడు": 3, "నాలుగు": 4, "ఐదు": 5, "అయిదు": 5, "ఆరు": 6,
     "ఏడు": 7, "ఎనిమిది": 8, "తొమ్మిది": 9, "పది": 10, "పదకొండు": 11, "పన్నెండు": 12, "పదిహేను": 15,
     "ఇరవై": 20, "ముప్పై": 30, "నలభై": 40, "యాభై": 50, "అరవై": 60, "డెబ్బై": 70, "ఎనభై": 80, "తొంభై": 90,
-    "వంద": 100,
+    "వంద": 100, "పదమూడు": 13, "పద్నాలుగు": 14, "పదహారు": 16, "పదిహేడు": 17, "పద్దెనిమిది": 18, "పంతొమ్మిది": 19,
+    "పందొమ్మిది": 19,
     # Telugu (romanised)
     "okati": 1, "oka": 1, "rendu": 2, "moodu": 3, "mudu": 3, "nalugu": 4, "aidu": 5, "ayidu": 5, "aaru": 6,
     "yedu": 7, "edu": 7, "enimidi": 8, "tommidi": 9, "padi": 10, "padihenu": 15, "iravai": 20, "muppai": 30,
     "nalabhai": 40, "yabhai": 50, "aravai": 60, "debbai": 70, "enabhai": 80, "tombhai": 90, "vanda": 100,
+    "padakondu": 11, "pannendu": 12,
     # Hindi (script)
     "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9,
     "दस": 10, "बारह": 12, "पंद्रह": 15, "बीस": 20, "पच्चीस": 25, "तीस": 30, "चालीस": 40, "पैंतालीस": 45,
     "पचास": 50, "साठ": 60, "सत्तर": 70, "पचहत्तर": 75, "अस्सी": 80, "नब्बे": 90, "सौ": 100,
+    "ग्यारह": 11, "तेरह": 13, "चौदह": 14, "सोलह": 16, "सत्रह": 17, "अठारह": 18, "उन्नीस": 19, "पैंतीस": 35, "पचपन": 55,
     # Hindi (romanised)
     "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "saat": 7,
     "aath": 8, "nau": 9, "das": 10, "pandrah": 15, "bees": 20, "pachees": 25, "tees": 30, "chalis": 40,
     "pachas": 50, "pachaas": 50, "saath": 60, "sattar": 70, "assi": 80, "nabbe": 90, "sau": 100,
+    "gyarah": 11, "barah": 12, "baarah": 12, "paintees": 35, "paintalis": 45, "pachpan": 55,
 }
 _TENS = {20, 30, 40, 50, 60, 70, 80, 90}
 _HALF = re.compile(r"\b(half an hour|half hour|ara ganta|aadha ghanta|adha ghanta)\b|అర\s*గంట|आधा\s*घंटा", re.I)
@@ -302,8 +306,10 @@ TIMER_N = r"(?:timer|టైమర్|टाइमर)"
 UNIT = (r"(?P<u>sec(?:ond)?s?|min(?:ute)?s?|hours?|hrs?|nimishalu|nimishala|nimisham|minute|ganta|gantalu|gantala|"
         r"ghante|ghanta|సెకన్లు|సెకన్ల|సెకండ్లు|నిమిషాలు|నిమిషాల|నిమిషం|గంటలు|గంటల|గంట|सेकंड|मिनट|घंटे|घंटा)")
 ALARM_N = r"(?:alarm|wake me up|wake me|అలారం|అలారమ్|अलार्म)"
-AM_W = r"(?:am|a\.m\.|morning|udayam|subah|ఉదయం|తెల్లవారుజాము|सुबह)"
-PM_W = r"(?:pm|p\.m\.|evening|night|afternoon|sayantram|ratri|shaam|raat|dopahar|సాయంత్రం|రాత్రి|మధ్యాహ్నం|शाम|रात|दोपहर)"
+# (?<![a-z]) ... (?![a-z]): the "am" of "Amma" is not a time of day
+AM_W = r"(?<![a-z])(?:am|a\.m\.|morning|udayam|subah|ఉదయం|తెల్లవారుజాము|सुबह)(?![a-z])"
+PM_W = (r"(?<![a-z])(?:pm|p\.m\.|evening|night|tonight|afternoon|sayantram|ratri|shaam|raat|dopahar|సాయంత్రం|రాత్రి|"
+        r"మధ్యాహ్నం|शाम|रात|दोपहर)(?![a-z])")
 
 
 def _unit_minutes(u: str) -> float:
@@ -316,26 +322,11 @@ def _unit_minutes(u: str) -> float:
 
 
 def _alarm_time(text: str) -> str | None:
-    m = re.search(r"(\d{1,2})(?:[:.](\d{2}))?", text)
-    if m:
-        h, mi = int(m.group(1)), int(m.group(2) or 0)
-    else:
-        n = find_number(text)
-        if n is None:
-            return None
-        h, mi = int(n), 0
-    if h > 23 or mi > 59:
-        return None
-    if re.search(PM_W, text, re.I) and h < 12:
-        h += 12
-    elif re.search(AM_W, text, re.I) and h == 12:
-        h = 0
-    elif not re.search(AM_W, text, re.I) and h <= 12:
-        # no am/pm: the next time this hour comes round
-        now = dt.datetime.now()
-        if (h, mi) <= (now.hour, now.minute) and (h + 12, mi) > (now.hour, now.minute) and h + 12 < 24:
-            h += 12
-    return f"{h:02d}:{mi:02d}"
+    """"HH:MM" for the time a command names: "6", "half past six", "ఆరున్నరకి", "in 20 minutes" (times.py)."""
+    from .times import clock_time
+
+    got = clock_time(text)
+    return got.at if got else None
 
 
 def _app_in(text: str) -> str | None:
@@ -564,6 +555,10 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
     if not t or len(t) > 200:
         return None
     low = t.lower()
+    from ..phone.intents import on_phone
+
+    # "... on my phone": never this PC's music, alarms or timers, even when no phone rule understood it
+    here = not on_phone(t)
 
     # Spotify, with a connected account: what's playing, shuffle, like
     if re.search(SP_N, t, re.I) and len(t.split()) <= 10:
@@ -586,7 +581,7 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
     # Music Hub: favourites, playlists, downloads, shuffle/repeat, music volume (backend/music/intents.py)
     from ..music.intents import music_intent
 
-    if it := music_intent(t, player_active):
+    if here and (it := music_intent(t, player_active)):
         return it
 
     # media controls (short, whole-utterance commands)
@@ -600,7 +595,8 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
         return Intent("tool", "media_control", {"action": "previous"})
     if STATUS.match(t):
         return Intent("tool", "media_status")
-    if re.search(MUSIC_N, t, re.I) and STOP_MUSIC.search(t) and len(t.split()) <= 6 and not re.search(PLAY_V, t, re.I):
+    if (here and re.search(MUSIC_N, t, re.I) and STOP_MUSIC.search(t) and len(t.split()) <= 6
+            and not re.search(PLAY_V, t, re.I)):
         return Intent("tool", "media_control", {"action": "stop"})
 
     # volume
@@ -694,8 +690,15 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
         if app:
             return Intent("tool", "close_app", {"app": app})
 
+    if not here:
+        return None
+
     # timers and alarms
     if re.search(TIMER_N, t, re.I) and not QUESTION.search(t):
+        from .times import length_minutes
+
+        if (said := length_minutes(t)) and said[0] <= 24 * 60:  # "1 hour 30 minutes", "రెండున్నర గంటలు"
+            return Intent("tool", "set_timer", {"minutes": round(said[0], 3)})
         if _HALF.search(t):
             return Intent("tool", "set_timer", {"minutes": 30.0})
         m = re.search(UNIT, t, re.I)

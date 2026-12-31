@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.WindowManager
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
@@ -48,6 +49,16 @@ class UnlockActivity : Activity() {
             openThenFinish(pkg)
             return
         }
+        ask(km, id, pkg, again = true)
+    }
+
+    /**
+     * Ask Android to dismiss the lock screen. If the display was on already, the lock screen notices only
+     * now that this invisible screen covers it, and closes the PIN screen it has just opened (seen on a
+     * Galaxy A53, Android 15). That "cancelled" comes at once, so ask once more; a later one is the user's.
+     */
+    private fun ask(km: KeyguardManager, id: String?, pkg: String?, again: Boolean) {
+        val asked = SystemClock.elapsedRealtime()
         km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() {
                 report(id, "unlocked")
@@ -55,6 +66,10 @@ class UnlockActivity : Activity() {
             }
 
             override fun onDismissCancelled() {
+                if (again && SystemClock.elapsedRealtime() - asked < 1000) {
+                    Handler(Looper.getMainLooper()).postDelayed({ if (!isFinishing) ask(km, id, pkg, again = false) }, 300)
+                    return
+                }
                 report(id, "cancelled")
                 finish()
             }

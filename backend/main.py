@@ -24,6 +24,7 @@ from .api import lan_api, openai_api, phone_api, rest, spotify_api, tool_server,
 from .config import get_settings
 from .lan.server import LanServer
 from .multilingual.detect import detect_language
+from .phone.announce import CallAnnouncer
 from .security.guard import LocalGuard
 from .services import build_services
 from .voice.templates import say
@@ -136,6 +137,8 @@ async def lifespan(app: FastAPI):
     services = build_services(settings)
     app.state.services = services
     tool_server.app.state.services = services
+    if services.phone is not None:  # "Amma is calling your phone"
+        services.phone.on_call = CallAnnouncer(services).on_call
     tasks = [asyncio.create_task(_reminder_loop(app)), asyncio.create_task(_idle_unload_loop(app))]
     app.state.llama = None
     if settings.llamacpp_managed and not os.environ.get("PYTEST_CURRENT_TEST"):

@@ -24,18 +24,24 @@
     <!-- Only for scanning the pairing QR code; a link can be entered instead. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Optional "Phone calls" (one Android prompt): call a number after you say yes on the PC, see
-         whether a call is ringing or on, and decline or end it. No contacts or call log are read. -->
+         whether a call is ringing or on, and answer, decline or end it. No contacts are read. -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <!-- Optional "Say who is calling" (Android calls it "Call logs"): without it Android leaves the
+         caller's number out when the phone rings. The number goes only to the user's own PC, and the
+         call log itself is never read. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <!-- Ask the phone's clock app for an alarm or a timer (Android shows no prompt for this). -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- Optional "Modify system settings" (granted in Settings): change the screen brightness. -->
     <uses-permission
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
-    <!-- See the apps that have a launcher icon (to open them by name), and the web browsers (to
-         check that a store's website came up); no access to their data. -->
+    <!-- See the apps that have a launcher icon (to open them by name), the web browsers (to check that a
+         store's website came up) and the clock app (for alarms and timers); no access to their data. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -45,6 +51,18 @@
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_TIMERS" />
         </intent>
     </queries>
 
@@ -121,6 +139,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
     </application>
