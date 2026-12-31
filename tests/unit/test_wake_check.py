@@ -23,7 +23,8 @@ def session(heard: dict[str, str], gate: asyncio.Event | None = None):
             await gate.wait()
         return types.SimpleNamespace(text=heard.get(model, ""), processing_s=0.1)
 
-    s.s = types.SimpleNamespace(stt=types.SimpleNamespace(available=lambda m: True, transcribe=transcribe))
+    s.s = types.SimpleNamespace(stt=types.SimpleNamespace(available=lambda m: True, transcribe=transcribe),
+                              settings=types.SimpleNamespace(address_user=""))
 
     async def emit(kind, **kw):
         s.events.append((kind, kw))

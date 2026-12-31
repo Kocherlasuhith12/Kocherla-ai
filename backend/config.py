@@ -124,6 +124,9 @@ class Settings(BaseSettings):
     serpapi_monthly_limit: int = 250
     brave_monthly_limit: int = 900
 
+    # --- how KOCHERLA speaks to the user --------------------------------------
+    address_user: str = "sir"  # what English replies call the user ("madam", ...); "" = nothing
+
     # --- privacy -----------------------------------------------------------
     memory_enabled: bool = True
 

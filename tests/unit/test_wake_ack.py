@@ -19,7 +19,8 @@ def session(wake_sound: bool):
     async def transcribe(audio, model, language=None, initial_prompt=None):
         return types.SimpleNamespace(text="Hey Kocherla.", processing_s=0.1)
 
-    s.s = types.SimpleNamespace(stt=types.SimpleNamespace(available=lambda m: True, transcribe=transcribe))
+    s.s = types.SimpleNamespace(stt=types.SimpleNamespace(available=lambda m: True, transcribe=transcribe),
+                              settings=types.SimpleNamespace(address_user=""))
 
     async def emit(kind, **kw):
         s.events.append((kind, kw))

@@ -10,6 +10,7 @@ import types
 import numpy as np
 import pytest
 
+from backend.actions.router import route_rules
 from backend.config import Settings
 from backend.memory.store import Store
 from backend.phone import announce
@@ -155,8 +156,8 @@ def test_the_caller_is_said_once_and_answer_it_needs_no_wake_phrase(home):
         home.phone("ringing")  # Android's first message has no number yet
         home.phone("ringing", number=NUMBER)
         await home.done()
-        assert home.voice.said == ["Amma is calling your phone."]
-        assert kinds(a, "notice")[0]["message"] == "Amma is calling your phone." and a.state == "speaking"
+        assert home.voice.said == ["Amma is calling your phone, sir."]
+        assert kinds(a, "notice")[0]["message"] == "Amma is calling your phone, sir." and a.state == "speaking"
         await played(a)
         assert a.state == "listening" and a.ring_window
         a.listen_deadline = time.monotonic() - 60  # a phone rings longer than a follow-up window lasts
@@ -173,7 +174,7 @@ def test_a_number_that_comes_after_the_announcement_is_not_a_new_call(home):
         a = home.page()
         home.phone("ringing")
         await home.done()
-        assert home.voice.said == ["Your phone is ringing."]
+        assert home.voice.said == ["Your phone is ringing, sir."]
         await played(a)  # KOCHERLA is free again, and still does not repeat itself
         home.phone("ringing", number=NUMBER)
         await asyncio.sleep(0.05)
@@ -288,7 +289,7 @@ def test_what_the_user_begins_meanwhile_goes_first(home):
         assert a.handled == ["open notepad"]
         a.state = "listening"  # it was answered, and the phone still rings: now the caller is said
         await home.done()
-        assert [m["text"] for m in kinds(a, "audio_meta")] == ["Amma is calling your phone."] and a.ring_window
+        assert [m["text"] for m in kinds(a, "audio_meta")] == ["Amma is calling your phone, sir."] and a.ring_window
 
     asyncio.run(go())
 
@@ -377,7 +378,7 @@ def test_it_waits_for_a_quiet_moment(home):
         assert home.voice.said == []
         a.ep.active = False
         await home.done()
-        assert home.voice.said == ["Amma is calling your phone."]
+        assert home.voice.said == ["Amma is calling your phone, sir."]
 
     asyncio.run(go())
 
@@ -469,6 +470,88 @@ def test_a_lost_connection_ends_the_ringing(home):
 
 
 # -- replies about calls ---------------------------------------------------------------------------
+
+
+# -- "end the call" without the wake phrase, while a call rings or is on ------------------------
+
+def listens(home, page, *texts):
+    """What the light wake-check model writes for the next things said."""
+    texts = list(texts)
+
+    async def transcribe(audio, model, language=None, initial_prompt=None):
+        page.models.append(model)
+        return types.SimpleNamespace(text=texts.pop(0), processing_s=0.1)
+
+    page.models = []
+    home.s.stt = types.SimpleNamespace(available=lambda m: True, transcribe=transcribe)
+
+
+async def says(page, seconds=1.0):
+    page.turn_task = None
+    await page._check_wake(np.zeros(int(seconds * SR), dtype=np.float32))
+    if page.turn_task is not None:
+        await page.turn_task
+
+
+def test_a_call_that_is_on_is_ended_without_the_wake_phrase(home):
+    async def go():
+        a = home.page()
+        home.phone("active")
+        await home.done()
+        listens(home, a, "Okay, I will call you later.", "In the call.", "Cut it.")
+        await says(a)  # talk to the person on the phone
+        assert a.handled == [] and a.state == "idle" and not kinds(a, "transcript")
+        await says(a)  # how the model writes "End the call."
+        assert a.handled == ["In the call."] and route_rules("In the call.", a._route_ctx()).tool == "phone_end_call"
+        assert kinds(a, "transcript")[0]["typed"] is False
+        a.state = "idle"
+        await says(a)  # "it" may be anything in talk on the phone
+        assert len(a.handled) == 1 and a.models == ["base"] * 3  # the main model was never needed
+
+    asyncio.run(go())
+
+
+def test_the_same_words_do_nothing_without_a_call(home):
+    async def go():
+        a = home.page()
+        listens(home, a, "End the call.", "In the call.")
+        await says(a)
+        await says(a)
+        assert a.handled == [] and a.state == "idle"
+        # the other person hung up while it was being heard: nothing is left to end, and nothing is said
+        await a._turn(None, heard="In the call.")
+        assert a.handled == [] and a.state == "idle" and home.voice.said == []
+
+    asyncio.run(go())
+
+
+def test_a_ringing_call_that_was_not_announced_takes_call_commands(home):
+    async def go():
+        a = home.page()
+        home.phone("ringing", quiet=True)  # the phone is silent, so KOCHERLA is too
+        assert not a.ring_window
+        listens(home, a, "Yes.", "Decline the call.", "Answer the call.")
+        for _ in range(3):
+            a.state = "idle"
+            await says(a)
+        assert a.handled == ["Decline the call.", "Answer the call."]
+
+    asyncio.run(go())
+
+
+def test_long_talk_and_a_busy_page_are_left_alone(home):
+    async def go():
+        a = home.page()
+        home.phone("active")
+        await home.done()
+        listens(home, a, "End the call.", "End the call.")
+        await says(a, seconds=6)  # only its first seconds were heard: more was said than these words
+        a.state = "speaking"
+        await says(a)
+        assert a.handled == []
+
+    asyncio.run(go())
+
 
 def test_answers_about_calls():
     def ph(tool, lang="en", status="ok", **r):

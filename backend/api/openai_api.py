@@ -69,7 +69,8 @@ async def chat_completions(request: Request):
     det = detect_language(last_user, previous=previous)
     lang, style = resolve_response_language(det)
     memories = s.store.steady_memories() if s.memory_enabled else []
-    system = build_system_prompt(lang, style, voice=False, memories=memories)
+    system = build_system_prompt(lang, style, voice=False, memories=memories,
+                                 address=s.settings.address_user)
     # What only this question needs goes with it, so the engine reads the start of the chat only once.
     if raw and raw[-1].role == "user":
         more = s.store.matching_memories(last_user, memories) if s.memory_enabled else []

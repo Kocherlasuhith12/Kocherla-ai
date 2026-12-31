@@ -35,7 +35,7 @@ import numpy as np
 from ..inference.base import ChatMessage, GenerationOptions, InferenceError
 from ..multilingual.detect import detect_language
 from ..multilingual.policy import (build_system_prompt, memory_block, question_with, resolve_response_language,
-                                   time_note)
+                                   time_note, with_address)
 from ..services import Services
 from ..speech.segmenter import SentenceSegmenter, ends_sentence
 from ..speech.stt.whisper_stt import STTUnavailable, Transcript
@@ -50,6 +50,7 @@ from ..actions.autosearch import auto_search_query, followup_query, is_search_fo
 from ..actions.phrases import confirm_summary, native_search_result, search_phrase, spoken_source
 from ..actions.phrases import phrase as action_phrase
 from ..actions.router import RouteContext, route, route_rules
+from ..phone.intents import call_command
 from ..tools.registry import ToolError
 from .intents import Intent, parse_intent
 from .templates import say
@@ -169,7 +170,8 @@ def voice_instructions(services: Services, lang: str) -> ChatMessage:
     """The start of every voice prompt in a language. It stays the same until the memories or the part of
     the day change, so the engine reads it once (see VoiceSession._prime and main._prime_voice)."""
     memories = services.store.steady_memories() if services.memory_enabled else []
-    return ChatMessage("system", build_system_prompt(lang, "native", voice=True, memories=memories))
+    return ChatMessage("system", build_system_prompt(lang, "native", voice=True, memories=memories,
+                                                     address=services.settings.address_user))
 
 
 def trim_history(history: list[ChatMessage]) -> None:
@@ -390,6 +392,17 @@ class VoiceSession:
             await self.emit("error", where="wake", message=str(e))
             return
         m = match_wake(tr.text)
+        call = self._phone_call()
+        if not m.matched and call != "idle" and len(audio) <= len(head) and call_command(tr.text, call == "ringing"):
+            # A call rings or is on: "end the call" needs no wake phrase. Everything else that is said is
+            # left alone, because the user is talking on the phone.
+            await self.emit("wake_check", heard=tr.text, matched=False, score=m.score, processing_s=tr.processing_s,
+                            second_check=False)
+            if self.state == "idle":
+                log.info("call command taken without the wake phrase")  # what was heard is not logged
+                self.language = self._start_language()
+                self.turn_task = asyncio.create_task(self._turn(None, heard=tr.text))
+            return
         second = None
         if (not m.matched and m.near_miss and self.cfg.stt_model != self.cfg.wake_model
                 and self.s.stt.available(self.cfg.stt_model)):
@@ -428,7 +441,7 @@ class VoiceSession:
             await self.set_state("listening")
             # Stays in "speaking" while the acknowledgement plays; playback_done then
             # opens the listening window, so the mic does not hear the assistant itself.
-            await self._speak_short(say("listening", self.language), self.language)
+            await self._speak_short(self._address(say("listening", self.language), self.language), self.language)
 
     async def _wake_sound_timeout(self, wait_s: float = 4.0) -> None:
         """If the page never reports the intro finished (its tab closed, the sound failed), open
@@ -469,7 +482,7 @@ class VoiceSession:
         log.info("language %s by request", "unlocked" if want == "auto" else f"locked to {want}")
         await self.emit("transcript", text=heard, language={"language": self.language}, response_language=self.language,
                         style="native", typed=typed, language_lock=self.pinned)
-        text = say(key, self.language)
+        text = self._address(say(key, self.language), self.language)
         await self.emit("assistant_delta", text=text)
         before = self.audio_seq
         await self._speak_short(text, self.language)
@@ -480,7 +493,7 @@ class VoiceSession:
         """'Close KOCHERLA': say goodbye, then let the desktop app quit (the overlay sees quit_at)."""
         await self.emit("transcript", text=heard, language={"language": self.language},
                         response_language=self.language, style="native", typed=typed)
-        text = say("app_quit", self.language)
+        text = self._address(say("app_quit", self.language), self.language)
         await self.emit("assistant_delta", text=text)
         await self._speak_short(text, self.language)
         log.info("quit requested by voice")
@@ -493,7 +506,7 @@ class VoiceSession:
         self.greet_pending = False
         if self.state != "speaking":
             return  # interrupted meanwhile (Esc, push-to-talk, a typed message)
-        text = greeting(self.language)
+        text = self._address(greeting(self.language), self.language)
         await self.emit("greeting", text=text, language=self.language)
         before = self.audio_seq
         await self._speak_short(text, self.language)
@@ -621,7 +634,8 @@ class VoiceSession:
 
     async def _turn(self, audio: np.ndarray | None, typed: str | None = None, strip_wake: bool = False,
                     speech_s: float | None = None, can_hold: bool = True, ahead: asyncio.Task | None = None,
-                    quiet_s: float = 0.0) -> None:
+                    quiet_s: float = 0.0, heard: str | None = None) -> None:
+        """typed: a typed message; heard: words that the wake check has transcribed already."""
         turn = Turn(t_speech_end=time.perf_counter(), ahead=ahead)
         if quiet_s:
             turn.metrics["end_silence_s"] = round(quiet_s, 3)  # the silence that ended it; first_audio_s comes after
@@ -639,6 +653,11 @@ class VoiceSession:
         try:
             if typed is not None:
                 text, stt_lang = typed, None
+            elif heard is not None:
+                if self._phone_call() == "idle":  # the call it is about has just ended
+                    await self.set_state("idle")
+                    return
+                text, stt_lang = clean_transcript(heard), "en"
             else:
                 if audio is not None and len(audio) / SR < MIN_UTTERANCE_S:
                     await self.emit("notice", message="Ignored a very short sound.", ignored="too_short")
@@ -651,11 +670,11 @@ class VoiceSession:
                 text, stt_lang = await self._transcribe(audio, turn)
                 if text is None:
                     return
-                heard = text
+                raw = text
                 text = clean_transcript(text)
                 if not text or is_noise_phrase(text, speech_s):
                     # "[music]", "(fan noise)", or "Thanks for watching!" made up from background sound
-                    await self.emit("notice", message=f"Ignored background sound (“{heard.strip()}”).",
+                    await self.emit("notice", message=f"Ignored background sound (“{raw.strip()}”).",
                                     ignored="noise")
                     await again()
                     return
@@ -758,9 +777,10 @@ class VoiceSession:
 
     def _route_ctx(self) -> RouteContext:
         p = self.s.media.player if self.s.media else None
+        call = self._phone_call()
         return RouteContext(routines=self.s.devices.routines() if self.s.devices else [],
                             player_active=bool(p and p.active), player_paused=bool(p and p.state == "paused"),
-                            phone_ringing=self._phone_call() == "ringing")
+                            phone_ringing=call == "ringing", phone_active=call == "active")
 
     # -- a call on the paired phone ----------------------------------------------
     def _phone_call(self) -> str:
@@ -788,6 +808,7 @@ class VoiceSession:
     async def announce_call(self, text: str, lang: str) -> bool:
         """The phone rings: say who it is, then take "answer it" or "decline" without the wake phrase.
         False: the user began something while the sentence was being made, so nothing was said."""
+        text = self._address(text, lang)
         speech = await self._make_speech(text, lang)
         if not self.is_free():
             return False
@@ -1035,18 +1056,18 @@ class VoiceSession:
         if turn is not None:
             await self._reply_fixed(reply, lang, turn, text)
         else:
-            await self._speak_short(reply, lang)
+            await self._speak_short(self._address(reply, lang), lang)
 
     async def _resolve_confirmation(self, action_id: str | None, approve: bool, lang: str) -> None:
         if not action_id:
-            await self._speak_short(say("nothing_pending", lang), lang)
+            await self._speak_short(self._address(say("nothing_pending", lang), lang), lang)
             return
         multi = self.pending_multi if self.pending_multi and self.pending_multi["id"] == action_id else None
         if multi is not None:
             self.pending_multi = None
             if not approve:
                 self.s.store.audit("multi", {"steps": multi["steps"]}, "declined", "user declined", False, "voice")
-                await self._speak_short(say("declined", lang), lang)
+                await self._speak_short(self._address(say("declined", lang), lang), lang)
                 return
             await self._run_multi(multi["steps"], lang, None, "", confirmed=True)
             return
@@ -1059,10 +1080,15 @@ class VoiceSession:
             return
         await self.emit("tool", request={"action_id": action_id, "approve": approve}, result=res)
         phrase = say("declined", lang) if res["status"] == "declined" else self._tool_phrase(res.get("tool", ""), res, lang)
-        await self._speak_short(phrase, lang)
+        await self._speak_short(self._address(phrase, lang), lang)
 
     # -- replies -----------------------------------------------------------------
+    def _address(self, text: str, lang: str) -> str:
+        """"Ended the call." -> "Ended the call, sir." (Settings.address_user)"""
+        return with_address(text, lang, self.s.settings.address_user)
+
     async def _reply_fixed(self, text: str, lang: str, turn: Turn, user_text: str) -> None:
+        text = self._address(text, lang)
         await self.emit("assistant_delta", text=text)
         await self._speak_short(text, lang, turn)
         await self.emit("assistant_done", text=text, metrics=turn.metrics)

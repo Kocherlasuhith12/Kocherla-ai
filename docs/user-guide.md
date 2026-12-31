@@ -219,6 +219,13 @@ On the **Voice Assistant** page:
 | New conversation | starts a fresh conversation |
 | Male / Female | the voice for all three languages; saved for the next start |
 
+### What KOCHERLA calls you
+
+English replies call you **"sir"**: "Ended the call, sir." To change it, put
+`KOCHERLA_ADDRESS_USER=madam` in the `.env` file and start KOCHERLA again; an empty value turns it
+off. Telugu and Hindi replies do not use it yet. KOCHERLA is told never to call you by a name it
+picked up in the conversation, because that may be someone else's name or a misheard word.
+
 ### Male and female voices
 
 The **Male / Female** switch on the Voice Assistant page changes the voice for English, Telugu

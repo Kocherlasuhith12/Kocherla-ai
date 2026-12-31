@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 
 from backend.actions.router import RouteContext, route_rules
+from backend.phone.intents import call_command
 
 
 def T(tool, **args):
@@ -195,3 +196,36 @@ def test_a_command_that_names_the_phone_never_reaches_this_pcs_music_or_clock():
     for text in ["repeat this song on my phone", "phone lo playlist pettu", "play my gym playlist on my phone",
                  "set an alarm at 6 and 7 on my phone", "play something nice from the nineties on my phone"]:
         assert (got(text)[1] or "phone_").startswith("phone_"), text
+
+
+# While a call is on (or rings), the words are taken as the speech models write them (measured, see
+# intents._MISHEARD_END). "asked" = said to KOCHERLA, after the wake phrase or typed.
+@pytest.mark.parametrize("text", [
+    "End the call.", "And the call.", "In the call.", "Bend the call Bend the call Bend the call", "Bend the core.", "And this call.",
+    "In this call,", "And call.", "and Cole.", "Cut the coal.", "Head the call.", "Cut the call. Cut the call.", "Recheck the call.",
+    "Decline the call.", "Hang up.", "Please end the call.", "Okay, bye. End the call.", "Thank you, bye bye. In the call.",
+    "కాల్ కట్ చేయి", "कॉल काटो"])
+def test_the_call_is_ended_however_it_is_heard(text):
+    for ringing in (False, True):
+        assert call_command(text, ringing).tool == "phone_end_call"
+        assert got(text, phone_active=not ringing, phone_ringing=ringing) == END
+
+
+@pytest.mark.parametrize("text", ["And the call.", "In the call.", "Head the call.", "and Cole.", "Enter the call."])
+def test_misheard_words_mean_nothing_without_a_call(text):
+    assert got(text) == TALK
+
+
+@pytest.mark.parametrize("text", [
+    "Okay, I will call you later.", "I am in the call.", "And the call was good.", "In the hall.", "Call me.", "and call him tomorrow",
+    "the call", "Okay.", "Bye.", "In the coal mine", "I'll end the call now", "Did you cut the call?", "cut it", "end it", "no", "stop",
+    "on the call", "Enter the call.", "Answer the call.", "who is calling"])
+def test_talk_on_the_phone_never_ends_the_call(text):
+    assert call_command(text, ringing=False) is None
+
+
+def test_while_a_call_is_on_it_is_the_call():
+    assert got("cut it", phone_active=True) == got("yes, end it", phone_active=True) == END
+    assert got("open youtube", phone_active=True) == got("open youtube")
+    assert call_command("Enter the call.", True).tool == call_command("answer the call", True).tool == "phone_answer_call"
+    assert call_command("who is calling", True).tool == "phone_who_calling" and call_command("answer it", True) is None

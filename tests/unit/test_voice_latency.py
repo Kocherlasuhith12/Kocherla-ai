@@ -235,7 +235,8 @@ def test_voice_session_warms_at_most_once_per_window():
             return True
 
     s = vs_mod.VoiceSession.__new__(vs_mod.VoiceSession)
-    s.s = SimpleNamespace(router=Router(), settings=SimpleNamespace(warm_llm=True, voice_excluded_models=["qwen3:4b"]),
+    s.s = SimpleNamespace(router=Router(), settings=SimpleNamespace(warm_llm=True, address_user="sir",
+                                                                  voice_excluded_models=["qwen3:4b"]),
                           memory_enabled=False)
     s.cfg = vs_mod.VoiceConfig(model="qwen3:4b")
     s.warm_task, s._warmed_at, s.closed = None, -1e9, True

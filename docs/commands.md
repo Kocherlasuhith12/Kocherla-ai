@@ -1,0 +1,196 @@
+# All commands
+
+What you can say to KOCHERLA AI, in one place. Say "Hey Kocherla" first, or type the command in the
+Voice Assistant page. These are the English forms; most also work in Telugu and Hindi (examples in
+[actions.md](actions.md#example-commands), [android-companion.md](android-companion.md#what-you-can-say)
+and [music-hub.md](music-hub.md#voice-commands)).
+
+You don't need the exact words: small changes ("please", "can you") often work too. Anything that is
+not a command is answered by the AI model.
+
+**Asks first** means KOCHERLA asks, and does it only after you say "yes".
+
+## Phone: calls
+
+The phone must be paired and connected (Mobile Companion page), and "Phone calls" allowed in the
+Companion app.
+
+| Say | What happens |
+|---|---|
+| "call 98765 43210" | Calls that number. **Asks first** |
+| "call Amma" | Calls a person saved on the Contacts page. **Asks first** |
+| "dial 98765 43210" | Opens the dialer with the number typed in. You tap call |
+| "open the dialer" | Opens the Phone app |
+| "answer the call" | Answers the ringing call. You talk on the phone |
+| "decline the call", "end the call", "hang up" | Declines a ringing call, or ends the one that is on. No "Hey Kocherla" needed: say it on its own |
+| "who is calling?" | Says the caller's name or number. Needs "Say who is calling" in the Companion app |
+| "announce calls", "stop announcing calls" | Turns saying who is calling on or off |
+
+## Phone: everything else
+
+| Say | What happens |
+|---|---|
+| "unlock my phone" | Wakes it and asks Android to unlock. You may still need your PIN or face |
+| "lock my phone" | Locks it |
+| "wake up my phone" | Turns the screen on |
+| "what's my phone battery" | Battery and charging |
+| "open YouTube on my phone" | Opens an installed app |
+| "close YouTube on my phone" | Takes the app off the screen, like the Home button |
+| "phone volume up", "set phone volume to 50" | Phone volume |
+| "phone brightness 40", "reduce the brightness on my phone" | Phone brightness |
+| "play music on my phone", "pause the music on my phone", "next song on my phone" | Controls the music app that played last. You can't choose a song yet |
+| "turn on the flashlight", "turn off the flashlight" | Flashlight |
+| "set an alarm for 6:30 am on my phone" | Alarm in the phone's clock, within the next 24 hours |
+| "set a 10 minute timer on my phone" | Timer in the phone's clock |
+| "show the alarms on my phone" | Opens the phone's alarms |
+
+## Food and groceries
+
+Opens a search in the store's app on the phone, or in the laptop's browser when the phone is not
+connected. KOCHERLA never adds to the cart, orders or pays: you do that in the app.
+
+| Say | What happens |
+|---|---|
+| "order biryani on Swiggy" | Searches Swiggy |
+| "open Swiggy and order biryani from Paradise" | Searches Swiggy for that restaurant's dish |
+| "order pizza on Zomato" | Opens Zomato. You type the dish |
+| "get milk from Blinkit", "order bread on Zepto" | Searches the store |
+| "on Instamart, find eggs" | Opens Instamart |
+
+## Music on the laptop
+
+| Say | What happens |
+|---|---|
+| "play some music" | Plays your music folders, shuffled |
+| "play Arijit Singh songs", "play Telugu songs" | Plays by singer, song, album or language |
+| "pause", "resume music", "next song", "previous song" | Controls the music |
+| "stop" | Stops the music, or stops KOCHERLA talking |
+| "what song is this" | Says what is playing |
+| "music volume 40" | Changes only the music's volume |
+| "shuffle on", "repeat this song", "repeat off" | Shuffle and repeat |
+| "play my favourites" | Plays your favourites |
+| "create a gym playlist", "play gym playlist" | Playlists |
+| "add Naatu Naatu to the queue" | Adds to the queue |
+| "download the song Moonlight Sonata" | Downloads free, legal copies only. Turn on Downloads in Music → Settings |
+
+## YouTube and Spotify
+
+| Say | What happens |
+|---|---|
+| "open YouTube", "close YouTube" | Opens YouTube, or closes its tab |
+| "play Believer on YouTube" | Plays the top video (needs your free YouTube key; otherwise opens the search) |
+| "play Believer on Spotify" | Plays in the Spotify app (needs your account connected, and Premium) |
+| "play my liked songs on Spotify" | Plays your liked songs |
+| "what's playing on Spotify", "like this song on Spotify" | Spotify's current song |
+
+## Laptop: sound, screen and power
+
+| Say | What happens |
+|---|---|
+| "volume up", "volume down", "set volume to 40", "mute", "unmute" | Volume |
+| "set brightness to 70", "dim the screen" | Brightness |
+| "turn on dark mode", "turn off dark mode" | Windows dark mode |
+| "battery percentage" | Battery level |
+| "take a screenshot" | Saves a picture of the screen on this laptop |
+| "open Bluetooth settings", "open Wi-Fi settings" | Opens that Settings page |
+| "lock my laptop" | Locks the laptop |
+| "shut down my laptop", "restart my laptop in 10 minutes" | **Asks first** |
+| "put my laptop to sleep" | **Asks first** |
+| "cancel shutdown" | Cancels it |
+
+## Laptop: apps and windows
+
+You choose the apps KOCHERLA may open and close in Tools & Permissions.
+
+| Say | What happens |
+|---|---|
+| "open Notepad" | Opens an app |
+| "close Notepad" | Closes an app. **Asks first** |
+| "switch to Chrome" | Brings its window to the front |
+| "minimize Chrome", "maximize Chrome" | Changes that window |
+| "snap Chrome to the left" | Puts it on half of the screen |
+| "show desktop", "bring back my windows" | Hides or brings back all windows |
+| "which windows are open" | Lists the open windows |
+
+## Laptop: typing and keys
+
+| Say | What happens |
+|---|---|
+| "type hello, how are you" | Types into the window you were using |
+| "open Notepad and type hello" | Opens the app, then types |
+| "press enter", "press tab 3 times" | Presses a key |
+| "copy this", "paste it", "select all", "undo", "save this file" | Editing |
+| "new tab", "close this tab", "next tab", "refresh the page" | Browser tabs |
+| "scroll down", "scroll up", "zoom in", "zoom out" | Moving around a page |
+
+## Reading the screen
+
+| Say | What happens |
+|---|---|
+| "read this", "read the whole screen" | Reads the text aloud |
+| "what's on my screen?", "summarise this page" | Tells you in short |
+
+## Messages and email
+
+| Say | What happens |
+|---|---|
+| "send a WhatsApp to Amma: I'll be late" | Sends it from WhatsApp on the laptop, to a saved contact. **Asks first** |
+| "save Amma's number 98765 43210" | Saves a contact |
+| "send an email to my boss saying I'm sick" | Writes a draft. You press Send in Gmail |
+| "open Gmail", "open Gmail in Chrome" | Opens Gmail |
+
+## Timers, reminders, tasks and notes
+
+| Say | What happens |
+|---|---|
+| "set a timer for 10 minutes" | Timer |
+| "set an alarm for 6:30 am" | Alarm on the laptop |
+| "remind me to drink water in 20 minutes" | Reminder |
+| "what are my reminders" | Reads your reminders |
+| "add buy milk to my tasks" | Adds a task |
+| "what are my tasks" | Reads your tasks |
+| "mark buy milk as done" | Ticks it off |
+| "remove task 2" | Deletes a task. **Asks first** |
+| "take a note: the car is on level 2" | Saves a note |
+| "what are my notes" | Reads your notes |
+| "remember that my sister lives in Pune" | Remembers it for later answers |
+
+For reminders, say how long from now ("in 20 minutes"). Some clock times are misheard: "tomorrow at
+9 am" is set for today, and "six thirty" as 6:00.
+
+## Information
+
+Weather, news and web search use the internet. They are off until you turn them on in Tools &
+Permissions.
+
+| Say | What happens |
+|---|---|
+| "what time is it?", "what's the date" | Time and date |
+| "what is 25 * 4" | Calculator |
+| "what's the weather in Hyderabad", "will it rain tomorrow" | Weather |
+| "what's the news today", "cricket news" | News headlines |
+| "search the web for Chandrayaan 3" | Web search |
+
+## Routines
+
+| Say | What happens |
+|---|---|
+| "good morning" | Time, weather, tasks, news, then music |
+| "good night" | Stops the music and lowers the volume |
+| "coding mode" | Opens VS Code and plays lofi music |
+| "study mode" | Stops the music and starts a 25-minute timer |
+| "entertainment mode" | Raises the volume and opens YouTube |
+
+You can change these, or add your own, on the Routines page.
+
+## KOCHERLA itself
+
+| Say | What happens |
+|---|---|
+| "yes", "no" | Answers when KOCHERLA asks first |
+| "stop" | Stops it talking |
+| "speak in English", "speak in Telugu", "speak in Hindi" | Changes the language |
+| "auto language" | Follows the language you speak |
+| "close Kocherla" | Closes the app |
+
+Two commands can be joined with "and": "set volume to 30 and play some music".

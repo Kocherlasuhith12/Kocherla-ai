@@ -85,7 +85,7 @@ def test_voice_ws_handshake_and_text_turn_without_models(app_client):
                 break
         kinds = [e["type"] for e in events]
         assert "transcript" in kinds and "tool" in kinds
-        assert next(e for e in events if e["type"] == "assistant_done")["text"] == "12 * 12 equals 144."
+        assert next(e for e in events if e["type"] == "assistant_done")["text"] == "12 * 12 equals 144, sir."
         # no voice installed in the temp dir -> honest text-only notice, no fake audio
         assert any(e["type"] == "notice" for e in events)
 

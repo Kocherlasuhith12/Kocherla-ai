@@ -3,7 +3,8 @@
 Every command names the phone ("phone", "mobile", ఫోన్, మొబైల్, फ़ोन, मोबाइल), so "lock the screen"
 still locks the PC and "open Instagram" still opens it on the PC. Calls and the flashlight are the
 exception: only the phone has them, so "call Amma", "answer the call" and "turn on the torch" need
-no phone word. While a call rings, "answer", "cut it" and "who is it" are enough (ringing_intent).
+no phone word. While a call rings, "answer", "cut it" and "who is it" are enough (ringing_intent), and
+while one is on, "cut it" (active_call_intent); then call_command knows how such words are misheard.
 Patterns match the whole utterance, so talk about phones ("my phone fell yesterday") stays
 conversation.
 """
@@ -185,6 +186,20 @@ RING_LEAVE = [_rx(rf"(?:don'?t|do\s+not)\s+(?:answer|pick|take|attend|lift|accep
               _rx(r"(?:leave|ignore)\s+(?:it|this|that|the\s+call)"), _rx(r"let\s+it\s+ring"),
               _rx(rf"(?:{_CALL_N}\s*)?(?:ettaku|ettoddu|ettakandi|ఎత్తకు|ఎత్తొద్దు|ఎత్తకండి|ఎత్తవద్దు|mat\s+utha(?:o|na)|मत\s+उठाओ|मत\s+उठाना)")]
 
+# What the speech models write for "end the call" and "cut the call". Measured 2026-12-31 with synthetic
+# voices: "end the call" came out as "In the call", "And the call" or "Bend the call" about as often as right,
+# "end call" nearly always as "And call", "cut the call" at times as "Head the call"; "decline the call" and
+# "reject the call" were right every time but one. Only while a call rings or is on: elsewhere these words
+# mean nothing of the kind.
+_CALL_HEARD = r"(?:call|coal|core|cole)"
+_MISHEARD_END = re.compile(
+    rf"^(?:(?:(?:and|in|an|end|bend|ended)\s+(?:(?:the|this|my)\s+)?|(?:head|cut|recheck)\s+(?:the|this|my)\s+)"
+    rf"{_CALL_HEARD}\b[\s.,!?]*)+$", re.I)
+_MISHEARD_ANSWER = _rx(rf"enter\s+(?:the|this)\s+{_CALL_HEARD}")
+# "Okay, bye. End the call." is said to the caller first
+_GOODBYE = re.compile(r"^(?:(?:ok|okay|yes|yeah|so|now|alright|thank\s+you|thanks|good\s*bye|bye(?:[\s-]+bye)?)\b[\s.,!?]*)+",
+                      re.I)
+
 
 def ringing_intent(text: str) -> Intent | None:
     """Short answers to "Amma is calling your phone": answer, decline, who is it, or leave it."""
@@ -194,6 +209,27 @@ def ringing_intent(text: str) -> Intent | None:
                       (RING_WHO, Intent("tool", "phone_who_calling")), (RING_LEAVE, Intent("deny"))):
         if any(rx.match(t) for rx in rules):
             return it
+    return None
+
+
+def active_call_intent(text: str) -> Intent | None:
+    """Said to KOCHERLA while a call is on: "cut it" is that call."""
+    t = _FIRST_YES.sub("", unicodedata.normalize("NFC", text).strip())
+    return Intent("tool", "phone_end_call") if any(rx.match(t) for rx in RING_DECLINE + END_CALL) else None
+
+
+def call_command(text: str, ringing: bool) -> Intent | None:
+    """A command about the call that is ringing or on, said without "Hey Kocherla". The microphone hears
+    the user talking on the phone, so the call must be named ("end the call", "hang up"; not "cut it"),
+    and the command must be all that was said, apart from a goodbye to the caller."""
+    t = _GOODBYE.sub("", unicodedata.normalize("NFC", text).strip())
+    if _MISHEARD_END.match(t) or any(rx.match(t) for rx in END_CALL):
+        return Intent("tool", "phone_end_call")
+    if ringing:
+        if any(rx.match(t) for rx in [*ANSWER, _MISHEARD_ANSWER]):
+            return Intent("tool", "phone_answer_call")
+        if any(rx.match(t) for rx in WHO):
+            return Intent("tool", "phone_who_calling")
     return None
 
 

@@ -685,7 +685,7 @@ def test_live_call_is_announced_and_answered(lan):  # noqa: F811
         assert _wait(lambda: s.sessions)
         sess = next(iter(s.sessions))
         phone.set_call("ringing", number="+919876543210", quiet=False)
-        assert _wait(lambda: sess.state == "speaking") and s.tts.said == ["Amma is calling your phone."]
+        assert _wait(lambda: sess.state == "speaking") and s.tts.said == ["Amma is calling your phone, sir."]
         page.send_json({"type": "playback_done", "seq": 1})
         assert _wait(lambda: sess.state == "listening" and sess.ring_window)
         r = _do(pc, "phone_who_calling")
@@ -693,7 +693,7 @@ def test_live_call_is_announced_and_answered(lan):  # noqa: F811
         page.send_json({"type": "text", "text": "answer it"})
         assert _wait(lambda: len(s.tts.said) == 2 and sess.turn_task.done())
         assert phone.seen[-1]["cmd"] == "answer_call" and phone.call == "active"
-        assert s.tts.said[-1] == "Answered. Talk on your phone."
+        assert s.tts.said[-1] == "Answered, sir. Talk on your phone."
         assert _wait(lambda: s.phone.call_state() == "active")
         page.send_json({"type": "playback_done", "seq": 2})
         assert _wait(lambda: sess.state == "idle")  # the user talks on the phone now: the wake phrase is needed again
@@ -719,7 +719,7 @@ def test_live_call_is_announced_and_answered(lan):  # noqa: F811
         # a phone that loses its connection does not ring for ever
         assert _do(pc, "phone_announce_calls", on=True)["status"] == "ok"
         phone.set_call("ringing", quiet=False)
-        assert _wait(lambda: sess.state == "speaking" and sess.ring_window) and s.tts.said[-1] == "Your phone is ringing."
+        assert _wait(lambda: sess.state == "speaking" and sess.ring_window) and s.tts.said[-1] == "Your phone is ringing, sir."
         phone.ws.close()
         assert _wait(lambda: sess.state == "idle" and not sess.ring_window) and s.phone.call_state() == "idle"
     # who called is in neither the audit log nor the phone's history and status

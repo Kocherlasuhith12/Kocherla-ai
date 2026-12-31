@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
-from ..phone.intents import phone_intent, ringing_intent
+from ..phone.intents import active_call_intent, call_command, phone_intent, ringing_intent
 from ..voice.intents import Intent, parse_intent
 from .commands import QUESTION, parse_command
 from .routines import match_routine
@@ -50,6 +50,7 @@ class RouteContext:
     player_active: bool = False
     player_paused: bool = False
     phone_ringing: bool = False  # a call rings on the paired phone: "answer it", "cut it", "who is it"
+    phone_active: bool = False  # a call is on: "cut it" ends it
 
 
 # Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
@@ -93,8 +94,10 @@ def _multi(text: str, ctx: RouteContext) -> Intent | None:
 
 def route_rules(text: str, ctx: RouteContext) -> Intent | None:
     """Deterministic routing only (no model)."""
-    if ctx.phone_ringing and (ring := ringing_intent(text)):
+    if ctx.phone_ringing and (ring := call_command(text, True) or ringing_intent(text)):
         return ring
+    if ctx.phone_active and (end := call_command(text, False) or active_call_intent(text)):
+        return end
     it = parse_intent(text)
     if it is not None and it.kind != "tool":
         return it  # stop / yes / no / remember

@@ -299,7 +299,7 @@ def test_live_voice_socket_for_paired_device_only(lan, monkeypatch):
         ws.send(json.dumps({"type": "text", "text": "What is 12 * 12?"}))
         while (e := json.loads(ws.recv(10)))["type"] != "assistant_done":
             pass
-        assert e["text"] == "12 * 12 equals 144."
+        assert e["text"] == "12 * 12 equals 144, sir."
         pc.delete(f"/api/lan/devices/{pc.get('/api/lan/status').json()['devices'][0]['id']}")
         with pytest.raises(ConnectionClosed) as ex:
             ws.send(json.dumps({"type": "text", "text": "What is 2 * 2?"}))

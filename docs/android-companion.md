@@ -124,7 +124,12 @@ same words without the phone ("volume up") still change the PC.
   "Ask every time" shows the SIM choice first. If no call has started after 6 seconds, KOCHERLA
   says the phone may be asking which SIM to use.
 - **"Decline the call"** declines a ringing call. During a call, it ends the call. It needs
-  Android 9 or newer.
+  Android 9 or newer. **No "Hey Kocherla" is needed** while a call rings or is on: "end the call",
+  "decline the call", "cut the call" and "hang up" are taken as they are, if the wake word is on.
+  Say it on its own, after a short pause: the same words inside a longer sentence are taken as talk.
+- **"Decline the call" is heard best.** In a check with synthetic voices on 2026-12-31, the speech
+  model wrote "end the call" as "In the call" or "And the call" about as often as right. During a
+  call KOCHERLA takes these for "end the call"; otherwise they mean nothing.
 - "Open the dialer" and "dial 98765 43210" only open the Phone app. You tap call yourself.
 
 Calls need the **Phone calls** permission (one Android prompt: make calls, see whether a call is
@@ -132,7 +137,7 @@ ringing or on, and answer or end calls).
 
 ### When your phone rings
 
-- **KOCHERLA says who is calling, once:** "Amma is calling your phone." From then until the ringing
+- **KOCHERLA says who is calling, once:** "Amma is calling your phone, sir." From then until the ringing
   stops, call commands need no "Hey Kocherla": "answer it", "decline", "who is it", "leave it",
   "ettu", "cut cheyyi", "उठाओ", "काट दो". Anything else is ignored meanwhile, because the microphone
   may be hearing the ringtone. "Hey Kocherla, …" still works for every command.
@@ -143,7 +148,8 @@ ringing or on, and answer or end calls).
   "announce calls" turns it on again.
 - **"Answer the call"** answers it, also on the lock screen, like the answer button there. **You talk
   on the phone:** the call's sound does not go through the PC. While a call is on, KOCHERLA waits
-  for "Hey Kocherla" before every command, so your talk is not taken for commands.
+  for "Hey Kocherla" before every command except ending the call, so your talk is not taken for
+  commands.
 - **SIM calls only.** Android does not let other apps see or answer WhatsApp calls.
 - Two permissions: **Phone calls** (to see that it rings, and to answer), and **Say who is
   calling**. Android calls the second one **"Call logs"** and has no smaller one for the number of

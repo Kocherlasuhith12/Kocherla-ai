@@ -45,7 +45,8 @@ def test_a_language_request_locks_it_for_speech_and_replies():
     s = VoiceSession.__new__(VoiceSession)
     s.cfg = VoiceConfig()
     s.language, s.pinned, s.audio_seq, s.state = "hi", None, 0, "thinking"
-    s.s = types.SimpleNamespace(store=types.SimpleNamespace(set_setting=settings.__setitem__))
+    s.s = types.SimpleNamespace(store=types.SimpleNamespace(set_setting=settings.__setitem__),
+                              settings=types.SimpleNamespace(address_user=""))
     said = []
 
     async def emit(kind, **kw):
