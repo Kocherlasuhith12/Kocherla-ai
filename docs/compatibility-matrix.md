@@ -90,7 +90,7 @@ end-to-end voice turn has been measured yet.
 | Memory search | SQLite FTS5 (BM25) | public domain | ✅ |
 | RAG | Open WebUI (chroma + Ollama embeddings) | Open WebUI Licence | ✅ prototyping |
 | UI | React 19, Tailwind 4, Vite 8 | MIT | ✅ |
-| Fonts | Windows Nirmala UI / Segoe UI (system, not redistributed) | system | ✅; Noto Sans Telugu/Devanagari (OFL) for Android 📋 (deferred) |
+| Fonts | Geist, part of the UI build; Windows Nirmala UI / Segoe UI for Telugu and Hindi (system, not redistributed) | OFL-1.1 · system | ✅; Noto Sans Telugu/Devanagari (OFL) for Android 📋 (deferred) |
 | Music playback | PyAV (FFmpeg) + sounddevice (own player); VLC / MPV evaluated, not needed | BSD-3 (PyAV) · LGPL (FFmpeg) · MIT (sounddevice) | ✅ verified on real speakers 2026-12-28 |
 | Music tags and artwork | PyAV (Mutagen not used: GPL-2.0) | BSD-3 | ✅ |
 | Music search | SQLite FTS5 (trigram) + own fuzzy ranking for Telugu/Hindi/romanised names | public domain | ✅ |

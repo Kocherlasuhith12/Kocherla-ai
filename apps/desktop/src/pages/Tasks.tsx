@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, type Task } from '../lib/api'
+import { taskState } from '../lib/home'
 import { useFmt, useT } from '../lib/i18n'
+import { TaskMark } from '../components/TaskMark'
 import { Empty, ErrorText, Section } from '../components/ui'
 
 /** Local to-do list: the same tasks KOCHERLA reads and changes by voice. */
@@ -49,18 +51,12 @@ export function TasksPage() {
   const row = (t: Task, n?: number) => (
     <li key={t.id} className="group flex items-center gap-3 rounded-xl px-2 py-2.5 transition hover:bg-contrast/[0.03]">
       <button
-        className={`grid size-5 shrink-0 place-items-center rounded-full border transition ${
-          t.done ? 'border-teal bg-teal text-canvas' : 'border-subtle/70 hover:border-teal hover:bg-teal/10'
-        }`}
+        className="ring-focus -m-1.5 grid size-8 shrink-0 place-items-center rounded-full transition-colors hover:bg-hover"
         onClick={() => run(() => api.patch(`/api/tasks/${t.id}`, { done: !t.done }))}
         aria-label={t.done ? L('Mark “{text}” as not done', { text: t.text }) : L('Mark “{text}” as done', { text: t.text })}
         title={t.done ? L('Mark as not done') : L('Mark as done')}
       >
-        {!!t.done && (
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M5 12.5l4.5 4.5L19 7.5" />
-          </svg>
-        )}
+        <TaskMark state={taskState(t)} size={20} />
       </button>
       {n !== undefined && (
         <span className="w-5 shrink-0 text-right font-mono text-xs tabular-nums text-subtle" title={L('Say “task {n} done”', { n })}>
@@ -92,6 +88,7 @@ export function TasksPage() {
         )}
         <p className="indic text-[11px] text-subtle">
           {t.done && t.done_at ? L('Done {when}', { when: f.ago(t.done_at) }) : L('Added {when}', { when: f.ago(t.created_at) })}
+          {taskState(t) === 'doing' && ` · ${L('In progress')}`}
         </p>
       </div>
       <div className="flex shrink-0 gap-1 opacity-0 transition group-focus-within:opacity-100 group-hover:opacity-100">

@@ -19,7 +19,7 @@ export function SecurityAlert({ status, onSeen, onOpen }: { status: SecurityStat
   }
   return (
     <Glass role="alert" className="glass-alert fade-up pointer-events-auto rounded-[26px] p-4">
-      <p className={`text-sm font-semibold ${warning ? 'text-kumkum' : 'text-saffron'}`}>{warning ? L('Security alert') : L('Security notice')}</p>
+      <p className="indic text-sm font-semibold !leading-snug">{warning ? L('Security alert') : L('Security notice')}</p>
       <p className="mt-0.5 break-words text-sm text-muted">{newest.text}.</p>
       {more > 0 && <p className="mt-1 text-xs text-subtle">{L('and {n} more', { n: more })}</p>}
       <div className="mt-3 flex gap-2">

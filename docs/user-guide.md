@@ -9,17 +9,41 @@ This guide is for people using KOCHERLA AI on Windows. For installation, see the
 2. Run `scripts\start.ps1`. It opens **http://127.0.0.1:8765** in your browser. Use Chrome or
    Edge.
 3. The bottom of the menu says **Everything is ready**, or names what is missing: the core
-   service, the LLM engine or the speech models. **Home** lists them all.
+   service, the LLM engine or the speech models. **Home** shows them too. Point at the text below it
+   to see which features that use the internet are switched on.
+
+The search field at the top of the menu finds pages: type *alarm* and press Enter to open
+*Reminders & Alarms*. If no page fits, it searches your conversations. In a narrow window the menu
+is behind the **Menu** button. Three entries hold two pages each, with tabs at the top: **AI Models &
+Engines**, **Security & Permissions** (with *Tools & Permissions*) and **Settings** (with *System
+Resources*).
 
 ## Home
 
-**Home** shows your day on one page: the next alarm, timer or reminder; your open tasks, which you
-can tick off or add to; the weather; the music that is playing; and whether your phone is connected.
-Everything comes from KOCHERLA's own data.
+**Home** shows your day on one page. Everything on it comes from KOCHERLA's own data.
 
-The weather stays off until you turn on **Live weather** in *Tools & Permissions*. After that, Home
-sends the name of your city to Open-Meteo when you open it, at most once every 30 minutes, or when
-you press *Refresh*.
+- **Under the greeting:** the weather, your phone's battery, and the next alarm, timer or reminder.
+- **Today:** your open tasks and the ones you finished today. Each click on the circle moves a task
+  on: *To do*, *In progress*, *Done*. Add a new one below the list.
+- **Music:** what is playing, with play and pause. When nothing is on, the button does the same as
+  saying *"play Telugu songs"*.
+- **Phone:** whether your phone is connected, and its battery.
+- **Model, Speech, Security:** if something is wrong, the text is a link to the page that helps.
+- **Ask KOCHERLA**, at the bottom: type a question or a command and press **Ask**. Or press the
+  microphone and speak; you don't need the wake phrase. The microphone goes off by itself when the
+  conversation is over. The answer appears above the box. It is the same conversation as on the
+  **Voice Assistant** page.
+- **Attach**, below the box: choose a PDF, Word (.docx), text or picture file and ask about it, for
+  example *"What is the total, and when is it due?"*. KOCHERLA reads the file on your PC and does not
+  keep it; the conversation shows only its name. You can go on asking about it.
+  - It uses the beginning of the file, about 1,000 words, and says so when there was more.
+  - From a picture it uses only the text it can read in it. Text in columns can get mixed up.
+  - One file at a time, up to 20 MB. The first answer about a long file can take half a minute.
+  - Until you start a new conversation, KOCHERLA does not look things up on the web by itself, because
+    your next questions may be about the file. *"Search …"* still works.
+
+The weather stays off until you turn on **Live weather** in *Security & Permissions → Tools &
+Permissions*. After that, KOCHERLA sends the name of your city to Open-Meteo at most once every 30 minutes while Home is open.
 
 ## Talking to KOCHERLA
 
@@ -43,15 +67,15 @@ once.
   rooms or if the wake phrase is missed.
 - **Follow-up.** After an answer, it listens for 8 seconds for a follow-up without the wake
   phrase.
-- **Typing.** Use the text box under the orb. Typed replies are shown and spoken in the same
+- **Typing.** Use the text box here or on **Home**. Typed replies are shown and spoken in the same
   way.
 - **Turn off.** Press *Turn off microphone*. The microphone is never used in the background
   when the assistant is off, unless you turn on background listening (below).
 
 ### "Hey Kocherla" from anywhere on the desktop (desktop app only)
 
-Turn on **Tools & Permissions → Desktop control → Listen for "Hey Kocherla" in the
-background**. It is off by default. While it is on:
+Turn on **Security & Permissions → Tools & Permissions → Desktop control → Listen for "Hey
+Kocherla" in the background**. It is off by default. While it is on:
 
 - Closing the KOCHERLA window hides it to the **tray** (the icon by the clock) instead of
   quitting. Click the tray icon to open it again, or right-click it and choose **Quit KOCHERLA**.
@@ -183,6 +207,8 @@ Music folder.
 
 ## Tools & Permissions
 
+Open **Security & Permissions** in the menu, then the **Tools & Permissions** tab.
+
 - Choose which apps may be opened. Only Notepad and Calculator are allowed by default.
 - Approve the folders that file search may use. Whole drives are not allowed.
 - The **audit log** lists every action, with its time, the tool and the result.
@@ -210,6 +236,8 @@ shows how many searches were used this month. Keys stay on this computer; never 
 a chat. Without keys, saying "search …" still uses Wikipedia.
 
 ## AI Models and Inference Engines
+
+Both are tabs of **AI Models & Engines** in the menu.
 
 - **AI Models**: download, check or remove speech models, and see the licence of each voice.
   Downloads only start when you click them and are checked against pinned checksums.
@@ -281,8 +309,8 @@ On the **Settings** page:
 
 | Control | Effect |
 |---|---|
-| Appearance: theme | dark or light |
-| Appearance: glass | *Clear* shows more of what is behind the menu, title and player; *Frosted* (the default) is easier to read; *Solid* turns the glass effects and the background picture off, which is the least work for the graphics chip that also runs the AI model |
+| Appearance: theme | dark or light. The button in the card at the bottom of the menu does the same; it shows when you point at the card |
+| Appearance: look | *Plain* (the default) is black and white, and the least work for the graphics chip that also runs the AI model. *Frosted glass* and *Clear glass* put a picture behind the pages and make the menu, cards and player see-through; *Clear* shows more of it, *Frosted* is easier to read |
 | Export my data (JSON) | downloads all your data |
 | Erase all my data | deletes memories, conversations, notes, reminders and the audit log. You must type ERASE to confirm |
 | Open workbench | opens Open WebUI, if it is running |
@@ -292,7 +320,7 @@ On the **Settings** page:
 | Problem | What to try |
 |---|---|
 | "LLM engine not running" | start Ollama; run `ollama list` and check that `gemma3:4b` is there |
-| "Not enough memory to load model" | close large programs, or choose a smaller model in Inference Engines |
+| "Not enough memory to load model" | close large programs, or choose a smaller model in AI Models & Engines → Inference Engines |
 | Telugu is transcribed badly | install `whisper-te-small` (see the README); the generic model is poor for Telugu |
 | It does not react to "Hey Kocherla" | put the name first ("Hey Kocherla, …" or "Kocherla, …"), speak a little closer, or use push-to-talk |
 | It interrupts itself | its own voice from the laptop speakers is reaching the mic; use headphones. Voice interruption cannot be switched off in the UI yet |

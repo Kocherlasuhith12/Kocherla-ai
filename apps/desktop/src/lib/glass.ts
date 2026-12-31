@@ -1,15 +1,15 @@
-// Liquid Glass: the glass setting, and the lens that bends what is behind a glass surface near
-// its edge. The lens is an SVG displacement filter used as a backdrop filter; only Chromium (the
+// The look setting (plain, or Liquid Glass), and the lens that bends what is behind a glass surface
+// near its edge. The lens is an SVG displacement filter used as a backdrop filter; only Chromium (the
 // KOCHERLA window, Chrome, Edge) draws those, other browsers get plain blurred glass (index.css).
 
-export type GlassLevel = 'clear' | 'frosted' | 'solid'
-export const GLASS_LEVELS: readonly GlassLevel[] = ['clear', 'frosted', 'solid']
+export type GlassLevel = 'solid' | 'frosted' | 'clear'
+export const GLASS_LEVELS: readonly GlassLevel[] = ['solid', 'frosted', 'clear']
 
-/** The saved choice; without one: frosted, or solid when the system asks for less transparency. */
-export function savedGlass(saved: string | null, reducedTransparency: boolean): GlassLevel {
-  if (GLASS_LEVELS.includes(saved as GlassLevel)) return saved as GlassLevel
-  return reducedTransparency ? 'solid' : 'frosted'
-}
+/** Where the choice is kept. Not `glass`, which was saved when glass was the standard look. */
+export const LOOK_KEY = 'look'
+
+/** The saved choice; without one: solid, the plain black and white look. */
+export const savedLook = (saved: string | null): GlassLevel => GLASS_LEVELS.find((g) => g === saved) ?? 'solid'
 
 /**
  * The lens as displacement pixels (RGBA): red and green say how far inward each point looks for its

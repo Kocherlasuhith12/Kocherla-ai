@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, runTool, type MediaStatus } from './api'
+import { api, runTool, type MediaStatus, type ToolResult } from './api'
 import { useT } from './i18n'
 
 /** KOCHERLA's own music player: what is playing, and its buttons. Used by the player bar and Home. */
@@ -31,20 +31,24 @@ export function useMedia() {
     }
   }, [])
 
-  const control = async (action: string) => {
+  /** Run an action for the player and show what is playing then. Null: the service could not be reached. */
+  const run = async (request: () => Promise<ToolResult>): Promise<ToolResult | null> => {
     setBusy(true)
     setErr(null)
     try {
-      const r = await runTool('media_control', { action })
+      const r = await request()
       if (r.status === 'error') setErr(r.error ?? L('That did not work.'))
       setS(await api.get<MediaStatus>('/api/media/status'))
+      return r
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
+      return null
     } finally {
       setBusy(false)
     }
   }
+  const control = (action: string) => run(() => runTool('media_control', { action }))
 
   const active = (s?.state === 'playing' || s?.state === 'paused') && !!s.track
-  return { s, active, busy, err, control }
+  return { s, active, busy, err, control, run }
 }

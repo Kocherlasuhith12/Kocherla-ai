@@ -53,6 +53,12 @@ class ChatMessage:
     content: str
 
 
+def estimate_tokens(text: str) -> float:
+    """About how many tokens a model needs for this text: one for 4 English letters, for 2 Telugu or Hindi
+    ones, and for every digit or sign, so a table of numbers takes far more room than a letter."""
+    return sum(0.5 if not c.isascii() else 0.25 if c.isalpha() or c.isspace() else 1 for c in text)
+
+
 def merge_system(messages: list[ChatMessage]) -> list[ChatMessage]:
     """All system messages joined into one, first. Gemma's chat template (llama.cpp --jinja,
     OpenVINO) rejects a system message anywhere but first and a second one ("Unable to generate

@@ -507,3 +507,33 @@ def test_api_never_returns_the_youtube_key_and_manages_tasks(app_client):
     assert app_client.get("/api/tasks").json() == []
     assert len(app_client.get("/api/tasks?include_done=true").json()) == 1
     assert app_client.delete(f"/api/tasks/{t['id']}").json() == {"deleted": True}
+
+
+def test_a_task_can_be_in_progress(app_client):
+    tid = app_client.post("/api/tasks", json={"text": "pay the bill"}).json()["id"]
+
+    def patch(**body):
+        r = app_client.patch(f"/api/tasks/{tid}", json=body)
+        return (r.json()["done"], bool(r.json()["started_at"]), bool(r.json()["done_at"])) if r.is_success else r.status_code
+
+    assert app_client.get("/api/tasks").json()[0]["started_at"] is None
+    assert patch(status="doing") == (0, True, False)
+    assert [x["text"] for x in app_client.get("/api/tasks").json()] == ["pay the bill"]  # still an open task
+    assert patch(status="done") == (1, True, True)
+    assert patch(done=False) == (0, True, False)  # opened again as it was: in progress
+    assert patch(status="todo") == (0, False, False)
+    assert patch(status="later") == 422
+
+
+def test_tasks_from_an_older_version_get_the_new_column(tmp_path):
+    import sqlite3
+
+    from backend.memory.store import Store
+
+    old = sqlite3.connect(tmp_path / "t.db")
+    old.execute("CREATE TABLE tasks (id TEXT PRIMARY KEY, text TEXT NOT NULL, done INTEGER DEFAULT 0, created_at REAL, done_at REAL)")
+    old.execute("INSERT INTO tasks VALUES ('a', 'buy milk', 0, 1.0, NULL)")
+    old.commit()
+    old.close()
+    store = Store(tmp_path / "t.db")
+    assert store.get_task("a")["started_at"] is None and store.set_task_status("a", "doing")["started_at"] > 1

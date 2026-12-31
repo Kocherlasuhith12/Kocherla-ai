@@ -11,6 +11,7 @@ leave your computer.
 |---|---|---|
 | Microphone audio | in memory on your computer, only while the assistant is switched on | **No.** Audio is discarded after transcription |
 | Transcribed speech and typed messages | on your computer, by the local speech and language models | Yes, in conversation history, in a local SQLite database |
+| A file you attach to a question | read in memory on your computer; its text goes only to the local language model | **No.** The conversation history keeps your question, the file's name and the answer |
 | Memories you ask it to keep | on your computer | Yes, until you delete them |
 | Notes, reminders | on your computer | Yes, until you delete them |
 | Actions performed (open app, move file, …) | on your computer | Yes, in the local audit log |

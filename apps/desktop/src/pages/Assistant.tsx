@@ -1,47 +1,12 @@
-import { EmailCard, type EmailDraft } from '../components/EmailCard'
-import { playWakeChime, preloadWakeSound } from '../lib/chime'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { EmailCard } from '../components/EmailCard'
 import { Glass } from '../components/Glass'
 import { Orb } from '../components/Orb'
+import { ConfirmBox, Links } from '../components/Reply'
 import { Segmented } from '../components/Segmented'
-import { api, type ModelInfo, type Status } from '../lib/api'
+import { api, type Status } from '../lib/api'
+import type { Talk } from '../lib/assistant'
 import { t, useT, type UiLang } from '../lib/i18n'
-import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
-
-// Load the user's own wake sound (if any) before the first "Hey Kocherla".
-preloadWakeSound()
-
-interface Line {
-  id: number
-  role: 'user' | 'assistant' | 'system'
-  text: string
-  lang?: string
-  meta?: string
-  links?: Link[]
-  email?: EmailDraft // a draft KOCHERLA wrote; shown as an editable card
-}
-
-interface Link {
-  title: string
-  source: string
-  url: string
-}
-
-/** Headlines / search results of an action, shown as links under the reply (https only). */
-function linksOf(r: { status: string; tool?: string; result?: Record<string, unknown> }): Link[] | null {
-  if (r.status !== 'ok' || !r.result) return null
-  const raw = (r.tool === 'news' ? r.result.items : r.tool === 'web_search' ? r.result.results : null) as
-    | { title: string; source: string; url: string }[]
-    | null
-  const links = (raw ?? []).filter((x) => /^https:\/\//.test(x.url)).map(({ title, source, url }) => ({ title, source, url }))
-  return links.length ? links.slice(0, 5) : null
-}
-
-interface Pending {
-  action_id: string
-  summary: string
-  risk: string
-}
 
 const LANGS = [
   { id: 'auto', label: 'Auto' },
@@ -62,139 +27,23 @@ const GENDERS: { id: Gender; label: string }[] = [
   { id: 'female', label: 'Female' },
 ]
 
-let lineId = 0
-
-export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; status: Status | null; onStatusChange: () => void }) {
-  const [state, setState] = useState<VoiceState>('off')
-  const [level, setLevel] = useState(0)
-  const [micOn, setMicOn] = useState(false)
-  const [lines, setLines] = useState<Line[]>([])
-  const [notices, setNotices] = useState<string[]>([])
-  const [pending, setPending] = useState<Pending | null>(null)
-  const [wake, setWake] = useState(true)
-  const [language, setLanguage] = useState('auto')
-  const [models, setModels] = useState<ModelInfo[]>([])
-  const [model, setModel] = useState<string>('')
-  const [speed, setSpeed] = useState(1)
+export function Assistant({ talk, uiLang, status }: { talk: Talk; uiLang: UiLang; status: Status | null }) {
+  const { client, state, view, level, micOn, lines, notices, error, connLost, lastMetrics, wake, setWake, language, setLanguage, speed, setSpeed, model, setModel, models } = talk
   const [voice, setVoice] = useState<VoiceState_ | null>(null)
   const [typed, setTyped] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [connLost, setConnLost] = useState(false)
-  const [connTick, setConnTick] = useState(0)
-  const [lastMetrics, setLastMetrics] = useState<Record<string, unknown> | null>(null)
-  const client = useRef<VoiceClient | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const pttDown = useRef(false)
-  const pendingLinks = useRef<Link[] | null>(null)
   const L = useT()
-  const Lr = useRef(L) // the voice event handler is created once; it reads the current language here
-  useEffect(() => {
-    Lr.current = L
-  }, [L])
-
-  const push = (l: Omit<Line, 'id'>) => setLines((ls) => [...ls.slice(-60), { ...l, id: ++lineId }])
-  const appendAssistant = (delta: string) =>
-    setLines((ls) => {
-      const last = ls[ls.length - 1]
-      if (last?.role === 'assistant' && !last.meta) return [...ls.slice(0, -1), { ...last, text: last.text + delta }]
-      return [...ls, { id: ++lineId, role: 'assistant', text: delta }]
-    })
-
-  const onEvent = useCallback((e: VoiceEvent) => {
-    switch (e.type) {
-      case 'state':
-        setState(e.state as VoiceState)
-        break
-      case 'transcript':
-        push({ role: 'user', text: e.text as string, lang: e.response_language as string })
-        break
-      case 'assistant_delta':
-        appendAssistant(e.text as string)
-        break
-      case 'assistant_done': {
-        const m = (e.metrics ?? {}) as Record<string, unknown>
-        setLastMetrics(m)
-        // read the ref here, not in the updater: React may run an updater twice
-        const links = pendingLinks.current ?? undefined
-        pendingLinks.current = null
-        setLines((ls) => {
-          const last = ls[ls.length - 1]
-          if (last?.role !== 'assistant') return ls
-          const meta = [
-            m.stt_s != null && `STT ${m.stt_s}s`,
-            m.llm_ttft_s != null && `LLM first token ${m.llm_ttft_s}s`,
-            m.tokens_per_s != null && `${m.tokens_per_s} tok/s`,
-            m.first_audio_s != null && `first audio ${m.first_audio_s}s`,
-          ]
-            .filter(Boolean)
-            .join(' · ')
-          return [...ls.slice(0, -1), { ...last, meta: meta || 'done', links }]
-        })
-        break
-      }
-      case 'wake': {
-        const secs = playWakeChime()
-        client.current?.holdPlayback(secs)
-        if (e.ack === 'sound') setTimeout(() => client.current?.soundDone(), secs * 1000)
-        push({ role: 'system', text: Lr.current('Wake phrase detected (“{heard}”)', { heard: String(e.heard) }) })
-        break
-      }
-      case 'greeting':
-        push({ role: 'assistant', text: String(e.text) })
-        break
-      case 'email_draft':
-        // the spoken reply that follows is appended to this line, above the card
-        push({ role: 'assistant', text: '', email: { to: e.to as string, name: e.name as string, subject: e.subject as string, body: e.body as string } })
-        break
-      case 'confirm_required':
-        setPending({ action_id: e.action_id as string, summary: e.summary as string, risk: e.risk as string })
-        break
-      case 'tool': {
-        const r = e.result as { status: string; tool?: string; result?: Record<string, unknown> }
-        if (r.status !== 'needs_confirmation') setPending(null)
-        pendingLinks.current = linksOf(r)
-        break
-      }
-      case 'memory_saved':
-        push({ role: 'system', text: Lr.current('Saved to memory: {text}', { text: (e.memory as { text: string }).text }) })
-        break
-      case 'notice':
-        setNotices((n) => [...n.slice(-4), e.message as string])
-        break
-      case 'interrupted':
-        push({ role: 'system', text: e.reason === 'barge_in' ? Lr.current('Interrupted by your voice') : Lr.current('Stopped') })
-        break
-      case 'error':
-        setError(`${e.where}: ${e.message}`)
-        break
-      case 'disconnected':
-        setState('off')
-        setConnLost(true)
-        setPending(null)
-        break
-      case 'connected':
-        setConnLost(false)
-        setState('idle')
-        setConnTick((n) => n + 1) // re-send settings to the new server session
-        break
-    }
-  }, [])
 
   useEffect(() => {
-    const c = new VoiceClient({ onEvent, onLevel: setLevel, onMicChange: setMicOn })
-    client.current = c
-    c.connect().catch(() => setConnLost(true)) // it keeps retrying by itself
-    api.get<ModelInfo[]>('/api/models').then((ms) => setModels(ms.filter((m) => !m.id.includes('embed')))).catch(() => {})
     api.get<VoiceState_>('/api/speech/voices').then(setVoice).catch(() => {})
-    return () => c.close()
-  }, [onEvent])
-
+  }, [])
   const chooseGender = async (g: Gender) => {
     if (voice?.gender === g) return
     try {
       setVoice(await api.put<VoiceState_>('/api/speech/gender', { gender: g }))
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      talk.setError(e instanceof Error ? e.message : String(e))
     }
   }
   // Languages whose voice for the chosen set is not installed (another installed voice is used).
@@ -203,12 +52,6 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         .filter(([, ok]) => !ok)
         .map(([lang]) => LANGS.find((l) => l.id === lang)?.label ?? lang)
     : []
-
-  useEffect(() => {
-    if (!status) return
-    const excluded = status.voice_excluded_models?.includes(model.split('/').slice(1).join('/'))
-    if (!model || excluded) setModel(`${status.default_provider}/${status.default_model}`)
-  }, [status, model])
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })
@@ -234,55 +77,13 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
     }
-  }, [])
+  }, [client])
 
-  const pushConfig = (extra: Record<string, unknown> = {}) => {
-    const [provider, ...rest] = model.split('/')
-    client.current?.configure({
-      wake_enabled: wake,
-      wake_sound: true, // the page plays the wake intro (or chirp) in place of a spoken acknowledgement
-      language,
-      speed,
-      provider: provider || 'auto',
-      model: rest.join('/') || null,
-      ...extra,
-    })
-  }
-
-  useEffect(() => {
-    if (client.current?.connected) pushConfig()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wake, language, speed, model, connTick])
-
-  const toggleMic = async () => {
-    setError(null)
-    const c = client.current!
-    if (c.micOn) {
-      c.interrupt()
-      c.stopMic()
-      return
-    }
-    try {
-      await c.startMic()
-      pushConfig()
-      onStatusChange()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
-  }
-
-  const sendTyped = async () => {
+  const sendTyped = () => {
     const text = typed.trim()
     if (!text) return
     setTyped('')
-    setError(null)
-    try {
-      await client.current!.connect()
-      pushConfig()
-      client.current!.sendText(text)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    }
+    void talk.ask(text)
   }
 
   const label =
@@ -297,8 +98,6 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
           : t(state, uiLang)
 
   const speechMissing = status && !status.speech.stt_installed
-  const visualState: VoiceState = micOn || state === 'thinking' || state === 'speaking' ? state : 'off'
-
 
   const hint =
     state === 'speaking'
@@ -316,7 +115,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
       {/* Presence column */}
       <section className="stage flex min-h-0 shrink-0 flex-col overflow-x-hidden overflow-y-auto px-2 lg:flex-1 lg:shrink">
       <div className="m-auto flex max-w-full flex-col items-center gap-5 py-4">
-        <Orb state={visualState} level={level} outputLevel={() => client.current?.outputLevel() ?? 0} />
+        <Orb state={view} level={level} outputLevel={() => client.current?.outputLevel() ?? 0} />
 
         <div className="relative -mt-2 text-center" aria-live="polite">
           <p className="indic font-display text-2xl font-light tracking-tight text-fg sm:text-[28px]">{label}</p>
@@ -333,7 +132,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
         </div>
 
         <Glass className="flex flex-wrap items-center justify-center gap-2 rounded-[30px] p-2.5">
-          <button className={`${micOn ? 'btn-ghost' : 'btn-primary'} !px-5 !py-2.5`} onClick={toggleMic}>
+          <button className={`${micOn ? 'btn-ghost' : 'btn-primary'} !px-5 !py-2.5`} onClick={() => void talk.toggleMic(false)}>
             <MicIcon /> {micOn ? t('stop', uiLang) : t('start', uiLang)}
           </button>
           <button
@@ -410,28 +209,22 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
       {/* Conversation column */}
       <Glass as="section" className="flex h-[70vh] min-h-0 w-full shrink-0 flex-col rounded-[28px] lg:h-auto lg:w-[400px]" aria-label={L('Conversation')}>
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-          <select className="input !w-auto flex-1 !rounded-full !py-1.5" value={model} onChange={(e) => setModel(e.target.value)} aria-label={L('Model')}>
-            {models
-              // Models that read their reasoning aloud are not offered for voice.
-              .filter((m) => !status?.voice_excluded_models?.includes(m.id))
-              .map((m) => (
-                <option key={`${m.provider}/${m.id}`} value={`${m.provider}/${m.id}`}>
-                  {m.id} · {m.provider}
-                  {m.parameters ? ` · ${m.parameters}` : ''}
-                </option>
-              ))}
+          <select className="input !w-auto min-w-0 flex-1 !rounded-full !py-1.5" value={model} onChange={(e) => setModel(e.target.value)} aria-label={L('Model')}>
+            {models.map((m) => (
+              <option key={`${m.provider}/${m.id}`} value={`${m.provider}/${m.id}`}>
+                {m.id} · {m.provider}
+                {m.parameters ? ` · ${m.parameters}` : ''}
+              </option>
+            ))}
           </select>
-          <label className="flex items-center gap-1.5 text-xs tabular-nums text-muted" title={L('Speech speed')}>
+          <label className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted" title={L('Speech speed')}>
             {speed.toFixed(1)}×
             <input type="range" min={0.7} max={1.4} step={0.1} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-16 accent-teal" />
           </label>
           <button
-            className="btn-ghost !px-3 !py-1.5"
+            className="btn-ghost shrink-0 !px-3 !py-1.5"
             title={L('New conversation')}
-            onClick={() => {
-              client.current?.send({ type: 'new_conversation' })
-              setLines([])
-            }}
+            onClick={talk.startOver}
           >
             <PlusIcon /> {L('New')}
           </button>
@@ -464,25 +257,10 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
                   }`}
                 >
                   {l.text}
-                  {l.links && (
-                    <ul className="mt-2 space-y-1 border-t border-line pt-2 text-[13px] whitespace-normal">
-                      {l.links.map((k) => (
-                        <li key={k.url} className="flex gap-1.5">
-                          <span className="text-subtle">↗</span>
-                          <a className="min-w-0 hover:underline" href={k.url} target="_blank" rel="noreferrer noopener">
-                            <span className="line-clamp-1">{k.title}</span>
-                            {k.source && <span className="text-[11px] text-subtle">{k.source}</span>}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  {l.links && <Links links={l.links} />}
                   {l.email && (
                     <div className="mt-2 w-[min(560px,70vw)] whitespace-normal">
-                      <EmailCard
-                        draft={l.email}
-                        onClose={() => setLines((ls) => ls.map((x) => (x.id === l.id ? { ...x, email: undefined } : x)))}
-                      />
+                      <EmailCard draft={l.email} onClose={() => talk.closeEmail(l.id)} />
                     </div>
                   )}
                   {l.meta && <div className={`mt-1 text-[11px] ${l.role === 'user' ? 'opacity-60' : 'text-subtle'}`}>{l.meta}</div>}
@@ -492,32 +270,13 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
           )}
         </div>
 
-        {pending && (
-          <div className="fade-up m-3 rounded-2xl border border-saffron/35 bg-saffron/[0.07] p-4 text-sm" role="alertdialog" aria-label={L('Confirm action')}>
-            <p className="font-medium text-saffron">{L('Confirmation needed ({risk})', { risk: L(pending.risk) })}</p>
-            <p className="mt-1 text-fg">{pending.summary}</p>
-            <div className="mt-3 flex gap-2">
-              <button className="btn-primary" onClick={() => client.current?.send({ type: 'confirm', action_id: pending.action_id, approve: true })}>
-                {L('Allow')}
-              </button>
-              <button
-                className="btn-ghost"
-                onClick={() => {
-                  client.current?.send({ type: 'confirm', action_id: pending.action_id, approve: false })
-                  setPending(null)
-                }}
-              >
-                {L('Deny')}
-              </button>
-            </div>
-          </div>
-        )}
+        <ConfirmBox talk={talk} className="m-3" />
 
         <form
           className="p-3"
           onSubmit={(e) => {
             e.preventDefault()
-            void sendTyped()
+            sendTyped()
           }}
         >
           <div className="flex items-center gap-2 rounded-full border border-line bg-[var(--g-well)] py-1.5 pl-4 pr-1.5 shadow-[var(--g-well-shadow)] transition focus-within:border-contrast/25 focus-within:ring-4 focus-within:ring-contrast/[0.05]">

@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS reminders (
     id TEXT PRIMARY KEY, text TEXT, due_at REAL, created_at REAL, fired INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS tasks (
-    id TEXT PRIMARY KEY, text TEXT NOT NULL, done INTEGER DEFAULT 0, created_at REAL, done_at REAL
+    id TEXT PRIMARY KEY, text TEXT NOT NULL, done INTEGER DEFAULT 0, created_at REAL, done_at REAL, started_at REAL
 );
 CREATE TABLE IF NOT EXISTS contacts (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, aliases TEXT DEFAULT '', phone TEXT NOT NULL,
@@ -108,6 +108,7 @@ class Store:
         add("reminders", "kind", "TEXT DEFAULT 'reminder'")  # reminder | alarm | timer
         add("notes", "updated_at", "REAL")
         add("contacts", "email", "TEXT DEFAULT ''")  # for email drafts; phone may then be ""
+        add("tasks", "started_at", "REAL")  # an open task that has it is in progress
         add("audit_log", "device", "TEXT DEFAULT ''")  # the paired device it came from; "" = this computer
 
     def _seal_secrets(self) -> None:
@@ -359,6 +360,14 @@ class Store:
 
     def set_task_done(self, tid: str, done: bool = True) -> dict | None:
         self._x("UPDATE tasks SET done=?, done_at=? WHERE id=?", (int(done), _now() if done else None, tid))
+        return self.get_task(tid)
+
+    def set_task_status(self, tid: str, status: str) -> dict | None:
+        """status: "todo", "doing" (in progress) or "done"."""
+        if status == "done":
+            return self.set_task_done(tid)
+        self._x("UPDATE tasks SET done=0, done_at=NULL, started_at=? WHERE id=?",
+                (_now() if status == "doing" else None, tid))
         return self.get_task(tid)
 
     def rename_task(self, tid: str, text: str) -> dict | None:

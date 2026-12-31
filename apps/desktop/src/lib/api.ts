@@ -8,15 +8,25 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Sent on `window` after this page changed something that the menu or Home shows, so that they follow at once. */
+export const CHANGED = 'kocherla:changed'
+const CHANGES = /^\/api\/(tasks|reminders|tools|spotify|privacy|music\/settings)/
+
+async function request<T>(method: string, path: string, body?: unknown, name?: string): Promise<T> {
+  const file = body instanceof Blob
   const res = await fetch(path, {
     method,
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    headers: file
+      ? { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name ?? '') }
+      : body !== undefined
+        ? { 'Content-Type': 'application/json' }
+        : undefined,
+    body: file ? body : body !== undefined ? JSON.stringify(body) : undefined,
   })
   const text = await res.text()
   const data = text ? JSON.parse(text) : null
   if (!res.ok) throw new ApiError(res.status, data?.detail ?? data?.error ?? res.statusText)
+  if (method !== 'GET' && CHANGES.test(path)) window.dispatchEvent(new Event(CHANGED))
   return data as T
 }
 
@@ -26,6 +36,19 @@ export const api = {
   put: <T>(p: string, b: unknown) => request<T>('PUT', p, b),
   patch: <T>(p: string, b: unknown) => request<T>('PATCH', p, b),
   del: <T>(p: string) => request<T>('DELETE', p),
+}
+
+/** The text of a file for the next question. `cut`: the file goes on after it. */
+export interface AttachedFile {
+  name: string
+  text: string
+  cut: boolean
+}
+export const MAX_FILE_MB = 20
+/** Reads a file on the PC that runs KOCHERLA, which keeps nothing of it. */
+export function readFile(f: File, lang: string): Promise<AttachedFile> {
+  if (f.size > MAX_FILE_MB * 1024 * 1024) return Promise.reject(new ApiError(413, 'the file is too large'))
+  return request<AttachedFile>('POST', `/api/attachments?lang=${lang}`, f, f.name)
 }
 
 export interface ProviderHealth {
@@ -97,6 +120,7 @@ export interface Task {
   done: number // 0 or 1 (SQLite)
   created_at: number
   done_at: number | null
+  started_at: number | null // an open task that has it is in progress
 }
 
 export interface Contact {

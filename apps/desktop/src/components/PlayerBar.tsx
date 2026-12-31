@@ -18,7 +18,7 @@ export function PlayerBar() {
   return (
     <Glass
       data-player
-      className="fade-up fixed bottom-3 left-[88px] right-3 z-20 mx-auto flex h-[72px] max-w-[760px] items-center gap-3.5 rounded-[36px] pl-3 pr-3.5 md:left-[268px]"
+      className="fade-up fixed bottom-3 left-3 right-3 z-20 mx-auto flex h-[72px] max-w-[760px] items-center gap-3.5 rounded-[36px] pl-3 pr-3.5 wide:left-[272px]"
       role="region"
       aria-label={L('Now playing')}
     >

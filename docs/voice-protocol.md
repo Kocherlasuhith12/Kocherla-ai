@@ -10,7 +10,8 @@ same state machine natively (no socket).
 | binary | little-endian **int16 PCM, mono, 16 kHz**; any length (server re-frames to 512 samples) |
 | `{"type":"config", ...}` | any of: `wake_enabled`, `language` (auto/en/te/hi), `provider`, `model`, `speed` (0.5–2), `barge_in`, `barge_in_threshold`, `barge_in_ms`, `follow_up_s`, `stt_model`, `wake_model`, `save_history`, `max_tokens` |
 | `{"type":"ptt_start"}` / `{"type":"ptt_end"}` | push-to-talk; bypasses wake phrase and VAD end-pointing |
-| `{"type":"text","text":"..."}` | typed input; reply is still spoken |
+| `{"type":"listen"}` | open the listening window now, as after "Hey Kocherla" (the microphone button on Home); a reply that is being spoken stops. It closes after `follow_up_s` seconds without speech. Takes `file` like `text` |
+| `{"type":"text","text":"...","file":{"name":"...","text":"...","cut":false}}` | typed input; reply is still spoken. `file` is optional: what `POST /api/attachments` returned. The question is then about that file, so it is not read as a command and not searched on the web |
 | `{"type":"interrupt"}` | stop generation and playback |
 | `{"type":"playback_done","seq":N}` | client finished playing audio chunk N and has nothing queued |
 | `{"type":"confirm","action_id":"...","approve":true}` | approve/deny a pending tool action |
@@ -29,7 +30,7 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 | `vad` | `{speaking: bool}` user speech start/end |
 | `wake_check`, `wake` | wake-phrase attempt (heard text, score) / detection |
 | `stt` | transcript details incl. model used, language candidates, processing time, RTF |
-| `transcript` | final user text + language analysis + response language/style |
+| `transcript` | final user text + language analysis + response language/style; `file`: the name of the file the question was about |
 | `assistant_delta` / `assistant_done` | streamed reply text / final text + measured turn metrics |
 | `audio_meta` | text, voice and duration of the next audio frame |
 | `tool`, `confirm_required` | tool request/result; pending sensitive action |

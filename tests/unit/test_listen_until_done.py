@@ -177,3 +177,26 @@ def test_known_commands_and_typed_text_are_not_held(tmp_path):
     assert got == ["Can you", "Play"] and s.held is not None  # "... and": the rest is coming
     asyncio.run(s.set_state("idle"))
     assert s.held is None  # going idle drops a held sentence
+
+
+def test_the_microphone_button_on_home_needs_no_wake_phrase(tmp_path):
+    s, _, got, _ = _session(tmp_path, ["Lock my phone."])
+    s._warm_llm = lambda: None
+
+    async def go():
+        await s.on_text('{"type": "listen"}')
+        assert s.state == "listening" and 7 < s.listen_deadline - time.monotonic() <= s.cfg.follow_up_s
+        s._start_turn(_audio(1.5), speech_s=1.0)
+        await s.turn_task
+        assert got == ["Lock my phone."]
+
+        s.state = "speaking"  # pressed during an answer: the answer stops
+        s.listen_deadline = 0.0
+        await s.on_text('{"type": "listen"}')
+        assert s.state == "listening" and s.listen_deadline > time.monotonic()
+
+        s.listen_deadline = time.monotonic() - 1  # nothing was said: it stops listening by itself
+        await s.on_audio(np.zeros(FRAME * 2, dtype=np.int16).tobytes())
+        assert s.state == "idle" and not s.called
+
+    asyncio.run(go())

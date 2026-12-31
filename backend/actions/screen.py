@@ -23,6 +23,7 @@ import numpy as np
 from .system import ActionError
 
 MAX_CHARS = 6000  # what is passed on to the reply or the model
+MAX_SIDE = 10000  # pixels: the text recognition of Windows takes no larger picture
 
 
 def _need_windows() -> None:
@@ -65,12 +66,17 @@ def recognize(bgra: np.ndarray, prefer: str = "en") -> dict:
     if w < 8 or h < 8:
         raise ActionError("the window is too small to read", "screen_empty")
     scale = 1  # no enlarging: measured worse (Notepad "4:30 PM" read as "Pf'•l" at 2x and 3x, right at 1x)
-    if max(w, h) > 10000:
+    if max(w, h) > MAX_SIDE:
         raise ActionError("the image is too large to read", "screen_failed")
     dw = DataWriter()
     dw.write_bytes(np.ascontiguousarray(bgra, dtype=np.uint8).tobytes())
     bmp = SoftwareBitmap.create_copy_from_buffer(dw.detach_buffer(), BitmapPixelFormat.BGRA8, w, h,
                                                  BitmapAlphaMode.PREMULTIPLIED)
+    return read_bitmap(bmp, h / scale, prefer, scale)
+
+
+def read_bitmap(bmp, height: float, prefer: str = "en", scale: float = 1) -> dict:
+    """Text lines in a Windows SoftwareBitmap (BGRA), top to bottom."""
     engine, tag = _engine(prefer)
 
     async def run():
@@ -85,7 +91,7 @@ def recognize(bgra: np.ndarray, prefer: str = "en") -> dict:
         left = min((wd.bounding_rect.x for wd in words), default=0) / scale
         lines.append((top, left, ln.text, bottom))
     lines.sort(key=lambda x: (round(x[0] / 8), x[1]))  # reading order: rows, then left to right
-    return {"lines": [x[2] for x in lines], "boxes": [(x[0], x[3]) for x in lines], "height": h / scale,
+    return {"lines": [x[2] for x in lines], "boxes": [(x[0], x[3]) for x in lines], "height": height,
             "ocr_language": tag}
 
 

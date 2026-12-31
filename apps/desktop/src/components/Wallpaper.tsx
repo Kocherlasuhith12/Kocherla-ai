@@ -42,7 +42,7 @@ export const Wallpaper = memo(function Wallpaper({ theme }: { theme: 'dark' | 'l
   const w = LOOK[theme]
   const stops = (c: readonly string[], middle: number) => c.map((x, i) => <stop key={x} offset={[0, middle, 1][i]} stopColor={x} />)
   return (
-    <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" className="pointer-events-none absolute inset-0 size-full" style={{ willChange: 'transform' }} aria-hidden>
+    <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" className="pointer-events-none fixed inset-0 size-full" style={{ willChange: 'transform' }} aria-hidden>
       <defs>
         <filter id="wall-soft" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="90" />

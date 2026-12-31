@@ -36,12 +36,15 @@ Requests with a non-loopback `Host`, or a foreign `Origin`, get `403`.
 | PUT | `/api/memory-settings` | `{enabled}` |
 | GET | `/api/conversations[?q=]`, `/api/conversations/{id}` | voice conversation history |
 | DELETE | `/api/conversations/{id}` | delete one |
+| POST | `/api/attachments[?lang=]` | the file itself as the body, its name percent-encoded in `X-File-Name` → `{name, text, cut}`: the beginning of its text, read in memory and not kept. PDF, .docx, plain text and pictures up to 20 MB. 413 too large, 415 cannot be read, 422 no text in it, 423 locked with a password |
 | GET | `/api/tools` | tools, approved folders, enabled apps |
 | POST | `/api/tools/request` | `{tool, args}` → result or `needs_confirmation` + `action_id` |
 | POST | `/api/tools/confirm` | `{action_id, approve}` |
 | PUT | `/api/tools/settings` | `{approved_folders?, enabled_apps?}` |
 | GET | `/api/tools/audit` | audit log |
 | GET | `/api/notes`, `/api/reminders` | local notes / reminders |
+| GET/POST | `/api/tasks[?include_done=true]` | list / add `{text}`; `started_at` is set while a task is in progress |
+| PATCH/DELETE | `/api/tasks/{id}` | change `{text?, status?: "todo" \| "doing" \| "done"}` / delete |
 | GET | `/api/system` | live CPU/RAM/battery, engine memory, loaded models |
 | GET | `/api/metrics` | measured voice-turn latencies (medians, p90) and recent errors |
 | GET | `/api/privacy/export` | all local data as JSON |

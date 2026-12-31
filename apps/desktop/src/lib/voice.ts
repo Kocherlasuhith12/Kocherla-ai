@@ -193,9 +193,10 @@ export class VoiceClient {
     this.send({ type: 'ptt_end' })
   }
 
-  sendText(text: string) {
+  /** `file`: a file the question is about ({name, text, cut}). */
+  sendText(text: string, file?: object | null) {
     this.stopPlayback()
-    this.send({ type: 'text', text })
+    this.send({ type: 'text', text, ...(file && { file }) })
   }
 
   /** Keep reply audio from starting during the next `seconds` (the wake intro is playing). */

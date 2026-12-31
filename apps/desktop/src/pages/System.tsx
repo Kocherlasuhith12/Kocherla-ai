@@ -64,7 +64,7 @@ export function SystemPage() {
             </div>
             <div className="mt-4 flex h-16 items-end gap-1" aria-label={L('Per-core CPU usage')}>
               {s.cpu_per_core.map((c, i) => (
-                <div key={i} className="flex-1 rounded-t bg-gradient-to-t from-teal/40 to-saffron/80" style={{ height: `${Math.max(3, c)}%` }} title={`core ${i}: ${c}%`} />
+                <div key={i} className="flex-1 rounded-t bg-contrast/55" style={{ height: `${Math.max(3, c)}%` }} title={`core ${i}: ${c}%`} />
               ))}
             </div>
             <p className="mt-3 text-xs text-subtle">
@@ -447,24 +447,24 @@ export function ToolsPage() {
   )
 }
 
-const GLASS: Record<GlassLevel, { label: string; about: string }> = {
+const LOOKS: Record<GlassLevel, { label: string; about: string }> = {
+  solid: { label: 'Plain', about: 'Black and white, with no effects and no picture behind the page. The least work for your graphics chip.' },
+  frosted: { label: 'Frosted glass', about: 'Glass surfaces over a coloured picture. Softer and easier to read than clear glass.' },
   clear: { label: 'Clear glass', about: 'Shows more of what is behind the glass.' },
-  frosted: { label: 'Frosted glass', about: 'Softer and easier to read.' },
-  solid: { label: 'Solid', about: 'No glass effects and no picture behind the page. The least work for your graphics chip, so good on battery or while the AI is busy.' },
 }
 
 export function SettingsPage({
   status,
   theme,
   setTheme,
-  glass,
-  setGlass,
+  look,
+  setLook,
 }: {
   status: Status | null
   theme: 'dark' | 'light'
   setTheme: (t: 'dark' | 'light') => void
-  glass: GlassLevel
-  setGlass: (g: GlassLevel) => void
+  look: GlassLevel
+  setLook: (g: GlassLevel) => void
 }) {
   const L = useT()
   const [msg, setMsg] = useState<string | null>(null)
@@ -477,9 +477,9 @@ export function SettingsPage({
             <Segmented label={L('Theme')} value={theme} options={[{ id: 'dark', label: L('Dark') }, { id: 'light', label: L('Light') }]} onChange={setTheme} />
           </div>
           <div>
-            <p className="mb-1.5 text-sm text-muted">{L('Glass')}</p>
-            <Segmented label={L('Glass')} value={glass} options={GLASS_LEVELS.map((id) => ({ id, label: L(GLASS[id].label) }))} onChange={setGlass} />
-            <p className="indic mt-2 text-sm text-muted">{L(GLASS[glass].about)}</p>
+            <p className="mb-1.5 text-sm text-muted">{L('Look')}</p>
+            <Segmented label={L('Look')} value={look} options={GLASS_LEVELS.map((id) => ({ id, label: L(LOOKS[id].label) }))} onChange={setLook} />
+            <p className="indic mt-2 text-sm text-muted">{L(LOOKS[look].about)}</p>
           </div>
         </div>
       </Section>

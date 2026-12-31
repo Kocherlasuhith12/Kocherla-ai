@@ -1008,7 +1008,7 @@ function Artwork({ id, size }: { id: string; size: 'sm' | 'lg' }) {
   const cls = size === 'lg' ? 'size-28 rounded-2xl' : 'size-10 rounded-lg'
   if (!id || failedId === id)
     return (
-      <span className={`grid shrink-0 place-items-center bg-gradient-to-br from-teal/25 to-indigo-glow/25 text-teal ${cls}`} aria-hidden>
+      <span className={`grid shrink-0 place-items-center bg-contrast/[0.06] text-fg ${cls}`} aria-hidden>
         <svg width={size === 'lg' ? 34 : 16} height={size === 'lg' ? 34 : 16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
           <path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
         </svg>

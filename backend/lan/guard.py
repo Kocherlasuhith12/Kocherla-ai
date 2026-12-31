@@ -52,7 +52,7 @@ def needed_permission(path: str, method: str) -> str | None:
     """The permission a paired browser needs for this request; None: every paired device may.
     Any change that is not listed here needs "settings", so a new endpoint is never open by accident."""
     write = method not in ("GET", "HEAD", "OPTIONS")
-    if path == "/ws/voice" or path in ("/api/speech/transcribe", "/api/speech/speak"):
+    if path == "/ws/voice" or path in ("/api/speech/transcribe", "/api/speech/speak", "/api/attachments"):
         return "voice"
     if path.startswith("/api/privacy") or path.startswith("/api/memory-settings"):
         return "settings"

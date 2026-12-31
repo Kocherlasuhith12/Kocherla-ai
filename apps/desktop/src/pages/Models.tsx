@@ -132,7 +132,7 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
                   </p>
                   {running && (
                     <div className="mt-2 h-1.5 overflow-hidden rounded bg-contrast/10" role="progressbar" aria-valuenow={Math.round(job!.progress * 100)}>
-                      <div className="h-full bg-gradient-to-r from-saffron to-teal transition-all" style={{ width: `${job!.progress * 100}%` }} />
+                      <div className="h-full bg-fg transition-all" style={{ width: `${job!.progress * 100}%` }} />
                     </div>
                   )}
                   {job?.status === 'error' && <p className="mt-1 text-xs text-kumkum">{job.error}</p>}

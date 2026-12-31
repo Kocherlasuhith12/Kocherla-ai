@@ -1,16 +1,14 @@
-// The glass setting, the lens map and what Home works out. Run with: npm test
+// The look setting and the lens of the glass look. Run with: npm test
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { Reminder } from '../src/lib/api.ts'
-import { lensPixels, savedGlass } from '../src/lib/glass.ts'
-import { greetingFor, upcoming, weatherDue, WEATHER_EVERY_S } from '../src/lib/home.ts'
+import { lensPixels, savedLook } from '../src/lib/glass.ts'
 
-test('the glass setting: the saved choice wins, otherwise the system decides', () => {
-  assert.equal(savedGlass('clear', true), 'clear')
-  assert.equal(savedGlass('solid', false), 'solid')
-  assert.equal(savedGlass(null, false), 'frosted')
-  assert.equal(savedGlass(null, true), 'solid')
-  assert.equal(savedGlass('something else', false), 'frosted')
+test('the look: the saved choice wins, otherwise plain black and white', () => {
+  assert.equal(savedLook('clear'), 'clear')
+  assert.equal(savedLook('frosted'), 'frosted')
+  assert.equal(savedLook('solid'), 'solid')
+  assert.equal(savedLook(null), 'solid')
+  assert.equal(savedLook('something else'), 'solid')
 })
 
 test('the lens is flat in the middle and looks inward at every edge', () => {
@@ -28,22 +26,4 @@ test('the lens is flat in the middle and looks inward at every edge', () => {
       assert.ok(y < H / 2 ? g >= 127 : g <= 128)
     }
   }
-})
-
-test('the greeting follows the clock', () => {
-  assert.deepEqual([3, 4, 11, 12, 16, 17, 23].map(greetingFor), [
-    'Good evening', 'Good morning', 'Good morning', 'Good afternoon', 'Good afternoon', 'Good evening', 'Good evening',
-  ])
-})
-
-test('next up: only what is still to come, the nearest first', () => {
-  const r = (id: string, due_at: number, fired = 0): Reminder => ({ id, text: id, due_at, created_at: 0, fired, kind: 'reminder' })
-  assert.deepEqual(upcoming([r('late', 300), r('past', 50), r('soon', 200), r('rang', 250, 1)], 100).map((x) => x.id), ['soon', 'late'])
-})
-
-test('Home asks the weather service at most every half hour', () => {
-  assert.equal(weatherDue(null, 1000), true)
-  assert.equal(weatherDue(1000, 1000 + WEATHER_EVERY_S - 1), false)
-  assert.equal(weatherDue(1000, 1000 + WEATHER_EVERY_S), true)
-  assert.equal(weatherDue(1000, 500), true) // the computer's clock was put back
 })

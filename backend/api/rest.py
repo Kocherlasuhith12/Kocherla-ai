@@ -3,11 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import re
+from typing import Literal
+from urllib.parse import unquote
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
+from ..actions import attachments
 from ..inference.base import InferenceError
 from ..multilingual.detect import detect_language
 from ..services import Services
@@ -532,6 +535,22 @@ async def email_compose(request: Request, body: EmailCompose):
     return res
 
 
+# -- a file for a question (Home: "Attach") -----------------------------------------------------------
+@router.post("/attachments")
+async def read_attachment(request: Request, lang: str = "en"):
+    """The text of a file (the request body; its name in X-File-Name), read on this PC and not stored: the
+    page sends the text along with the question."""
+    data = bytearray()  # in memory only: a multipart upload would write larger files to the disk
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > attachments.MAX_BYTES:
+            raise HTTPException(413, "the file is too large")
+    try:
+        return await asyncio.to_thread(attachments.read, unquote(request.headers.get("x-file-name", "")), bytes(data), lang)
+    except attachments.Unreadable as e:
+        raise HTTPException(e.status, str(e)) from e
+
+
 # -- tasks (local to-do list) ------------------------------------------------------------------------
 class TaskIn(BaseModel):
     text: str
@@ -539,6 +558,7 @@ class TaskIn(BaseModel):
 
 class TaskPatch(BaseModel):
     done: bool | None = None
+    status: Literal["todo", "doing", "done"] | None = None
     text: str | None = None
 
 
@@ -568,6 +588,8 @@ async def update_task(request: Request, tid: str, body: TaskPatch):
         store.rename_task(tid, _task_text(body.text))
     if body.done is not None:
         store.set_task_done(tid, body.done)
+    if body.status is not None:
+        store.set_task_status(tid, body.status)
     return store.get_task(tid)
 
 

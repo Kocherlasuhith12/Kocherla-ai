@@ -108,6 +108,7 @@ No model weights or voices are bundled.
 | Package | Licence |
 |---|---|
 | react, react-dom | MIT |
+| @fontsource-variable/geist (the Geist font, see below) | OFL-1.1 |
 | vite, @vitejs/plugin-react | MIT |
 | tailwindcss, @tailwindcss/vite | MIT |
 | typescript | Apache-2.0 |
@@ -142,5 +143,10 @@ Used only to build the app and not part of it:
 
 ## Fonts
 
-The UI uses system fonts that ship with Windows (Segoe UI, Nirmala UI). They are not
-redistributed.
+The main window uses **Geist** (variable font, from `@fontsource-variable/geist` 6.0.2). Copyright
+2024 The Geist Project Authors (https://github.com/vercel/geist-font.git), SIL Open Font License 1.1.
+The font files are part of the UI build, unchanged, so the window looks the same without internet. The
+licence text ships next to them: `apps/desktop/public/licenses/Geist-OFL.txt`.
+
+Telugu and Hindi letters, and the desktop overlay, use system fonts that ship with Windows (Nirmala
+UI, Segoe UI). They are not redistributed.

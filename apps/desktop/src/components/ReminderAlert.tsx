@@ -51,7 +51,7 @@ export function ReminderAlert({ chime }: { chime: boolean }) {
         const k = r.kind ?? 'reminder'
         return (
           <Glass key={r.id} role="alert" className="glass-alert fade-up pointer-events-auto flex items-start gap-3 rounded-[26px] p-4">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-saffron/15 text-saffron" aria-hidden>
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-contrast/[0.07] text-fg" aria-hidden>
               <KindIcon kind={k} />
             </span>
             <div className="min-w-0 flex-1">

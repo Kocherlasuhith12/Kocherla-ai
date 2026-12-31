@@ -369,6 +369,7 @@ fn main() {
                 .title("KOCHERLA AI")
                 .inner_size(1280.0, 820.0)
                 .min_inner_size(900.0, 600.0)
+                .prevent_overflow() // never larger than the screen without the taskbar
                 .center()
                 .additional_browser_args(BROWSER_ARGS)
                 .build()?;

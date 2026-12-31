@@ -111,10 +111,11 @@ interface Msg {
   created_at: number
 }
 
-export function Conversations() {
+/** `find`: what was typed in the menu's search field. */
+export function Conversations({ find = '' }: { find?: string }) {
   const L = useT()
   const f = useFmt()
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(find)
   const [list, setList] = useState<Conv[] | null>(null)
   const [open, setOpen] = useState<{ id: string; msgs: Msg[] } | null>(null)
   const load = () => api.get<Conv[]>(`/api/conversations${q ? `?q=${encodeURIComponent(q)}` : ''}`).then(setList)
