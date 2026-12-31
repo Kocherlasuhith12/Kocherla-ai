@@ -80,7 +80,7 @@ export function HomePage({
         </div>
       </div>
       <div className="shrink-0 px-4 pb-6 pt-4 wide:px-11 wide:pb-7">
-        <Composer talk={talk} theme={themeOf(part)} text={text} setText={setText} input={input} openTalk={() => go('assistant')} />
+        <Composer talk={talk} theme={themeOf(part)} text={text} setText={setText} input={input} openTalk={() => go('conversations')} />
       </div>
     </div>
   )

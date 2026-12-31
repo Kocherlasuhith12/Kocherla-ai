@@ -1,7 +1,7 @@
 # All commands
 
-What you can say to KOCHERLA AI, in one place. Say "Hey Kocherla" first, or type the command in the
-Voice Assistant page. These are the English forms; most also work in Telugu and Hindi (examples in
+What you can say to KOCHERLA AI, in one place. Say "Hey Kocherla" first, or type the command on
+Home. These are the English forms; most also work in Telugu and Hindi (examples in
 [actions.md](actions.md#example-commands), [android-companion.md](android-companion.md#what-you-can-say)
 and [music-hub.md](music-hub.md#voice-commands)).
 

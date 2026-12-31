@@ -14,7 +14,6 @@ const S = {
   speaking: { en: 'Speaking — talk to interrupt', te: 'మాట్లాడుతున్నాను — ఆపడానికి మాట్లాడండి', hi: 'जवाब दे रहे हैं — रोकने के लिए बोलिए' },
   start: { en: 'Start assistant', te: 'అసిస్టెంట్ ప్రారంభించండి', hi: 'असिस्टेंट शुरू करें' },
   stop: { en: 'Turn off microphone', te: 'మైక్ ఆఫ్ చేయండి', hi: 'माइक बंद करें' },
-  type_here: { en: 'Type a message instead…', te: 'ఇక్కడ టైప్ చేయండి…', hi: 'यहाँ टाइप करें…' },
   mic_on: { en: 'Microphone on', te: 'మైక్ ఆన్‌లో ఉంది', hi: 'माइक चालू है' },
 } as const
 

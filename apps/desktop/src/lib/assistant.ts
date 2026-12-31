@@ -15,7 +15,7 @@ export interface Line {
   role: 'user' | 'assistant' | 'system'
   text: string
   lang?: string
-  meta?: string // set when the reply is complete
+  done?: boolean // the reply is complete
   links?: Link[]
   email?: EmailDraft // a draft KOCHERLA wrote; shown as an editable card
 }
@@ -66,7 +66,6 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
   const [file, setFile] = useState<AttachedFile | null>(null) // attached on Home, for the next question asked there
   const [connLost, setConnLost] = useState(false)
   const [connTick, setConnTick] = useState(0)
-  const [lastMetrics, setLastMetrics] = useState<Record<string, unknown> | null>(null)
   const client = useRef<VoiceClient | null>(null)
   const pendingLinks = useRef<Link[] | null>(null)
   const was = useRef<VoiceState>('off')
@@ -86,7 +85,7 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
   const appendAssistant = (delta: string) =>
     setLines((ls) => {
       const last = ls[ls.length - 1]
-      if (last?.role === 'assistant' && !last.meta) return [...ls.slice(0, -1), { ...last, text: last.text + delta }]
+      if (last?.role === 'assistant' && !last.done) return [...ls.slice(0, -1), { ...last, text: last.text + delta }]
       return [...ls, { id: ++lineId, role: 'assistant', text: delta }]
     })
 
@@ -113,23 +112,13 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
           appendAssistant(e.text as string)
           break
         case 'assistant_done': {
-          const m = (e.metrics ?? {}) as Record<string, unknown>
-          setLastMetrics(m)
           // read the ref here, not in the updater: React may run an updater twice
           const links = pendingLinks.current ?? undefined
           pendingLinks.current = null
           setLines((ls) => {
             const last = ls[ls.length - 1]
             if (last?.role !== 'assistant') return ls
-            const meta = [
-              m.stt_s != null && `STT ${m.stt_s}s`,
-              m.llm_ttft_s != null && `LLM first token ${m.llm_ttft_s}s`,
-              m.tokens_per_s != null && `${m.tokens_per_s} tok/s`,
-              m.first_audio_s != null && `first audio ${m.first_audio_s}s`,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-            return [...ls.slice(0, -1), { ...last, meta: meta || 'done', links }]
+            return [...ls.slice(0, -1), { ...last, done: true, links }]
           })
           break
         }
@@ -279,7 +268,7 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
   const view: VoiceState = micOn || state === 'thinking' || state === 'speaking' ? state : 'off'
 
   return {
-    client, state, view, connected, connLost, micOn, level, lines, notices, pending, error, lastMetrics,
+    client, state, view, connected, connLost, micOn, level, lines, notices, pending, error,
     // models that read their reasoning aloud are not offered for voice
     models: models.filter((m) => !status?.voice_excluded_models?.includes(m.id)),
     model, setModel, wake, setWake, language, setLanguage, speed, setSpeed,

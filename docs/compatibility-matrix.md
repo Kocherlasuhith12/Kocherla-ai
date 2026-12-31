@@ -94,7 +94,7 @@ end-to-end voice turn has been measured yet.
 | Moving orb beside the answer on Home and beside “Thinking…” in the overlay | thinking-orbs 0.3 (part of the UI build, uses no network) | MIT | ✅ |
 | Ring on the Voice Assistant page | voice-ring 0.2 (part of the UI build, uses no network; KOCHERLA gives it the loudness only) | MIT | ✅ |
 | Metal ring around the round Ask button (Home), microphone (Voice Assistant) and Send button (overlay) | metal-fx 2.0 (part of the UI build, uses no network), with shaders from Paper Shaders | MIT · Apache-2.0 (Paper Shaders) | ✅ |
-| Light on the edge of the ask box (Home), the Stop button and the message box (Voice Assistant) and the box in the overlay while KOCHERLA works | border-beam 1.4 (part of the UI build, uses no network) | MIT | ✅ |
+| Light on the edge of the ask box (Home), the Stop button (Voice Assistant) and the box in the overlay while KOCHERLA works | border-beam 1.4 (part of the UI build, uses no network) | MIT | ✅ |
 | Fonts | Geist, part of the UI build; Windows Nirmala UI / Segoe UI for Telugu and Hindi (system, not redistributed) | OFL-1.1 · system | ✅; Noto Sans Telugu/Devanagari (OFL) for Android 📋 (deferred) |
 | Music playback | PyAV (FFmpeg) + sounddevice (own player); VLC / MPV evaluated, not needed | BSD-3 (PyAV) · LGPL (FFmpeg) · MIT (sounddevice) | ✅ verified on real speakers 2026-12-28 |
 | Music tags and artwork | PyAV (Mutagen not used: GPL-2.0) | BSD-3 | ✅ |

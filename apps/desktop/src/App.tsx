@@ -285,8 +285,7 @@ function TalkPages({
         <HomePage talk={talk} status={status} {...home} />
       ) : (
         <div className={`${PAGE} gap-3`}>
-          <h1 className="page-title shrink-0">{title}</h1>
-          <Assistant talk={talk} uiLang={uiLang} status={status} theme={theme} />
+          <Assistant title={title} talk={talk} uiLang={uiLang} status={status} theme={theme} />
         </div>
       )}
     </>

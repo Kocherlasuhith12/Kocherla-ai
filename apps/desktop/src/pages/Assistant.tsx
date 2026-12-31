@@ -30,10 +30,12 @@ const GENDERS: { id: Gender; label: string }[] = [
   { id: 'female', label: 'Female' },
 ]
 
-export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang: UiLang; status: Status | null; theme: Theme }) {
-  const { client, state, view, level, micOn, lines, notices, error, connLost, lastMetrics, wake, setWake, language, setLanguage, speed, setSpeed, model, setModel, models } = talk
+const EXAMPLE: Record<UiLang, string> = { en: '“Hey Kocherla, what time is it?”', te: '“హే కొచ్చెర్ల, టైమ్ ఎంత?”', hi: '“हे कोचेर्ला, अभी कितने बजे हैं?”' }
+
+/** Talking by voice. Typing is on Home and older conversations on their own page; here is the last question and answer. */
+export function Assistant({ title, talk, uiLang, status, theme }: { title: string; talk: Talk; uiLang: UiLang; status: Status | null; theme: Theme }) {
+  const { client, state, view, level, micOn, lines, notices, error, connLost, wake, setWake, language, setLanguage, speed, setSpeed } = talk
   const [voice, setVoice] = useState<VoiceState_ | null>(null)
-  const [typed, setTyped] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
   const pttDown = useRef(false)
   const L = useT()
@@ -57,12 +59,13 @@ export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang:
     : []
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })
+    // follows an answer that is being written; links and a draft are read from the top
+    if (!lines[lines.length - 1]?.links && !lines[lines.length - 1]?.email) scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })
   }, [lines])
 
   // Push to talk with the Space bar (ignored while typing in an input).
   useEffect(() => {
-    const isTyping = (e: KeyboardEvent) => (e.target as HTMLElement)?.closest('input, textarea, select')
+    const isTyping = (e: KeyboardEvent) => (e.target as HTMLElement)?.closest('input:not([type=range]), textarea, select')
     const down = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.repeat || isTyping(e) || !client.current?.micOn) return
       e.preventDefault()
@@ -83,12 +86,14 @@ export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang:
   }, [client])
 
   const busy = state === 'thinking' || state === 'speaking'
-  const sendTyped = () => {
-    const text = typed.trim()
-    if (!text) return
-    setTyped('')
-    void talk.ask(text)
-  }
+  const turn = lines.slice(Math.max(0, lines.map((l) => l.role).lastIndexOf('user')))
+  const heard = turn[0]?.role === 'user' ? turn[0] : undefined
+  const replies = turn.filter((l) => l.role === 'assistant')
+  const latest = lines[lines.length - 1] // "Stopped", "Saved to memory", …
+  // the ring makes room for what is below it
+  const cards = replies.some((l) => l.links || l.email)
+  const long = cards || replies.some((l) => l.text.length > 160)
+  const ring = cards || (talk.pending && replies.length) ? 'tiny' : talk.pending || long ? 'small' : 'full'
 
   const label =
     !micOn && state !== 'thinking' && state !== 'speaking'
@@ -106,7 +111,7 @@ export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang:
   const hint =
     state === 'speaking'
       ? L('Talk or press Stop to interrupt')
-      : state === 'listening'
+      : micOn && state === 'listening'
         ? L('Go ahead, I’m listening')
         : micOn && wake
           ? L('Or hold Space to talk')
@@ -115,15 +120,24 @@ export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang:
             : L('Your voice stays on this device')
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
-      {/* Presence column */}
-      <section className="stage flex min-h-0 shrink-0 flex-col overflow-x-hidden overflow-y-auto px-2 lg:flex-1 lg:shrink">
-      <div className="m-auto flex max-w-full flex-col items-center gap-5 py-4">
-        <Orb state={view} theme={theme} level={level} outputLevel={() => client.current?.outputLevel() ?? 0} />
+    <>
+      <div className="relative z-10 flex min-h-11 shrink-0 items-center justify-between gap-3">
+        <h1 className="page-title">{title}</h1>
+        {lines.length > 0 && (
+          <button className="btn-ghost shrink-0" onClick={talk.startOver}>
+            <PlusIcon /> {L('New conversation')}
+          </button>
+        )}
+      </div>
+      {/* it begins behind the title, so that the ring's glow is not cut off there */}
+      <section className="stage -mt-14 flex flex-auto shrink-0 flex-col overflow-x-hidden overflow-y-auto px-2 pt-6 max-wide:pt-14 wide:min-h-0 wide:flex-1 wide:shrink">
+      {/* all of it stays in view; only the answer gives way, and scrolls */}
+      <div className="flex min-h-0 max-w-full flex-1 flex-col items-center justify-center-safe gap-5 pb-4 pt-2 *:shrink-0">
+        <Orb size={ring} state={view} theme={theme} level={level} outputLevel={() => client.current?.outputLevel() ?? 0} />
 
         <div className="relative -mt-2 text-center" aria-live="polite">
           <p className="indic font-display text-2xl font-light tracking-tight text-fg sm:text-[28px]">{label}</p>
-          <p className="mt-1.5 text-sm text-subtle">{hint}</p>
+          {!turn.length && <p className="mt-1.5 text-sm text-subtle">{hint}</p>}
           {micOn && (
             <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-kumkum/25 bg-kumkum/[0.07] px-3 py-1 text-xs text-kumkum">
               <span className="relative flex size-1.5">
@@ -134,6 +148,44 @@ export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang:
             </p>
           )}
         </div>
+
+        <div className={`flex w-[44rem] max-w-full flex-col text-center ${long ? 'min-h-32 shrink!' : ''}`}>
+          {heard && (
+            <p lang={heard.lang} className="indic line-clamp-2 shrink-0 break-words text-[15px] text-muted" title={heard.text}>
+              “{heard.text}”
+            </p>
+          )}
+          {replies.length > 0 && (
+            <div ref={scroller} className="mt-2 min-h-0 space-y-2 overflow-y-auto max-wide:max-h-[50vh]" aria-live="polite">
+              {replies.map((l) => (
+                <div key={l.id} lang={l.lang}>
+                  {l.text && <p className="indic whitespace-pre-wrap break-words text-[19px] leading-relaxed text-fg">{l.text}</p>}
+                  {l.links && (
+                    <div className="mx-auto max-w-xl text-left">
+                      <Links links={l.links} />
+                    </div>
+                  )}
+                  {l.email && (
+                    <div className="mx-auto mt-2 max-w-xl text-left">
+                      <EmailCard draft={l.email} onClose={() => talk.closeEmail(l.id)} />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {latest?.role === 'system' && (
+            <p key={latest.id} className="indic fade-up mt-2 shrink-0 text-[13px] text-subtle" role="status">
+              {latest.text}
+            </p>
+          )}
+          {!turn.length && (
+            <p className="indic text-sm text-muted">
+              {L('Try saying')} <span lang={uiLang}>{EXAMPLE[uiLang]}</span>
+            </p>
+          )}
+        </div>
+        <ConfirmBox talk={talk} className="w-[28rem] max-w-full" />
 
         <Glass className="flex flex-wrap items-center justify-center gap-2 rounded-[30px] p-2.5">
           <button className="btn-ghost !gap-3 !p-0 !pr-5" onClick={() => void talk.toggleMic(false)}>
@@ -184,6 +236,10 @@ export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang:
           {voice?.gender && (
             <Segmented label={L('Voice')} value={voice.gender} options={GENDERS.map((g) => ({ id: g.id, label: L(g.label) }))} onChange={(g) => void chooseGender(g)} />
           )}
+          <label className="flex h-9 items-center gap-2.5 px-2 tabular-nums text-fg" title={L('Speech speed')}>
+            {L('Speed')} {speed.toFixed(1)}×
+            <input type="range" min={0.7} max={1.4} step={0.1} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-20 accent-teal" aria-label={L('Speech speed')} />
+          </label>
         </Glass>
         {voiceMissing.length > 0 && (
           <p className="relative max-w-md text-center text-xs text-muted">
@@ -195,7 +251,7 @@ export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang:
 
         {speechMissing && (
           <p className="relative max-w-md text-center text-sm text-saffron">
-            {L('The speech recognition model is not installed. Open AI Models → Speech models to download it, or type below.')}
+            {L('The speech recognition model is not installed. Open AI Models → Speech models to download it, or type on Home.')}
           </p>
         )}
         {connLost && (
@@ -216,103 +272,7 @@ export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang:
         ))}
       </div>
       </section>
-
-      {/* Conversation column */}
-      <Glass as="section" className="flex h-[70vh] min-h-0 w-full shrink-0 flex-col rounded-[28px] lg:h-auto lg:w-[400px]" aria-label={L('Conversation')}>
-        <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-          <select className="input !w-auto min-w-0 flex-1 !rounded-full !py-1.5" value={model} onChange={(e) => setModel(e.target.value)} aria-label={L('Model')}>
-            {models.map((m) => (
-              <option key={`${m.provider}/${m.id}`} value={`${m.provider}/${m.id}`}>
-                {m.id} · {m.provider}
-                {m.parameters ? ` · ${m.parameters}` : ''}
-              </option>
-            ))}
-          </select>
-          <label className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted" title={L('Speech speed')}>
-            {speed.toFixed(1)}×
-            <input type="range" min={0.7} max={1.4} step={0.1} value={speed} onChange={(e) => setSpeed(+e.target.value)} className="w-16 accent-teal" />
-          </label>
-          <button
-            className="btn-ghost shrink-0 !px-3 !py-1.5"
-            title={L('New conversation')}
-            onClick={talk.startOver}
-          >
-            <PlusIcon /> {L('New')}
-          </button>
-        </div>
-
-        <div ref={scroller} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5">
-          {lines.length === 0 && (
-            <div className="mt-8 space-y-3 text-center">
-              <p className="label">{L('Try saying')}</p>
-              {['“Hey Kocherla, what time is it?”', '“హే కొచ్చెర్ల, కృత్రిమ మేధస్సు అంటే ఏమిటి?”', '“हे कोचेर्ला, मुझे एक कहानी सुनाओ”'].map((s) => (
-                <p key={s} className="indic mx-auto w-fit rounded-full border border-line bg-contrast/[0.02] px-4 py-1.5 text-sm text-muted">
-                  {s}
-                </p>
-              ))}
-            </div>
-          )}
-          {lines.map((l) =>
-            l.role === 'system' ? (
-              <p key={l.id} className="fade-up text-center text-[11px] text-subtle">
-                {l.text}
-              </p>
-            ) : (
-              <div key={l.id} className={`fade-up flex ${l.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  lang={l.lang}
-                  className={`indic max-w-[85%] whitespace-pre-wrap text-[15px] ${
-                    l.role === 'user'
-                      ? 'rounded-2xl rounded-br-md bg-fg px-3.5 py-2 text-canvas'
-                      : 'rounded-2xl rounded-bl-md border border-line bg-[var(--g-bubble)] px-3.5 py-2 text-fg'
-                  }`}
-                >
-                  {l.text}
-                  {l.links && <Links links={l.links} />}
-                  {l.email && (
-                    <div className="mt-2 w-[min(560px,70vw)] whitespace-normal">
-                      <EmailCard draft={l.email} onClose={() => talk.closeEmail(l.id)} />
-                    </div>
-                  )}
-                  {l.meta && <div className={`mt-1 text-[11px] ${l.role === 'user' ? 'opacity-60' : 'text-subtle'}`}>{l.meta}</div>}
-                </div>
-              </div>
-            ),
-          )}
-        </div>
-
-        <ConfirmBox talk={talk} className="m-3" />
-
-        <form
-          className="p-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            sendTyped()
-          }}
-        >
-          <Beam on={state === 'thinking'} size="line" theme={theme}>
-            <div className="flex items-center gap-2 rounded-full border border-line bg-[var(--g-well)] py-1.5 pl-4 pr-1.5 shadow-[var(--g-well-shadow)] transition focus-within:border-contrast/25 focus-within:ring-4 focus-within:ring-contrast/[0.05]">
-              <input
-                className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-                placeholder={t('type_here', uiLang)}
-                aria-label={L('Message')}
-              />
-              <button className="btn-primary !size-9 !p-0" type="submit" disabled={!typed.trim()} aria-label={L('Send')} title={L('Send')}>
-                <SendIcon />
-              </button>
-            </div>
-          </Beam>
-        </form>
-        {lastMetrics && (
-          <p className="px-5 pb-3 text-[11px] text-subtle">
-            {L('Last turn:')} {String(lastMetrics.provider ?? '')} {String(lastMetrics.model ?? '')}
-            {lastMetrics.turn_s != null && ` · ${L('total {s} s', { s: String(lastMetrics.turn_s) })}`}
-          </p>
-        )}
-      </Glass>
-    </div>
+    </>
   )
 }
 
@@ -337,14 +297,6 @@ function PlusIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
       <path d="M12 5v14M5 12h14" />
-    </svg>
-  )
-}
-
-function SendIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M12 19V5M5 12l7-7 7 7" />
     </svg>
   )
 }

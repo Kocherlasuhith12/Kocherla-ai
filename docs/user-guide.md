@@ -40,6 +40,8 @@ data.
   effects* are off in the Windows settings, under Accessibility > Visual effects). It is the same
   conversation as on the **Voice Assistant** page. A coloured light on the edge of the box shows
   that KOCHERLA is still working on your question or speaking the answer.
+- **Open conversation**, beside the answer: opens the **Conversations** page with all messages. This
+  ends the conversation on Home.
 - **Attach**, below the box: choose a PDF, Word (.docx), text or picture file and ask about it, for
   example *"What is the total, and when is it due?"*. KOCHERLA reads the file on your PC and does not
   keep it; the conversation shows only its name. You can go on asking about it.
@@ -65,8 +67,12 @@ once.
 | **Speaking** | It is answering. **Just start talking to interrupt it.** |
 
 The ring bends with your voice while it is listening, and with KOCHERLA's voice while it is speaking.
-It is dim and still while the assistant is off. While KOCHERLA works on a question, the edge of the
-message box is lit; the edge of **Stop** is lit as long as there is something to stop.
+It is dim and still while the assistant is off. The edge of **Stop** is lit as long as there is
+something to stop.
+
+Below the ring you see your last question, as KOCHERLA heard it, and the answer, with its links or
+email draft. When an action needs your OK, **Allow** and **Deny** appear there too. Older messages are
+on the **Conversations** page.
 
 - **Wake phrase.** Say *"Hey Kocherla"* or just *"Kocherla"*, then your question. You can say
   both in one breath, e.g. *"Hey Kocherla, what time is it?"*. The Telugu (*హే కొచ్చెర్ల*) and
@@ -78,8 +84,8 @@ message box is lit; the edge of **Stop** is lit as long as there is something to
   rooms or if the wake phrase is missed.
 - **Follow-up.** After an answer, it listens for 8 seconds for a follow-up without the wake
   phrase.
-- **Typing.** Use the text box here or on **Home**. Typed replies are shown and spoken in the same
-  way.
+- **Typing.** Use the box on **Home**. It is the same conversation, and the answers are shown and
+  spoken there, too.
 - **Turn off.** Press *Turn off microphone*. The microphone is never used in the background
   when the assistant is off, unless you turn on background listening (below).
 
@@ -268,10 +274,11 @@ On the **Voice Assistant** page:
 |---|---|
 | Wake word checkbox | when off, only push-to-talk works |
 | Reply language (Auto / English / తెలుగు / हिन्दी) | Auto follows your language; the others force a reply language |
-| Model | which local LLM answers |
 | Speed slider (0.7×–1.4×) | speed of spoken replies |
-| New conversation | starts a fresh conversation |
+| New conversation, at the top right once you have talked | starts a fresh conversation |
 | Male / Female | the voice for all three languages; saved for the next start |
+
+Which local model answers is chosen in the box on **Home**.
 
 ### What KOCHERLA calls you
 

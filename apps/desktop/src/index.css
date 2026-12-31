@@ -375,12 +375,10 @@ html.dark[data-glass="clear"] {
 }
 /* The page's end stays clear of the player, which floats over it. */
 .shell:has([data-player]) .page-scroll { padding-bottom: 6.5rem; }
-/* Voice Assistant on a wide window: nothing scrolls, and the player stays left of the chat. */
-@media (width >= 64rem) {
-  .shell[data-page="assistant"] .page-scroll { overflow: hidden; padding-bottom: 1.75rem; }
-  .shell[data-page="assistant"]:has([data-player]) .stage { padding-bottom: 5.25rem; }
-  .shell[data-page="assistant"]:has([data-player]) .orb { width: min(21rem, 34vh); }
-  .shell[data-page="assistant"] [data-player] { right: calc(2.75rem + 400px + 0.75rem); }
+/* Voice Assistant on a wide window: the page itself never scrolls, and the ring makes room for the player. */
+@media (width >= 56.25rem) {
+  .shell[data-page="assistant"] .page-scroll { overflow: hidden; }
+  .shell[data-page="assistant"]:has([data-player]) { --ring: 0.76; }
 }
 
 body {
