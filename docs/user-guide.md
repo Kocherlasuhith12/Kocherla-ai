@@ -94,9 +94,14 @@ Kocherla" in the background**. It is off by default. While it is on:
   the wake phrase, on this computer. Windows shows its own microphone icon in the taskbar
   while it does, and the tray tooltip says *listening for "Hey Kocherla"*.
 - A small dark pill hangs from the top centre of the screen while it listens. Click it to type.
+- The orb in it, its ring and the wave show what KOCHERLA is doing. They bend with your voice while it
+  listens and with its own voice while it speaks. While it thinks, one light runs round the ring. With
+  *Animation effects* off in the Windows settings they rest while KOCHERLA waits, and still move while it
+  listens, thinks or speaks.
 - Saying *"Hey Kocherla"* drops the pill down into a card: what you said in a bubble, the
-  answer under it, and a box to type in. It folds back up 8 seconds after the conversation
-  goes quiet. Press **Esc** or the stop button to fold it at once. The small orb at the top
+  answer under it, and a box to type in (press Enter or the round arrow to send). A light runs
+  round the box while KOCHERLA is thinking. The card folds back up 8 seconds after the conversation
+  goes quiet. Press **Esc** or the stop button to fold it at once. The orb at the top
   left opens the full KOCHERLA window.
 - **Hold Ctrl+Alt to speak**, then let go. This works whenever the desktop app is running,
   even with background listening off. The microphone is open only while you hold the keys and

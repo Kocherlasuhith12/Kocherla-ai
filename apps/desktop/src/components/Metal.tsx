@@ -14,14 +14,15 @@ const PRESET = { dark: 'chromatic', light: 'silver' } as const // the chromatic 
 /**
  * A ring of liquid metal around a round icon, for the one main control of the ask box or of the voice page.
  * It takes away a button's own fill and focus outline, so the frame has them. Without WebGL the frame is a
- * plain round button. `reflect` is a neighbour that catches some of its light (dark theme only).
+ * plain round button. `reflect` is a neighbour that catches some of its light (dark theme only). All metal in
+ * one window shares one colour: `preset` is for the overlay, which is a window of its own.
  * - The package hides its content until the first picture is drawn: `visible` and `opacity` undo that.
  * - It measures itself after `zoom` (see .fit) and draws before it, so it must stand at its real size: Home
  *   takes the zoom back for it.
  * - While paused it draws nothing new: a new size or coming into view leaves the ring empty, a new theme
  *   leaves the old one. So with Windows' animations off it draws for a moment then, and stands still again.
  */
-export function Metal({ theme, reflect, className = '', children }: { theme: Theme; reflect?: RefObject<HTMLElement | null>; className?: string; children: ReactElement }) {
+export function Metal({ theme, preset = PRESET[theme], reflect, className = '', children }: { theme: Theme; preset?: 'chromatic' | 'silver' | 'gold'; reflect?: RefObject<HTMLElement | null>; className?: string; children: ReactElement }) {
   const calm = useSyncExternalStore(watch, () => window.matchMedia(REDUCED).matches)
   const frame = useRef<HTMLDivElement>(null)
   const [still, setStill] = useState(false)
@@ -47,7 +48,7 @@ export function Metal({ theme, reflect, className = '', children }: { theme: The
   return (
     <MetalFx
       ref={frame}
-      preset={PRESET[theme]}
+      preset={preset}
       variant="circle"
       innerShadow
       strength={0.9}

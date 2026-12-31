@@ -1,8 +1,12 @@
-import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ThinkingOrb } from 'thinking-orbs'
 import { playWakeChime, preloadWakeSound, wakeBands } from '../lib/chime'
 import { api } from '../lib/api'
 import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
+import { Beam } from '../components/Beam'
 import { EmailCard, type EmailDraft } from '../components/EmailCard'
+import { FireOrb, FireWave, type Sense } from '../components/Fire'
+import { Metal } from '../components/Metal'
 
 // Load the user's own wake sound (if any) before the first "Hey Kocherla".
 preloadWakeSound()
@@ -23,95 +27,11 @@ const invoke: Invoke = (cmd, args) => (tauri ? tauri.invoke(cmd, args) : Promise
 
 const HIDE_AFTER_MS = 8000
 const POLL_MS = 3000
-const BARS = [0.55, 0.85, 1, 0.8, 0.6]
 
 declare global {
   interface Window {
     __kocherlaPtt?: (down: boolean) => void
   }
-}
-
-/** The small orange, red and black orb. It always drifts and breathes; while KOCHERLA is
- * listening, thinking or speaking it swirls faster and glows brighter. */
-function FireDot({ size = 18, busy = false, active = false }: { size?: number; busy?: boolean; active?: boolean }) {
-  const fast = busy || active
-  const blob = (bg: string, anim: string, secs: number): CSSProperties => ({
-    position: 'absolute',
-    inset: '-20%',
-    borderRadius: '9999px',
-    background: bg,
-    filter: `blur(${Math.max(1, size / 7)}px)`,
-    mixBlendMode: 'screen',
-    animation: `${anim} ${fast ? secs / 2.5 : secs}s ease-in-out infinite`,
-  })
-  return (
-    <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
-      {/* The aura outside the orb: a slowly turning ring of the same fire colours, and ripples
-          that spread out while KOCHERLA is listening, thinking or speaking. */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute rounded-full"
-        style={{
-          inset: -size * 0.7,
-          background: 'conic-gradient(from 0deg, #ff7a1a00, #ff7a1a, #e11d2a, #ffb15c33, #ffd27a, #e11d2a, #ff7a1a00)',
-          WebkitMask: 'radial-gradient(circle, transparent 40%, #000 47%, #000 60%, transparent 70%)',
-          mask: 'radial-gradient(circle, transparent 40%, #000 47%, #000 60%, transparent 70%)',
-          filter: `blur(${Math.max(1, size / 9)}px)`,
-          opacity: fast ? 1 : 0.85,
-          animation: `orb-spin ${fast ? 1.4 : 4.5}s linear infinite, aura-breathe ${fast ? 0.9 : 3.2}s ease-in-out infinite`,
-          transition: 'opacity 400ms ease',
-        }}
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute rounded-full"
-        style={{
-          inset: -size * 0.35,
-          background: 'radial-gradient(circle, rgb(255 122 26 / 0.45) 0%, rgb(225 29 42 / 0.18) 45%, transparent 70%)',
-          animation: `aura-breathe ${fast ? 0.9 : 3.2}s ease-in-out infinite`,
-        }}
-      />
-      {fast &&
-        [0, 0.6, 1.2].map((d) => (
-          <span
-            key={d}
-            aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-full"
-            style={{
-              border: `${Math.max(1, size / 14)}px solid rgb(255 140 50 / 0.8)`,
-              animation: `aura-ripple 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) ${d}s infinite`,
-            }}
-          />
-        ))}
-    <span
-      className="relative inline-block shrink-0 overflow-hidden rounded-full"
-      style={{
-        width: size,
-        height: size,
-        background: 'radial-gradient(circle at 50% 55%, #3a0606 0%, #120202 70%, #000 100%)',
-        boxShadow: fast
-          ? '0 0 16px rgb(255 122 26 / 0.85), 0 0 4px rgb(225 29 42 / 0.9)'
-          : '0 0 10px rgb(255 122 26 / 0.5)',
-        animation: `orb-breathe ${fast ? 0.9 : 3.2}s ease-in-out infinite`,
-        transition: 'box-shadow 300ms ease',
-      }}
-    >
-      <span style={{ position: 'absolute', inset: 0, animation: `orb-spin ${fast ? 1.6 : 6}s linear infinite` }}>
-        <span style={blob('radial-gradient(circle at 35% 35%, #ffb15c 0%, #ff7a1a 35%, transparent 65%)', 'blob-a', 4)} />
-        <span style={blob('radial-gradient(circle at 65% 60%, #e11d2a 0%, #b3121c 35%, transparent 65%)', 'blob-b', 5)} />
-        <span style={blob('radial-gradient(circle at 50% 30%, #ffd27a 0%, transparent 45%)', 'blob-c', 3.4)} />
-      </span>
-      <span
-        style={{
-          position: 'absolute',
-          inset: 0,
-          borderRadius: '9999px',
-          background: 'radial-gradient(circle at 32% 26%, rgb(255 255 255 / 0.35) 0%, transparent 28%)',
-        }}
-      />
-    </span>
-    </span>
-  )
 }
 
 export function Overlay() {
@@ -130,7 +50,6 @@ export function Overlay() {
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  const bars = useRef<(HTMLSpanElement | null)[]>([])
   const level = useRef(0)
   const live = useRef({ state })
   const ptt = useRef({ want: false, started: false })
@@ -187,9 +106,8 @@ export function Overlay() {
   }, [collapse])
 
   // The wake intro's animation: a light sweep and a burst, timed to the sound's length; the orb
-  // and the bars follow the sound itself (wakeBands) in the frame loop.
+  // and the wave follow the sound itself (see sense).
   const [intro, setIntro] = useState<{ key: number; secs: number } | null>(null)
-  const orbBox = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     if (!intro) return
     const t = setTimeout(() => setIntro(null), intro.secs * 1000 + 200)
@@ -340,48 +258,15 @@ export function Overlay() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onEvent])
 
-  // Voice bars in the pill: the mic while listening, the answer's voice while speaking.
-  useEffect(() => {
-    let raf = 0
-    let smooth = 0
-    const frame = (now: number) => {
-      const bands = wakeBands(BARS.length)
-      const orb = orbBox.current
-      if (bands) {
-        // The intro is playing: the bars are its spectrum, the orb swells and glows with it.
-        const lvl = bands.reduce((a, b) => a + b, 0) / bands.length
-        bands.forEach((v, i) => bars.current[i]?.style.setProperty('height', `${(4 + 14 * v).toFixed(1)}px`))
-        if (orb) {
-          orb.style.transform = `scale(${(1 + lvl * 0.45).toFixed(3)})`
-          orb.style.filter = `brightness(${(1 + lvl * 0.9).toFixed(2)}) saturate(${(1 + lvl * 0.5).toFixed(2)})`
-        }
-        smooth = lvl
-        raf = requestAnimationFrame(frame)
-        return
-      }
-      if (orb && orb.style.transform) {
-        orb.style.transform = ''
-        orb.style.filter = ''
-      }
-      const s = live.current.state
-      const raw =
-        s === 'listening' || ptt.current.started
-          ? Math.min(1, level.current * 7)
-          : s === 'speaking'
-            ? Math.min(1, (client.current?.outputLevel() ?? 0) * 6)
-            : s === 'thinking'
-              ? 0.35 + 0.25 * Math.sin(now / 160)
-              : 0
-      smooth += (raw - smooth) * 0.25
-      BARS.forEach((k, i) => {
-        const wobble = 0.5 + 0.5 * Math.sin(now / 140 + i * 1.3)
-        const h = 4 + 12 * k * Math.max(0.12, smooth * (0.6 + 0.4 * wobble))
-        bars.current[i]?.style.setProperty('height', `${h.toFixed(1)}px`)
-      })
-      raf = requestAnimationFrame(frame)
-    }
-    raf = requestAnimationFrame(frame)
-    return () => cancelAnimationFrame(raf)
+  // What the orb, its ring and the wave follow: the wake sound while it plays, the microphone while
+  // listening, the answer's voice while speaking.
+  const sense = useCallback<Sense>(() => {
+    const bands = wakeBands(5)
+    if (bands) return { mood: 'speaking', level: bands.reduce((a, b) => a + b, 0) / bands.length }
+    const s = live.current.state
+    if (s === 'listening' || ptt.current.started) return { mood: 'listening', level: level.current * 7 }
+    if (s === 'speaking') return { mood: 'speaking', level: (client.current?.outputLevel() ?? 0) * 6 }
+    return { mood: s === 'thinking' ? 'thinking' : 'idle', level: 0 }
   }, [])
 
   const mode: 'hidden' | 'notch' | 'open' = open ? 'open' : micOn && background ? 'notch' : 'hidden'
@@ -426,15 +311,13 @@ export function Overlay() {
 
   const send = () => {
     const text = typed.trim()
-    if (!text) return
+    if (!text) return input.current?.focus()
     setTyped('')
     setHeard(text)
     setReply('')
     cancelHide()
     client.current?.sendText(text)
   }
-
-  const busy = state === 'listening' || state === 'thinking' || state === 'speaking'
 
   if (mode !== 'open') {
     return (
@@ -446,16 +329,10 @@ export function Overlay() {
               setTimeout(() => input.current?.focus(), 50)
             }}
             title="KOCHERLA is listening for “Hey Kocherla”"
-            className="ov-pill flex h-[38px] w-[200px] items-center justify-center gap-3 rounded-b-2xl border border-t-0 border-line bg-canvas transition-transform duration-200 ease-out hover:scale-[1.04] active:scale-95"
+            className="ov-pill flex h-[38px] w-[200px] items-center justify-center gap-1.5 overflow-hidden rounded-b-2xl border border-t-0 border-line bg-canvas transition-transform duration-200 ease-out hover:scale-[1.04] active:scale-95"
           >
-            <span ref={orbBox} className="inline-grid transition-transform duration-150">
-              <FireDot size={14} active={!!intro || state === 'listening' || state === 'speaking'} />
-            </span>
-            <span className="flex h-4 items-center gap-[3px]">
-              {BARS.map((_, i) => (
-                <span key={i} ref={(el) => { bars.current[i] = el }} className="w-[3px] rounded-full bg-saffron" style={{ height: 4 }} />
-              ))}
-            </span>
+            <FireOrb size={38} orb={6.6} ring={12.2} sense={sense} />
+            <FireWave width={100} height={24} sense={sense} />
           </button>
         )}
       </div>
@@ -464,7 +341,7 @@ export function Overlay() {
 
   return (
     <div ref={box} className="inline-block">
-      <div className={`${closing ? 'ov-close' : 'ov-open'} ov-card relative w-[600px] origin-top overflow-hidden rounded-b-[28px] border border-t-0 border-line bg-canvas px-5 pb-5 pt-5 text-fg shadow-2xl`}>
+      <div className={`${closing ? 'ov-close' : 'ov-open'} ov-card relative w-[600px] origin-top overflow-hidden rounded-b-[32px] border border-t-0 border-line bg-canvas p-3.5 pt-3 text-fg`}>
         {intro && (
           <>
             {/* a band of fire light sweeping across the card, and a glow rising from the top edge */}
@@ -472,62 +349,78 @@ export function Overlay() {
             <span key={`g${intro.key}`} aria-hidden className="ov-glow" style={{ animationDuration: `${intro.secs}s` }} />
           </>
         )}
-        <div className="flex items-center justify-between">
-          <button onClick={openApp} title="Open KOCHERLA" className="grid size-8 place-items-center rounded-full transition-transform duration-200 hover:scale-110 active:scale-90">
-            <span ref={orbBox} className="relative inline-grid transition-transform duration-150">
-              {intro && <span key={intro.key} aria-hidden className="ov-burst" style={{ animationDuration: `${intro.secs}s` }} />}
-              <FireDot size={20} busy={state === 'thinking'} active={!!intro || state === 'listening' || state === 'speaking'} />
+        <div className="flex h-[60px] items-center justify-between">
+          <button onClick={openApp} title="Open KOCHERLA" aria-label="Open KOCHERLA" className="ring-focus relative -ml-0.5 grid size-[60px] place-items-center rounded-full transition-transform duration-200 hover:scale-105 active:scale-95">
+            {intro && <span key={intro.key} aria-hidden className="ov-burst" style={{ animationDuration: `${intro.secs}s` }} />}
+            <span className="-m-1">
+              <FireOrb size={68} orb={11.5} ring={21} sense={sense} />
             </span>
           </button>
-          <span className="flex h-4 items-center gap-[3px]">
-            {BARS.map((_, i) => (
-              <span key={i} ref={(el) => { bars.current[i] = el }} className="w-[3px] rounded-full bg-saffron" style={{ height: 4 }} />
-            ))}
+          <span className="pointer-events-none absolute left-1/2 -translate-x-1/2">
+            <FireWave width={270} height={40} sense={sense} />
           </span>
-          <button onClick={stop} title="Stop (Esc)" aria-label="Stop" className="grid size-8 place-items-center rounded-full transition-transform duration-200 hover:bg-contrast/10 active:scale-90">
-            <span className="size-3 rounded-[3px] bg-fg/80" />
+          <button onClick={stop} title="Stop (Esc)" aria-label="Stop" className="ring-focus mr-1.5 grid size-11 place-items-center rounded-full border border-line bg-contrast/[0.04] transition duration-200 hover:bg-contrast/10 active:scale-90">
+            <span className="size-[13px] rounded-[3.5px] bg-fg/90" />
           </button>
         </div>
 
         {heard && (
-          <p key={heard} className="fade-up mt-3 rounded-2xl bg-contrast/[0.07] px-4 py-3 text-[15px] font-medium leading-snug">{heard}</p>
+          <p key={heard} className="fade-up mt-2.5 rounded-[18px] bg-contrast/[0.07] px-4 py-3 text-[15px] font-medium leading-snug">{heard}</p>
         )}
         {draft && (
-          <div className="mt-4">
+          <div className="mt-3.5">
             <EmailCard key={draft.subject + draft.body} draft={draft} onClose={() => setDraft(null)} />
           </div>
         )}
-        {(reply || (busy && heard)) && (
-          <p className="fade-up mt-4 max-h-[340px] overflow-y-auto whitespace-pre-wrap px-1 text-[15px] leading-relaxed" style={{ animationDelay: '80ms' }}>
-            {reply || <span className="text-muted">…</span>}
+        {reply ? (
+          <p className="fade-up mt-3.5 max-h-[340px] overflow-y-auto whitespace-pre-wrap px-4 text-[15px] leading-relaxed" style={{ animationDelay: '80ms' }}>
+            {reply}
           </p>
+        ) : (
+          heard &&
+          state === 'thinking' && (
+            <p className="mt-3.5 flex items-center gap-2.5 px-3 text-[15px] leading-relaxed text-muted">
+              <ThinkingOrb state="composing" size={20} theme="dark" aria-hidden /> Thinking…
+            </p>
+          )
         )}
-        {confirm && <p className="mt-3 px-1 text-sm font-medium text-saffron">{confirm}</p>}
+        {confirm && <p className="mt-3 px-4 text-sm font-medium text-saffron">{confirm}</p>}
 
-        <form
-          className="relative mt-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            send()
-          }}
-        >
-          <input
-            ref={input}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            onFocus={cancelHide}
-            className="w-full bg-transparent px-1 py-1 text-[15px] text-fg outline-none"
-            aria-label="Type a message"
-          />
-          {!typed && (
-            <span className="pointer-events-none absolute inset-y-0 left-1 flex items-center gap-1.5 text-[15px] text-muted">
-              Type or hold
-              <kbd className="rounded-md bg-contrast/10 px-1.5 py-0.5 text-[11px] font-medium text-fg/80">ctrl</kbd>
-              <kbd className="rounded-md bg-contrast/10 px-1.5 py-0.5 text-[11px] font-medium text-fg/80">alt</kbd>
-              to speak
-            </span>
-          )}
-        </form>
+        <div className="mt-4">
+          <Beam on={state === 'thinking'} size="md" theme="dark" colors="sunset" lively>
+            <form
+              className="relative flex h-[54px] items-center overflow-clip rounded-full border border-line bg-surface pl-5 pr-[5px] transition-colors has-[input:focus-visible]:border-contrast/30"
+              onSubmit={(e) => {
+                e.preventDefault()
+                send()
+              }}
+            >
+              <input
+                ref={input}
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                onFocus={cancelHide}
+                className="h-full min-w-0 flex-1 bg-transparent pr-3 text-[15px] text-fg outline-none"
+                aria-label="Type a message"
+              />
+              {!typed && (
+                <span className="pointer-events-none absolute inset-y-0 left-5 flex items-center gap-2 text-[15px] text-muted">
+                  Type or hold
+                  <kbd className="ov-key">Ctrl</kbd>
+                  <kbd className="ov-key">Alt</kbd>
+                  to speak
+                </span>
+              )}
+              <Metal theme="dark" preset="gold">
+                <button className="grid size-[42px] place-items-center rounded-full text-fg" aria-label="Send" title="Send">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M12 19V5M5 12l7-7 7 7" />
+                  </svg>
+                </button>
+              </Metal>
+            </form>
+          </Beam>
+        </div>
       </div>
     </div>
   )

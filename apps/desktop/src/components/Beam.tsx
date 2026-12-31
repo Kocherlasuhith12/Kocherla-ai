@@ -13,11 +13,12 @@ const STILL = `@media (prefers-reduced-motion: reduce) {
  * A light on the edge of one box or button while KOCHERLA is working on something: `md` goes around a box,
  * `sm` around a button, `line` along the lower edge of a one-line field. Nothing is drawn when `on` is false.
  * The package cuts off what stands out of its frame; its light is clipped anyway, and shadows and focus
- * outlines must show, so `overflow` is undone.
+ * outlines must show, so `overflow` is undone. `lively`: it travels with Windows' animations off, too (in the
+ * overlay, where the user asked for it).
  */
-export function Beam({ on, size, theme, className = '', children }: { on: boolean; size: 'md' | 'sm' | 'line'; theme: Theme; className?: string; children: ReactElement }) {
+export function Beam({ on, size, theme, colors = 'colorful', lively = false, className = '', children }: { on: boolean; size: 'md' | 'sm' | 'line'; theme: Theme; colors?: 'colorful' | 'sunset'; lively?: boolean; className?: string; children: ReactElement }) {
   return (
-    <BorderBeam active={on} size={size} theme={theme} css={STILL} className={`grid overflow-visible! ${className}`}>
+    <BorderBeam active={on} size={size} theme={theme} colorVariant={colors} css={lively ? undefined : STILL} className={`grid overflow-visible! ${lively ? 'lively' : ''} ${className}`}>
       {children}
     </BorderBeam>
   )

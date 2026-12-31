@@ -85,7 +85,7 @@
 
 /* ---- The main window: black and white ------------------------------------------------------------
    html[data-glass] = solid | frosted | clear (Settings → Appearance). The desktop overlay has no such
-   attribute and keeps the colours and the font above. Colour is left for warnings, errors, deleting and
+   attribute and keeps the colours above; its card has the same font. Colour is left for warnings, errors, deleting and
    the voice ring; the accent (teal) is ink here. */
 [data-glass] {
   --font-sans: "Geist Variable", system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Telugu", "Noto Sans Devanagari", sans-serif;
@@ -584,39 +584,23 @@ option {
   @apply inline-flex items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] text-muted;
 }
 
-/* ---- The overlay's moving parts ------------------------------------------------------------- */
-@keyframes blob-a {
-  0%, 100% { transform: translate(-18%, -12%) scale(1); }
-  50% { transform: translate(14%, 10%) scale(1.15); }
+/* ---- The overlay's card and its moving parts (orb, ring and wave: components/Fire.tsx) -------- */
+.ov-card {
+  --k-hover: var(--k-raised);
+  font-family: "Geist Variable", system-ui, "Segoe UI", "Nirmala UI", "Noto Sans Telugu", "Noto Sans Devanagari", sans-serif;
 }
-@keyframes blob-b {
-  0%, 100% { transform: translate(16%, 14%) scale(1.1); }
-  50% { transform: translate(-14%, -10%) scale(0.9); }
-}
-@keyframes blob-c {
-  0%, 100% { transform: translate(10%, -16%) scale(0.95); }
-  50% { transform: translate(-12%, 16%) scale(1.1); }
-}
-@keyframes orb-breathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.08); }
-}
-@keyframes aura-breathe {
-  0%, 100% { transform: scale(0.94); opacity: 0.75; }
-  50% { transform: scale(1.08); opacity: 1; }
-}
-@keyframes aura-ripple {
-  0% { transform: scale(1); opacity: 0.8; }
-  100% { transform: scale(2.6); opacity: 0; }
+.ov-key {
+  padding: 2px 8px; border: 1px solid var(--k-line); border-radius: 7px; background: rgb(255 255 255 / 0.07);
+  color: color-mix(in oklab, var(--k-fg) 85%, transparent); font-family: inherit; font-size: 12px; font-weight: 500; line-height: 1.35;
 }
 /* The overlay card unfolds from the pill at the top of the screen, and folds back into it. */
 @keyframes ov-open {
   0% { clip-path: inset(0 33% calc(100% - 38px) 33% round 0 0 16px 16px); transform: scale(0.96); opacity: 0.6; }
   60% { opacity: 1; }
-  100% { clip-path: inset(0 0 0 0 round 0 0 28px 28px); transform: scale(1); opacity: 1; }
+  100% { clip-path: inset(0 0 0 0 round 0 0 32px 32px); transform: scale(1); opacity: 1; }
 }
 @keyframes ov-close {
-  0% { clip-path: inset(0 0 0 0 round 0 0 28px 28px); transform: scale(1); opacity: 1; }
+  0% { clip-path: inset(0 0 0 0 round 0 0 32px 32px); transform: scale(1); opacity: 1; }
   100% { clip-path: inset(0 33% calc(100% - 38px) 33% round 0 0 16px 16px); transform: scale(0.97); opacity: 0; }
 }
 .ov-open { animation: ov-open 0.52s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
@@ -666,9 +650,6 @@ option {
   55% { transform: scale(3.4); opacity: 0.35; }
   100% { transform: scale(4.5); opacity: 0; }
 }
-@keyframes orb-spin {
-  to { transform: rotate(360deg); }
-}
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
@@ -678,7 +659,7 @@ option {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  :not(.lively, .lively *), :not(.lively, .lively *)::before, :not(.lively, .lively *)::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
