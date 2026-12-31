@@ -16,5 +16,5 @@ export default defineConfig({
       '/ws': { target: backend.replace('http', 'ws'), ws: true },
     },
   },
-  build: { outDir: 'dist', chunkSizeWarningLimit: 800 },
+  build: { outDir: 'dist', chunkSizeWarningLimit: 900 },
 })

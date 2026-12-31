@@ -22,6 +22,7 @@ import { RoutinesPage } from './pages/Routines'
 import { MusicPage } from './pages/Music'
 import { MobilePage } from './pages/Mobile'
 import { SecurityPage } from './pages/Security'
+import { MetalKeeper } from './components/Metal'
 import { PlayerBar } from './components/PlayerBar'
 import { ReminderAlert } from './components/ReminderAlert'
 import { SecurityAlert } from './components/SecurityAlert'
@@ -276,11 +277,18 @@ function TalkPages({
     onOpen(talk.connected)
     return () => onOpen(false)
   }, [talk.connected, onOpen])
-  if (page === 'home') return <HomePage talk={talk} status={status} {...home} />
+  const theme = themeOf(home.part)
   return (
-    <div className={`${PAGE} gap-3`}>
-      <h1 className="page-title shrink-0">{title}</h1>
-      <Assistant talk={talk} uiLang={uiLang} status={status} />
-    </div>
+    <>
+      <MetalKeeper theme={theme} />
+      {page === 'home' ? (
+        <HomePage talk={talk} status={status} {...home} />
+      ) : (
+        <div className={`${PAGE} gap-3`}>
+          <h1 className="page-title shrink-0">{title}</h1>
+          <Assistant talk={talk} uiLang={uiLang} status={status} theme={theme} />
+        </div>
+      )}
+    </>
   )
 }

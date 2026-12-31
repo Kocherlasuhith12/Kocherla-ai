@@ -449,7 +449,7 @@ export function ToolsPage() {
 }
 
 const LOOKS: Record<GlassLevel, { label: string; about: string }> = {
-  solid: { label: 'Plain', about: 'Black and white, with no effects and no picture behind the page. The least work for your graphics chip.' },
+  solid: { label: 'Plain', about: 'Black and white, with no picture behind the page. The least work for your graphics chip.' },
   frosted: { label: 'Frosted glass', about: 'Glass surfaces over a coloured picture. Softer and easier to read than clear glass.' },
   clear: { label: 'Clear glass', about: 'Shows more of what is behind the glass.' },
 }

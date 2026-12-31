@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { EmailCard } from '../components/EmailCard'
 import { Glass } from '../components/Glass'
+import { Beam } from '../components/Beam'
+import { Metal } from '../components/Metal'
 import { Orb } from '../components/Orb'
 import { ConfirmBox, Links } from '../components/Reply'
 import { Segmented } from '../components/Segmented'
 import { api, type Status } from '../lib/api'
 import type { Talk } from '../lib/assistant'
+import type { Theme } from '../lib/daytime'
 import { t, useT, type UiLang } from '../lib/i18n'
 
 const LANGS = [
@@ -27,7 +30,7 @@ const GENDERS: { id: Gender; label: string }[] = [
   { id: 'female', label: 'Female' },
 ]
 
-export function Assistant({ talk, uiLang, status }: { talk: Talk; uiLang: UiLang; status: Status | null }) {
+export function Assistant({ talk, uiLang, status, theme }: { talk: Talk; uiLang: UiLang; status: Status | null; theme: Theme }) {
   const { client, state, view, level, micOn, lines, notices, error, connLost, lastMetrics, wake, setWake, language, setLanguage, speed, setSpeed, model, setModel, models } = talk
   const [voice, setVoice] = useState<VoiceState_ | null>(null)
   const [typed, setTyped] = useState('')
@@ -79,6 +82,7 @@ export function Assistant({ talk, uiLang, status }: { talk: Talk; uiLang: UiLang
     }
   }, [client])
 
+  const busy = state === 'thinking' || state === 'speaking'
   const sendTyped = () => {
     const text = typed.trim()
     if (!text) return
@@ -115,7 +119,7 @@ export function Assistant({ talk, uiLang, status }: { talk: Talk; uiLang: UiLang
       {/* Presence column */}
       <section className="stage flex min-h-0 shrink-0 flex-col overflow-x-hidden overflow-y-auto px-2 lg:flex-1 lg:shrink">
       <div className="m-auto flex max-w-full flex-col items-center gap-5 py-4">
-        <Orb state={view} level={level} outputLevel={() => client.current?.outputLevel() ?? 0} />
+        <Orb state={view} theme={theme} level={level} outputLevel={() => client.current?.outputLevel() ?? 0} />
 
         <div className="relative -mt-2 text-center" aria-live="polite">
           <p className="indic font-display text-2xl font-light tracking-tight text-fg sm:text-[28px]">{label}</p>
@@ -132,8 +136,13 @@ export function Assistant({ talk, uiLang, status }: { talk: Talk; uiLang: UiLang
         </div>
 
         <Glass className="flex flex-wrap items-center justify-center gap-2 rounded-[30px] p-2.5">
-          <button className={`${micOn ? 'btn-ghost' : 'btn-primary'} !px-5 !py-2.5`} onClick={() => void talk.toggleMic(false)}>
-            <MicIcon /> {micOn ? t('stop', uiLang) : t('start', uiLang)}
+          <button className="btn-ghost !gap-3 !p-0 !pr-5" onClick={() => void talk.toggleMic(false)}>
+            <Metal theme={theme}>
+              <span className="grid size-11 place-items-center rounded-full text-fg">
+                <MicIcon />
+              </span>
+            </Metal>
+            {micOn ? t('stop', uiLang) : t('start', uiLang)}
           </button>
           <button
             className="btn-ghost !px-5 !py-2.5"
@@ -145,13 +154,15 @@ export function Assistant({ talk, uiLang, status }: { talk: Talk; uiLang: UiLang
           >
             {L('Hold to talk')}
           </button>
-          <button
-            className="btn-ghost !px-5 !py-2.5"
-            disabled={state !== 'thinking' && state !== 'speaking'}
-            onClick={() => client.current?.interrupt()}
-          >
-            <StopIcon /> {L('Stop')}
-          </button>
+          <Beam on={busy} size="sm" theme={theme}>
+            <button
+              className="btn-ghost !px-5 !py-2.5"
+              disabled={!busy}
+              onClick={() => client.current?.interrupt()}
+            >
+              <StopIcon /> {L('Stop')}
+            </button>
+          </Beam>
         </Glass>
 
         <Glass className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-[24px] px-2 py-1.5 text-sm">
@@ -279,18 +290,20 @@ export function Assistant({ talk, uiLang, status }: { talk: Talk; uiLang: UiLang
             sendTyped()
           }}
         >
-          <div className="flex items-center gap-2 rounded-full border border-line bg-[var(--g-well)] py-1.5 pl-4 pr-1.5 shadow-[var(--g-well-shadow)] transition focus-within:border-contrast/25 focus-within:ring-4 focus-within:ring-contrast/[0.05]">
-            <input
-              className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              placeholder={t('type_here', uiLang)}
-              aria-label={L('Message')}
-            />
-            <button className="btn-primary !size-9 !p-0" type="submit" disabled={!typed.trim()} aria-label={L('Send')} title={L('Send')}>
-              <SendIcon />
-            </button>
-          </div>
+          <Beam on={state === 'thinking'} size="line" theme={theme}>
+            <div className="flex items-center gap-2 rounded-full border border-line bg-[var(--g-well)] py-1.5 pl-4 pr-1.5 shadow-[var(--g-well-shadow)] transition focus-within:border-contrast/25 focus-within:ring-4 focus-within:ring-contrast/[0.05]">
+              <input
+                className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                placeholder={t('type_here', uiLang)}
+                aria-label={L('Message')}
+              />
+              <button className="btn-primary !size-9 !p-0" type="submit" disabled={!typed.trim()} aria-label={L('Send')} title={L('Send')}>
+                <SendIcon />
+              </button>
+            </div>
+          </Beam>
         </form>
         {lastMetrics && (
           <p className="px-5 pb-3 text-[11px] text-subtle">

@@ -20,7 +20,7 @@ export const STRINGS: Record<string, [string, string]> = {
   "KOCHERLA runs on your computer. This page only connects to it.": ["KOCHERLA మీ కంప్యూటర్‌లో నడుస్తుంది. ఈ పేజీ దానికి కనెక్ట్ అవుతుంది, అంతే.", "KOCHERLA आपके कंप्यूटर पर चलता है। यह पेज बस उससे जुड़ता है।"],
   "Look": ["రూపం", "रूप"],
   "Plain": ["సాదా", "सादा"],
-  "Black and white, with no effects and no picture behind the page. The least work for your graphics chip.": ["నలుపు, తెలుపు మాత్రమే; ఎఫెక్ట్‌లు, వెనుక చిత్రం ఉండవు. గ్రాఫిక్స్ చిప్‌కి అతి తక్కువ పని.", "सिर्फ़ काला और सफ़ेद; कोई इफ़ेक्ट नहीं, पीछे कोई तस्वीर नहीं। ग्राफ़िक्स चिप पर सबसे कम काम।"],
+  "Black and white, with no picture behind the page. The least work for your graphics chip.": ["నలుపు, తెలుపు మాత్రమే; వెనుక చిత్రం ఉండదు. గ్రాఫిక్స్ చిప్‌కి అతి తక్కువ పని.", "सिर्फ़ काला और सफ़ेद; पीछे कोई तस्वीर नहीं। ग्राफ़िक्स चिप पर सबसे कम काम।"],
   "Glass surfaces over a coloured picture. Softer and easier to read than clear glass.": ["రంగుల చిత్రం మీద గాజు రూపం. పారదర్శక గాజు కన్నా మృదువుగా, చదవడానికి సులభంగా ఉంటుంది.", "रंगीन तस्वीर के ऊपर काँच का रूप। साफ़ काँच से नरम और पढ़ने में आसान।"],
   "{deg} and {sky} in {city}": ["{city} లో {deg}, {sky}", "{city} में {deg}, {sky}"],
   "{deg} in {city}": ["{city} లో {deg}", "{city} में {deg}"],

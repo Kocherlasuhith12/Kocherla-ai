@@ -33,10 +33,13 @@ data.
   saying *"play Telugu songs"*.
 - **Phone:** whether your phone is connected, and its battery.
 - **Model, Speech, Security:** if something is wrong, the text is a link to the page that helps.
-- **Ask KOCHERLA**, at the bottom: type a question or a command and press **Ask**. Or press the
-  microphone and speak; you don't need the wake phrase. The microphone goes off by itself when the
-  conversation is over. The answer appears above the box. It is the same conversation as on the
-  **Voice Assistant** page.
+- **Ask KOCHERLA**, at the bottom: type a question or a command and press the round arrow
+  (**Ask**) or Enter. Or press the microphone and speak; you don't need the wake phrase. The
+  microphone goes off by itself when the conversation is over. The answer appears above the box,
+  beside an orb that moves while KOCHERLA is thinking or speaking (it stands still when *Animation
+  effects* are off in the Windows settings, under Accessibility > Visual effects). It is the same
+  conversation as on the **Voice Assistant** page. A coloured light on the edge of the box shows
+  that KOCHERLA is still working on your question or speaking the answer.
 - **Attach**, below the box: choose a PDF, Word (.docx), text or picture file and ask about it, for
   example *"What is the total, and when is it due?"*. KOCHERLA reads the file on your PC and does not
   keep it; the conversation shows only its name. You can go on asking about it.
@@ -60,6 +63,10 @@ once.
 | **Listening…** | It is hearing you. A red *Microphone on* badge is shown whenever the mic is active. |
 | **Thinking…** | Your speech is being transcribed and answered on this computer. |
 | **Speaking** | It is answering. **Just start talking to interrupt it.** |
+
+The ring bends with your voice while it is listening, and with KOCHERLA's voice while it is speaking.
+It is dim and still while the assistant is off. While KOCHERLA works on a question, the edge of the
+message box is lit; the edge of **Stop** is lit as long as there is something to stop.
 
 - **Wake phrase.** Say *"Hey Kocherla"* or just *"Kocherla"*, then your question. You can say
   both in one breath, e.g. *"Hey Kocherla, what time is it?"*. The Telugu (*హే కొచ్చెర్ల*) and

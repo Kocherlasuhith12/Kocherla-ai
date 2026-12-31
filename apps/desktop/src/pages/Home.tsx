@@ -4,7 +4,7 @@ import { api, ApiError, runTool, type Reminder, type Status, type Task, type Too
 import type { Talk } from '../lib/assistant'
 import { DayToggle } from '../components/DayToggle'
 import { TaskMark } from '../components/TaskMark'
-import type { DayPart } from '../lib/daytime'
+import { themeOf, type DayPart } from '../lib/daytime'
 import { greetingFor, NEXT_STATE, nextUp, STATE_NAME, taskState, todayTasks, WEATHER_OLD_S, weatherDue, weatherWords } from '../lib/home'
 import { LOCALE, useFmt, useLang, useT } from '../lib/i18n'
 import { useLocal, type Local } from '../lib/local'
@@ -80,7 +80,7 @@ export function HomePage({
         </div>
       </div>
       <div className="shrink-0 px-4 pb-6 pt-4 wide:px-11 wide:pb-7">
-        <Composer talk={talk} text={text} setText={setText} input={input} openTalk={() => go('assistant')} />
+        <Composer talk={talk} theme={themeOf(part)} text={text} setText={setText} input={input} openTalk={() => go('assistant')} />
       </div>
     </div>
   )
