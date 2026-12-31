@@ -8,8 +8,18 @@ This guide is for people using KOCHERLA AI on Windows. For installation, see the
 1. Make sure **Ollama** is running. It starts with Windows after you install it.
 2. Run `scripts\start.ps1`. It opens **http://127.0.0.1:8765** in your browser. Use Chrome or
    Edge.
-3. The dots in the sidebar show whether the core service, the LLM engine and the speech
-   models are ready.
+3. The bottom of the menu says **Everything is ready**, or names what is missing: the core
+   service, the LLM engine or the speech models. **Home** lists them all.
+
+## Home
+
+**Home** shows your day on one page: the next alarm, timer or reminder; your open tasks, which you
+can tick off or add to; the weather; the music that is playing; and whether your phone is connected.
+Everything comes from KOCHERLA's own data.
+
+The weather stays off until you turn on **Live weather** in *Tools & Permissions*. After that, Home
+sends the name of your city to Open-Meteo when you open it, at most once every 30 minutes, or when
+you press *Refresh*.
 
 ## Talking to KOCHERLA
 
@@ -271,7 +281,8 @@ On the **Settings** page:
 
 | Control | Effect |
 |---|---|
-| Appearance | dark or light theme |
+| Appearance: theme | dark or light |
+| Appearance: glass | *Clear* shows more of what is behind the menu, title and player; *Frosted* (the default) is easier to read; *Solid* turns the glass effects and the background picture off, which is the least work for the graphics chip that also runs the AI model |
 | Export my data (JSON) | downloads all your data |
 | Erase all my data | deletes memories, conversations, notes, reminders and the audit log. You must type ERASE to confirm |
 | Open workbench | opens Open WebUI, if it is running |

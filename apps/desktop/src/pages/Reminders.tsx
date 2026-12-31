@@ -3,6 +3,7 @@ import { api, kindName, runTool, type Reminder, type ReminderKind as Kind, type 
 import { useFmt, useT } from '../lib/i18n'
 import { Empty, ErrorText, Section } from '../components/ui'
 import { KindIcon } from '../components/KindIcon'
+import { Segmented } from '../components/Segmented'
 
 const kindOf = (r: Reminder): Kind => r.kind ?? 'reminder'
 
@@ -100,10 +101,10 @@ export function RemindersPage() {
     )
   }
 
-  const TABS: [Kind, string][] = [
-    ['alarm', L('Alarm')],
-    ['timer', L('Timer')],
-    ['reminder', L('Reminder')],
+  const TABS: { id: Kind; label: string }[] = [
+    { id: 'alarm', label: L('Alarm') },
+    { id: 'timer', label: L('Timer') },
+    { id: 'reminder', label: L('Reminder') },
   ]
 
   return (
@@ -122,20 +123,7 @@ export function RemindersPage() {
               void add()
             }}
           >
-            <div className="flex w-fit rounded-full border border-line bg-contrast/[0.03] p-1 text-sm" role="radiogroup" aria-label={L('What to set')}>
-              {TABS.map(([id, name]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={kind === id}
-                  onClick={() => setKind(id)}
-                  className={`rounded-full px-3.5 py-1 transition ${kind === id ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg'}`}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
+            <Segmented label={L('What to set')} value={kind} options={TABS} onChange={setKind} />
             <div className="flex flex-wrap gap-2">
               {kind === 'alarm' && (
                 <input type="time" className="input !w-36 tabular-nums" value={alarmAt} onChange={(e) => setAlarmAt(e.target.value)} required aria-label={L('Alarm time')} />

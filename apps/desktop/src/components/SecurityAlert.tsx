@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../lib/api'
 import { useT } from '../lib/i18n'
 import type { SecurityStatus } from '../lib/security'
+import { Glass } from './Glass'
 
 /** Cards for new security alerts, on every page. "OK" marks them as seen; the Security page keeps them all. */
 export function SecurityAlert({ status, onSeen, onOpen }: { status: SecurityStatus | null; onSeen: () => void; onOpen: () => void }) {
@@ -17,8 +18,8 @@ export function SecurityAlert({ status, onSeen, onOpen }: { status: SecurityStat
     void api.post('/api/security/events/seen').then(onSeen, () => setHidden(0))
   }
   return (
-    <div role="alert" className={`fade-up pointer-events-auto rounded-2xl border bg-surface p-4 shadow-xl ${warning ? 'border-kumkum/40' : 'border-saffron/40'}`}>
-      <p className="text-sm font-semibold text-fg">{warning ? L('Security alert') : L('Security notice')}</p>
+    <Glass role="alert" className="glass-alert fade-up pointer-events-auto rounded-[26px] p-4">
+      <p className={`text-sm font-semibold ${warning ? 'text-kumkum' : 'text-saffron'}`}>{warning ? L('Security alert') : L('Security notice')}</p>
       <p className="mt-0.5 break-words text-sm text-muted">{newest.text}.</p>
       {more > 0 && <p className="mt-1 text-xs text-subtle">{L('and {n} more', { n: more })}</p>}
       <div className="mt-3 flex gap-2">
@@ -29,6 +30,6 @@ export function SecurityAlert({ status, onSeen, onOpen }: { status: SecurityStat
           {L('Show details')}
         </button>
       </div>
-    </div>
+    </Glass>
   )
 }

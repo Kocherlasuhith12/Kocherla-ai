@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api, type Status } from '../lib/api'
 import { useFmt, useT } from '../lib/i18n'
+import { GLASS_LEVELS, type GlassLevel } from '../lib/glass'
+import { Segmented } from '../components/Segmented'
 import { Empty, ErrorText, Section, Stat } from '../components/ui'
 
 interface Snapshot {
@@ -445,25 +447,47 @@ export function ToolsPage() {
   )
 }
 
-export function SettingsPage({ status, theme, setTheme }: { status: Status | null; theme: 'dark' | 'light'; setTheme: (t: 'dark' | 'light') => void }) {
+const GLASS: Record<GlassLevel, { label: string; about: string }> = {
+  clear: { label: 'Clear glass', about: 'Shows more of what is behind the glass.' },
+  frosted: { label: 'Frosted glass', about: 'Softer and easier to read.' },
+  solid: { label: 'Solid', about: 'No glass effects and no picture behind the page. The least work for your graphics chip, so good on battery or while the AI is busy.' },
+}
+
+export function SettingsPage({
+  status,
+  theme,
+  setTheme,
+  glass,
+  setGlass,
+}: {
+  status: Status | null
+  theme: 'dark' | 'light'
+  setTheme: (t: 'dark' | 'light') => void
+  glass: GlassLevel
+  setGlass: (g: GlassLevel) => void
+}) {
   const L = useT()
   const [msg, setMsg] = useState<string | null>(null)
   return (
     <div className="space-y-6">
       <Section title={L('Appearance')}>
-        <div className="flex gap-2">
-          {(['dark', 'light'] as const).map((t) => (
-            <button key={t} className={theme === t ? 'btn-primary' : 'btn-ghost'} onClick={() => setTheme(t)}>
-              {t === 'dark' ? L('Dark') : L('Light')}
-            </button>
-          ))}
+        <div className="space-y-4">
+          <div>
+            <p className="mb-1.5 text-sm text-muted">{L('Theme')}</p>
+            <Segmented label={L('Theme')} value={theme} options={[{ id: 'dark', label: L('Dark') }, { id: 'light', label: L('Light') }]} onChange={setTheme} />
+          </div>
+          <div>
+            <p className="mb-1.5 text-sm text-muted">{L('Glass')}</p>
+            <Segmented label={L('Glass')} value={glass} options={GLASS_LEVELS.map((id) => ({ id, label: L(GLASS[id].label) }))} onChange={setGlass} />
+            <p className="indic mt-2 text-sm text-muted">{L(GLASS[glass].about)}</p>
+          </div>
         </div>
       </Section>
       <RamSaverBox />
       <LanBox />
       <Section title={L('Privacy & data')} subtitle={L('Everything below is stored only on this computer.')}>
         <p className="text-sm text-fg">
-          {L('Data folder:')} <span className="font-mono text-xs">{status?.data_dir ?? '…'}</span>
+          {L('Data folder:')} <span className="break-all font-mono text-xs">{status?.data_dir ?? '…'}</span>
         </p>
         <ul className="indic mt-3 list-inside list-disc space-y-1 text-sm text-muted">
           <li>{L('No account, no telemetry, no cloud inference.')}</li>

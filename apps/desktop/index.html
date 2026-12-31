@@ -9,6 +9,8 @@
     <script>
       // Apply the saved theme before the first paint, so the white theme never flashes dark.
       if (localStorage.getItem('theme') === 'light') document.documentElement.classList.remove('dark')
+      // The glass look belongs to the main window; App.tsx then sets the saved strength.
+      if (location.hash !== '#overlay') document.documentElement.dataset.glass = 'frosted'
     </script>
   </head>
   <body>

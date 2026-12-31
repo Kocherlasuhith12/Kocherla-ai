@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, type Status } from './lib/api'
+import { savedGlass, type GlassLevel } from './lib/glass'
 import { LangProvider, t, tr, type UiLang } from './lib/i18n'
+import { HomePage } from './pages/Home'
 import { Assistant } from './pages/Assistant'
 import { Engines, Models } from './pages/Models'
 import { Conversations, MemoryPage } from './pages/Personal'
@@ -12,13 +14,16 @@ import { NotesPage } from './pages/Notes'
 import { RoutinesPage } from './pages/Routines'
 import { MusicPage } from './pages/Music'
 import { MobilePage } from './pages/Mobile'
+import { Glass } from './components/Glass'
 import { PlayerBar } from './components/PlayerBar'
+import { Wallpaper } from './components/Wallpaper'
 import { ReminderAlert } from './components/ReminderAlert'
 import { SecurityAlert } from './components/SecurityAlert'
 import { SecurityPage } from './pages/Security'
 import { useSecurityStatus } from './lib/security'
 
 const NAV = [
+  { id: 'home', label: 'Home', icon: 'M3 11.5 12 4l9 7.5M5.5 9.8V20h13V9.8M10 20v-5.5h4V20' },
   { id: 'assistant', label: 'Voice Assistant', icon: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM5 11a7 7 0 0 0 14 0M12 18v3' },
   { id: 'music', label: 'Music', icon: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z' },
   { id: 'conversations', label: 'Conversations', icon: 'M4 5h16v11H8l-4 4V5Z' },
@@ -38,12 +43,20 @@ const NAV = [
 ] as const
 type Page = (typeof NAV)[number]['id']
 
+const GROUPS: { title: string; pages: Page[] }[] = [
+  { title: 'Everyday', pages: ['home', 'assistant', 'music', 'conversations', 'tasks', 'reminders', 'notes'] },
+  { title: 'Connected', pages: ['mobile', 'contacts', 'routines'] },
+  { title: 'System', pages: ['memory', 'models', 'engines', 'tools', 'security', 'system', 'settings'] },
+]
+
 export default function App() {
   const [page, setPage] = useState<Page>(() => (location.hash.slice(1) as Page) || 'assistant')
   const [status, setStatus] = useState<Status | null>(null)
   const [offline, setOffline] = useState(false)
   const [uiLang, setUiLang] = useState<UiLang>(() => (localStorage.getItem('uiLang') as UiLang) || 'en')
   const [theme, setTheme] = useState<'dark' | 'light'>(() => (localStorage.getItem('theme') as 'dark' | 'light') || 'dark')
+
+  const [glass, setGlass] = useState<GlassLevel>(() => savedGlass(localStorage.getItem('glass'), matchMedia('(prefers-reduced-transparency: reduce)').matches))
 
   const failures = useRef(0)
   const refresh = useCallback(
@@ -85,6 +98,13 @@ export default function App() {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     localStorage.setItem('theme', theme)
   }, [theme])
+  useLayoutEffect(() => {
+    document.documentElement.dataset.glass = glass
+  }, [glass])
+  const chooseGlass = (g: GlassLevel) => {
+    localStorage.setItem('glass', g) // only a choice is saved, so the default can follow the system
+    setGlass(g)
+  }
   useEffect(() => {
     localStorage.setItem('uiLang', uiLang)
     document.documentElement.lang = uiLang
@@ -94,85 +114,133 @@ export default function App() {
   const L = (en: string, vars?: Record<string, string | number>) => tr(en, uiLang, vars)
   const { status: security, available: securityHere, refresh: refreshSecurity } = useSecurityStatus()
   const alerts = security?.unseen.length ?? 0
+  const title = L(NAV.find((n) => n.id === page)?.label ?? '')
+
+  // The menu shows what needs attention; Home lists everything.
+  const problems = [
+    offline && L('Local service unreachable'),
+    !offline && status && !engineUp && L('Inference engine offline'),
+    !offline && status && !status.speech.stt_installed && L('Speech model missing'),
+  ].filter((x) => typeof x === 'string')
+  const securityNote = security?.stopped ? L('Automation is stopped') : alerts ? L('New security alerts: {n}', { n: alerts }) : null
+
+  // The glass pill that marks the open page slides to it.
+  const menu = useRef<HTMLDivElement>(null)
+  const pill = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const place = () => {
+      const b = menu.current?.querySelector<HTMLElement>('[aria-current="page"]')
+      if (!b || !pill.current) return
+      pill.current.style.height = `${b.offsetHeight}px`
+      pill.current.style.transform = `translateY(${b.offsetTop}px)`
+    }
+    place()
+    menu.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
+    const watch = new ResizeObserver(place)
+    if (menu.current) watch.observe(menu.current)
+    return () => watch.disconnect()
+  }, [page, uiLang])
+
+  const banners = (
+    <>
+      {offline && (
+        <div role="alert" className="indic shrink-0 rounded-2xl border border-kumkum/30 bg-kumkum/[0.12] px-5 py-2.5 text-sm text-kumkum">
+          {L('Cannot reach the local KOCHERLA service on 127.0.0.1:8765. Start it with')} <code className="font-mono">scripts\dev.ps1</code>.
+        </div>
+      )}
+      {security?.stopped && (
+        <div role="status" className="indic flex shrink-0 flex-wrap items-center gap-3 rounded-2xl border border-saffron/30 bg-saffron/[0.12] px-5 py-2.5 text-sm text-saffron">
+          {L('Automation is stopped: KOCHERLA talks with you, but does nothing.')}
+          {page !== 'security' && (
+            <button className="underline" onClick={() => setPage('security')}>
+              {L('Open Security')}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  )
 
   return (
     <LangProvider value={uiLang}>
-    <div className="flex h-screen overflow-hidden">
-      <nav className="flex w-16 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface/70 md:w-64" aria-label={L('Main')}>
-        <div className="flex items-center gap-3 px-4 pb-5 pt-5 md:px-5">
+    <div className="shell relative h-screen overflow-hidden" data-page={page}>
+      {glass !== 'solid' && <Wallpaper theme={theme} />}
+
+      <Glass as="nav" className="fixed inset-y-3 left-3 z-20 flex w-16 flex-col rounded-[28px] md:w-[244px]" aria-label={L('Main')}>
+        <div className="flex items-center gap-3 px-4 pb-1.5 pt-3.5 md:px-5">
           <img src="/favicon.svg" alt="" className="size-8" />
-          <div className="hidden md:block">
-            <p className="font-display text-sm font-semibold tracking-[0.22em] text-fg">KOCHERLA AI</p>
-            <p className="indic text-[10px] leading-tight text-subtle">{t('tagline', uiLang)}</p>
+          <div className="hidden min-w-0 md:block">
+            <p className="font-display text-sm font-semibold tracking-[0.16em] text-fg">KOCHERLA AI</p>
+            <p className="indic truncate text-[10px] leading-tight text-muted" title={t('tagline', uiLang)}>{t('tagline', uiLang)}</p>
           </div>
         </div>
-        <ul className="flex-1 space-y-1 px-2 md:px-3">
-          {NAV.map((n) => (
-            <li key={n.id}>
-              <button
-                onClick={() => setPage(n.id)}
-                aria-current={page === n.id ? 'page' : undefined}
-                className={`relative flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm transition ${
-                  page === n.id
-                    ? 'bg-contrast/[0.07] font-medium text-fg'
-                    : 'text-muted hover:bg-contrast/[0.04] hover:text-fg'
-                }`}
-                title={L(n.label)}
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
-                  <path d={n.icon} />
-                </svg>
-                <span className="indic hidden truncate md:inline">{L(n.label)}</span>
-              </button>
-            </li>
+        <div className="nav-scroll min-h-0 flex-1 overflow-y-auto px-2 md:px-2.5">
+          <div ref={menu} className="relative py-1">
+            <span ref={pill} className="nav-pill inset-x-0 rounded-full" aria-hidden />
+            {GROUPS.map((g, i) => (
+              <div key={g.title} role="group" aria-label={L(g.title)}>
+                {i > 0 && <div className="mx-3 my-1.5 border-t border-line md:hidden" />}
+                <p className={`indic hidden px-3 pb-0.5 text-[11.5px] text-muted md:block ${i ? 'pt-1.5' : ''}`} aria-hidden>
+                  {L(g.title)}
+                </p>
+                <ul>
+                  {g.pages.map((id) => {
+                    const n = NAV.find((x) => x.id === id)!
+                    return (
+                      <li key={id}>
+                        <button
+                          onClick={() => setPage(id)}
+                          aria-current={page === id ? 'page' : undefined}
+                          className={`relative flex h-8 w-full items-center gap-3 rounded-full px-3.5 text-sm transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-teal ${
+                            page === id ? 'font-semibold text-fg' : 'text-muted hover:text-fg'
+                          }`}
+                          title={L(n.label)}
+                        >
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
+                            <path d={n.icon} />
+                          </svg>
+                          <span className="indic hidden truncate md:inline">{L(n.label)}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="hidden space-y-2 border-t border-line px-4 pb-3.5 pt-2.5 text-xs md:block">
+          {problems.map((p) => (
+            <StatusDot key={p} ok={false} label={p} />
           ))}
-        </ul>
-        <div className="hidden space-y-2 border-t border-line p-4 text-xs md:block">
-          <StatusDot ok={!offline} label={offline ? L('Local service unreachable') : L('Local service running')} />
-          <StatusDot ok={!!engineUp} label={engineUp ? `${status?.default_provider} · ${status?.default_model}` : L('Inference engine offline')} />
-          <StatusDot ok={!!status?.speech.stt_installed} label={status?.speech.stt_installed ? L('Offline speech ready') : L('Speech model missing')} />
-          {security && (
+          {securityNote && (
             <button className="block max-w-full text-left hover:underline" onClick={() => setPage('security')}>
-              <StatusDot
-                ok={security.level === 'ok'}
-                label={security.stopped ? L('Automation is stopped') : alerts ? L('New security alerts: {n}', { n: alerts }) : L('No security alerts')}
-              />
+              <StatusDot ok={false} label={securityNote} />
             </button>
           )}
-          <p className="indic pt-1 text-subtle">{L('Works without internet')}</p>
-          <div className="flex items-center gap-2 pt-1">
-          <select className="input !rounded-full !py-1.5 text-xs" value={uiLang} onChange={(e) => setUiLang(e.target.value as UiLang)} aria-label="Interface language">
-            <option value="en">Interface: English</option>
-            <option value="te">ఇంటర్‌ఫేస్: తెలుగు</option>
-            <option value="hi">इंटरफ़ेस: हिन्दी</option>
-          </select>
-          <ThemeToggle theme={theme} setTheme={setTheme} L={L} />
+          {!problems.length && !securityNote && (status ? <StatusDot ok label={L('Everything is ready')} /> : <p className="text-muted">{L('Loading…')}</p>)}
+          <div className="flex items-center gap-2">
+            <select className="input !rounded-full !py-1.5 text-xs" value={uiLang} onChange={(e) => setUiLang(e.target.value as UiLang)} aria-label="Interface language">
+              <option value="en">Interface: English</option>
+              <option value="te">ఇంటర్‌ఫేస్: తెలుగు</option>
+              <option value="hi">इंटरफ़ेस: हिन्दी</option>
+            </select>
+            <ThemeToggle theme={theme} setTheme={setTheme} L={L} />
           </div>
         </div>
-      </nav>
+      </Glass>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        {offline && (
-          <div role="alert" className="indic border-b border-kumkum/25 bg-kumkum/[0.07] px-6 py-2 text-sm text-kumkum">
-            {L('Cannot reach the local KOCHERLA service on 127.0.0.1:8765. Start it with')} <code className="font-mono">scripts\dev.ps1</code>.
-          </div>
-        )}
-        {security?.stopped && (
-          <div role="status" className="indic flex flex-wrap items-center gap-3 border-b border-saffron/25 bg-saffron/[0.07] px-6 py-2 text-sm text-saffron">
-            {L('Automation is stopped: KOCHERLA talks with you, but does nothing.')}
-            {page !== 'security' && (
-              <button className="underline" onClick={() => setPage('security')}>
-                {L('Open Security')}
-              </button>
-            )}
-          </div>
-        )}
+      <Glass as="header" className="glass-title fixed left-[88px] top-3 z-20 flex h-12 max-w-[calc(100%-6.5rem)] items-center rounded-full px-5 md:left-[268px]">
+        <h1 className="indic font-display truncate text-lg font-medium tracking-tight">{title}</h1>
+      </Glass>
+
+      <main className="page-scroll absolute inset-0 flex flex-col gap-3 overflow-y-auto pb-6 pl-[88px] pr-3 pt-[72px] md:pl-[268px]">
+        {banners}
         {page === 'assistant' ? (
           <Assistant uiLang={uiLang} status={status} onStatusChange={refresh} />
         ) : (
-          <div className="mx-auto max-w-6xl px-6 py-8">
-            <h1 className="indic font-display mb-6 text-[28px] font-light tracking-tight">{L(NAV.find((n) => n.id === page)?.label ?? '')}</h1>
+          <div className="fade-up w-full max-w-[1400px]" key={page}>
+            {page === 'home' && <HomePage status={status} offline={offline} engineUp={!!engineUp} security={security} go={setPage} />}
             {page === 'music' && <MusicPage />}
             {page === 'conversations' && <Conversations />}
             {page === 'tasks' && <TasksPage />}
@@ -187,14 +255,15 @@ export default function App() {
             {page === 'tools' && <ToolsPage />}
             {page === 'security' && <SecurityPage available={securityHere} onChange={() => void refreshSecurity()} onOpenTools={() => setPage('tools')} />}
             {page === 'system' && <SystemPage />}
-            {page === 'settings' && <SettingsPage status={status} theme={theme} setTheme={setTheme} />}
+            {page === 'settings' && <SettingsPage status={status} theme={theme} setTheme={setTheme} glass={glass} setGlass={chooseGlass} />}
           </div>
         )}
       </main>
-      {page !== 'music' && <PlayerBar />}
-      </div>
+      {/* Music and Home have the player's buttons on the page itself. */}
+      {page !== 'music' && page !== 'home' && <PlayerBar />}
+
       {/* The Voice Assistant page speaks alarms itself; elsewhere a chime draws attention to the alert. */}
-      <div className="pointer-events-none fixed right-4 top-4 z-50 flex w-80 flex-col gap-2" aria-live="assertive">
+      <div className="pointer-events-none fixed right-3 top-3 z-50 flex w-[344px] max-w-[calc(100vw-1.5rem)] flex-col gap-2" aria-live="assertive">
         <ReminderAlert chime={page !== 'assistant'} />
         {page !== 'security' && <SecurityAlert status={security} onSeen={() => void refreshSecurity()} onOpen={() => setPage('security')} />}
       </div>

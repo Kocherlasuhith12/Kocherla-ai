@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, kindName, type Reminder } from '../lib/api'
 import { useFmt, useT } from '../lib/i18n'
+import { Glass } from './Glass'
 import { KindIcon } from './KindIcon'
 
 /**
@@ -49,7 +50,7 @@ export function ReminderAlert({ chime }: { chime: boolean }) {
       {due.map((r) => {
         const k = r.kind ?? 'reminder'
         return (
-          <div key={r.id} role="alert" className="fade-up pointer-events-auto flex items-start gap-3 rounded-2xl border border-saffron/40 bg-surface p-4 shadow-xl">
+          <Glass key={r.id} role="alert" className="glass-alert fade-up pointer-events-auto flex items-start gap-3 rounded-[26px] p-4">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-saffron/15 text-saffron" aria-hidden>
               <KindIcon kind={k} />
             </span>
@@ -62,7 +63,7 @@ export function ReminderAlert({ chime }: { chime: boolean }) {
             <button className="btn-primary shrink-0 !px-3 !py-1 text-xs" onClick={() => setDue((d) => d.filter((x) => x.id !== r.id))}>
               {L('OK')}
             </button>
-          </div>
+          </Glass>
         )
       })}
     </>

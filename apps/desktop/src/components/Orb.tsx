@@ -80,7 +80,7 @@ export function Orb({ state, level, outputLevel }: { state: VoiceState; level: n
   const blobSpeed = state === 'thinking' ? 0.45 : state === 'off' ? 3 : 1
 
   return (
-    <div className="orb relative grid size-72 place-items-center sm:size-[23rem]" data-state={state} aria-hidden>
+    <div className="orb relative grid aspect-square w-[min(21rem,42vh)] place-items-center" data-state={state} aria-hidden>
       {/* Ambient light behind everything */}
       <div
         className="absolute inset-[12%] rounded-full blur-3xl transition-opacity duration-700"

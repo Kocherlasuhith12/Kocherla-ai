@@ -1,7 +1,9 @@
 import { EmailCard, type EmailDraft } from '../components/EmailCard'
 import { playWakeChime, preloadWakeSound } from '../lib/chime'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Glass } from '../components/Glass'
 import { Orb } from '../components/Orb'
+import { Segmented } from '../components/Segmented'
 import { api, type ModelInfo, type Status } from '../lib/api'
 import { t, useT, type UiLang } from '../lib/i18n'
 import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
@@ -310,15 +312,10 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
             : L('Your voice stays on this device')
 
   return (
-    <div className="flex h-full min-h-0 flex-col lg:flex-row">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
       {/* Presence column */}
-      <section className="relative flex flex-1 flex-col items-center justify-center gap-7 overflow-hidden px-6 py-10">
-        {/* Soft vignette so the ring sits in its own space */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{ background: 'radial-gradient(60% 55% at 50% 42%, color-mix(in oklab, var(--k-contrast) 4%, transparent), transparent 70%)' }}
-        />
-
+      <section className="stage flex min-h-0 shrink-0 flex-col overflow-x-hidden overflow-y-auto px-2 lg:flex-1 lg:shrink">
+      <div className="m-auto flex max-w-full flex-col items-center gap-5 py-4">
         <Orb state={visualState} level={level} outputLevel={() => client.current?.outputLevel() ?? 0} />
 
         <div className="relative -mt-2 text-center" aria-live="polite">
@@ -335,7 +332,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
           )}
         </div>
 
-        <div className="relative flex flex-wrap items-center justify-center gap-2.5">
+        <Glass className="flex flex-wrap items-center justify-center gap-2 rounded-[30px] p-2.5">
           <button className={`${micOn ? 'btn-ghost' : 'btn-primary'} !px-5 !py-2.5`} onClick={toggleMic}>
             <MicIcon /> {micOn ? t('stop', uiLang) : t('start', uiLang)}
           </button>
@@ -356,53 +353,28 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
           >
             <StopIcon /> {L('Stop')}
           </button>
-        </div>
+        </Glass>
 
-        <div className="relative flex flex-wrap items-center justify-center gap-2.5 text-sm">
-          <div className="flex rounded-full border border-line bg-contrast/[0.03] p-1" role="radiogroup" aria-label={L('Conversation language')}>
-            {LANGS.map((l) => (
-              <button
-                key={l.id}
-                role="radio"
-                aria-checked={language === l.id}
-                onClick={() => setLanguage(l.id)}
-                className={`rounded-full px-3.5 py-1 transition ${
-                  language === l.id ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg'
-                }`}
-              >
-                {l.id === 'auto' ? L('Auto') : l.label}
-              </button>
-            ))}
-          </div>
+        <Glass className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-[24px] px-2 py-1.5 text-sm">
+          <Segmented
+            label={L('Conversation language')}
+            value={language}
+            options={LANGS.map((l) => ({ id: l.id as string, label: l.id === 'auto' ? L('Auto') : l.label }))}
+            onChange={setLanguage}
+          />
           <button
             role="switch"
             aria-checked={wake}
             onClick={() => setWake(!wake)}
-            className="flex items-center gap-2.5 rounded-full border border-line bg-contrast/[0.03] py-1 pl-1.5 pr-3.5 text-muted transition hover:text-fg"
+            className="flex h-9 items-center gap-2.5 rounded-full text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
           >
-            <span className={`relative h-5 w-9 rounded-full transition ${wake ? 'bg-teal' : 'bg-contrast/15'}`}>
-              <span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${wake ? 'left-[18px]' : 'left-0.5'}`} />
-            </span>
+            <span className="switch" />
             “Hey Kocherla”
           </button>
           {voice?.gender && (
-            <div className="flex rounded-full border border-line bg-contrast/[0.03] p-1" role="radiogroup" aria-label={L('Voice')}>
-              {GENDERS.map((g) => (
-                <button
-                  key={g.id}
-                  role="radio"
-                  aria-checked={voice.gender === g.id}
-                  onClick={() => void chooseGender(g.id)}
-                  className={`rounded-full px-3.5 py-1 transition ${
-                    voice.gender === g.id ? 'bg-surface text-fg shadow-sm ring-1 ring-line' : 'text-muted hover:text-fg'
-                  }`}
-                >
-                  {L(g.label)}
-                </button>
-              ))}
-            </div>
+            <Segmented label={L('Voice')} value={voice.gender} options={GENDERS.map((g) => ({ id: g.id, label: L(g.label) }))} onChange={(g) => void chooseGender(g)} />
           )}
-        </div>
+        </Glass>
         {voiceMissing.length > 0 && (
           <p className="relative max-w-md text-center text-xs text-muted">
             {L('This voice is not installed for {langs}. Download it in AI Models; another voice is used until then.', {
@@ -432,10 +404,11 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
             {n}
           </p>
         ))}
+      </div>
       </section>
 
       {/* Conversation column */}
-      <section className="flex min-h-0 w-full flex-col border-t border-line bg-surface/60 lg:w-[440px] lg:border-l lg:border-t-0">
+      <Glass as="section" className="flex h-[70vh] min-h-0 w-full shrink-0 flex-col rounded-[28px] lg:h-auto lg:w-[400px]" aria-label={L('Conversation')}>
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           <select className="input !w-auto flex-1 !rounded-full !py-1.5" value={model} onChange={(e) => setModel(e.target.value)} aria-label={L('Model')}>
             {models
@@ -487,7 +460,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
                   className={`indic max-w-[85%] whitespace-pre-wrap text-[15px] ${
                     l.role === 'user'
                       ? 'rounded-2xl rounded-br-md bg-fg px-3.5 py-2 text-canvas'
-                      : 'rounded-2xl rounded-bl-md border border-line bg-contrast/[0.03] px-3.5 py-2 text-fg'
+                      : 'rounded-2xl rounded-bl-md border border-line bg-[var(--g-bubble)] px-3.5 py-2 text-fg'
                   }`}
                 >
                   {l.text}
@@ -547,7 +520,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
             void sendTyped()
           }}
         >
-          <div className="flex items-center gap-2 rounded-full border border-line bg-raised py-1.5 pl-4 pr-1.5 transition focus-within:border-contrast/25 focus-within:ring-4 focus-within:ring-contrast/[0.05]">
+          <div className="flex items-center gap-2 rounded-full border border-line bg-[var(--g-well)] py-1.5 pl-4 pr-1.5 shadow-[var(--g-well-shadow)] transition focus-within:border-contrast/25 focus-within:ring-4 focus-within:ring-contrast/[0.05]">
             <input
               className="min-w-0 flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
               value={typed}
@@ -566,7 +539,7 @@ export function Assistant({ uiLang, status, onStatusChange }: { uiLang: UiLang; 
             {lastMetrics.turn_s != null && ` · ${L('total {s} s', { s: String(lastMetrics.turn_s) })}`}
           </p>
         )}
-      </section>
+      </Glass>
     </div>
   )
 }

@@ -61,6 +61,216 @@
   --k-shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset;
 }
 
+/* ---- Liquid Glass ----------------------------------------------------------------------------
+   Two materials. `.glass` is for what floats (menu, page title, player, chat, alerts): it blurs what
+   is behind it and bends it at the edge (lib/glass.ts). `panel` is for what you read: a quiet, see-
+   through card with no backdrop filter, so text stays clear and the graphics chip stays free for the
+   AI model. The setting is html[data-glass] = clear | frosted | solid. The desktop overlay has no such
+   attribute and keeps the plain look below. */
+:root {
+  --g-card: var(--k-surface);
+  --g-card-border: var(--k-line);
+  --g-card-rim: none;
+  --g-card-shadow: var(--k-shadow);
+  --g-well: var(--k-raised);
+  --g-well-shadow: none;
+  --g-btn: color-mix(in oklab, var(--k-contrast) 3%, transparent);
+  --g-btn-hover: color-mix(in oklab, var(--k-contrast) 7%, transparent);
+  --g-btn-border: var(--k-line);
+  --g-btn-shadow: none;
+  --spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
+}
+[data-glass] {
+  /* text is a little stronger than on plain white or black: it sits on colour */
+  --k-muted: #44454f;
+  --k-subtle: #5c5d69;
+  --k-teal: #0b7f75;
+  --k-saffron: #b04a06;
+  --k-kumkum: #cf1640;
+  --k-line: rgb(20 22 50 / 0.1);
+  --g-tint: 255 255 255;
+  --g-tint-a: 0.56;
+  --g-blur: 16px;
+  --g-sat: 185%;
+  --g-sheen: linear-gradient(165deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.12) 38%, rgb(255 255 255 / 0.28));
+  --g-rim: linear-gradient(140deg, #fff 4%, rgb(255 255 255 / 0.35) 30%, rgb(255 255 255 / 0.25) 62%, rgb(255 255 255 / 0.95));
+  --g-inner: inset 0 1px 1px rgb(255 255 255 / 0.9), inset 0 -10px 22px -14px rgb(60 70 140 / 0.16);
+  --g-shadow: 0 0 0 0.5px rgb(30 34 80 / 0.1), 0 2px 6px rgb(30 34 80 / 0.06), 0 22px 48px -18px rgb(30 34 80 / 0.28);
+  --g-card: rgb(255 255 255 / 0.62);
+  --g-card-border: transparent;
+  --g-card-rim: linear-gradient(150deg, #fff, rgb(255 255 255 / 0.5) 40%, rgb(255 255 255 / 0.8));
+  --g-card-shadow: 0 0 0 0.5px rgb(30 34 80 / 0.07), 0 14px 34px -22px rgb(30 34 80 / 0.3);
+  --g-well: rgb(24 28 70 / 0.055);
+  --g-well-shadow: inset 0 1px 3px rgb(24 28 70 / 0.12);
+  --g-thumb: linear-gradient(180deg, #fff, rgb(255 255 255 / 0.86));
+  --g-thumb-shadow: 0 0 0 0.5px rgb(30 34 80 / 0.1), 0 3px 8px -2px rgb(30 34 80 / 0.25), inset 0 1px 0 #fff;
+  --g-btn: var(--g-thumb);
+  --g-btn-hover: linear-gradient(180deg, #fff, #f1f2f8);
+  --g-btn-border: transparent;
+  --g-btn-shadow: var(--g-thumb-shadow);
+  --g-bubble: rgb(255 255 255 / 0.66);
+}
+.dark[data-glass] {
+  --k-muted: #b3b6c4;
+  --k-subtle: #9194a4;
+  --k-teal: #2dd4bf;
+  --k-saffron: #ff9a55;
+  --k-kumkum: #ff6b86;
+  --k-line: rgb(255 255 255 / 0.09);
+  --g-tint: 12 14 24;
+  --g-tint-a: 0.52;
+  --g-sheen: linear-gradient(165deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.025) 36%, rgb(255 255 255 / 0.06));
+  --g-rim: linear-gradient(140deg, rgb(255 255 255 / 0.72) 2%, rgb(255 255 255 / 0.14) 26%, rgb(255 255 255 / 0.06) 60%, rgb(255 255 255 / 0.46));
+  --g-inner: inset 0 1px 1px rgb(255 255 255 / 0.22), inset 0 -14px 26px -18px rgb(255 255 255 / 0.2);
+  --g-shadow: 0 2px 8px rgb(0 0 0 / 0.25), 0 26px 60px -20px rgb(0 0 0 / 0.75);
+  --g-card: rgb(15 17 28 / 0.66);
+  --g-card-rim: linear-gradient(150deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.05) 38%, rgb(255 255 255 / 0.1));
+  --g-card-shadow: 0 20px 44px -28px rgb(0 0 0 / 0.8);
+  --g-well: rgb(255 255 255 / 0.06);
+  --g-well-shadow: inset 0 1px 3px rgb(0 0 0 / 0.25);
+  --g-thumb: linear-gradient(180deg, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0.13));
+  --g-thumb-shadow: inset 0 1px 0 rgb(255 255 255 / 0.38), inset 0 0 0 0.5px rgb(255 255 255 / 0.16), 0 4px 12px -4px rgb(0 0 0 / 0.6);
+  --g-btn-hover: linear-gradient(180deg, rgb(255 255 255 / 0.33), rgb(255 255 255 / 0.18));
+  --g-bubble: rgb(255 255 255 / 0.08);
+}
+[data-glass="clear"] {
+  --g-tint-a: 0.3;
+  --g-blur: 2px;
+  --g-sat: 160%;
+}
+.dark[data-glass="clear"] {
+  --g-tint-a: 0.44;
+}
+/* Solid: no glass effects at all, and no picture behind the page */
+:root[data-glass="solid"] {
+  --g-tint-a: 1;
+  --g-sheen: linear-gradient(transparent, transparent);
+  --g-card: var(--k-surface);
+}
+:root.dark[data-glass="solid"] {
+  --g-tint: 17 18 24;
+  --g-card: #0d0e13;
+}
+
+@layer components {
+  .glass {
+    position: relative;
+    background: var(--g-sheen), rgb(var(--g-tint) / var(--g-tint-a));
+    box-shadow: var(--g-shadow);
+    -webkit-backdrop-filter: blur(calc(var(--g-blur) + 9px)) saturate(var(--g-sat));
+    backdrop-filter: blur(calc(var(--g-blur) + 9px)) saturate(var(--g-sat));
+  }
+  .glass[data-lens] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: blur(var(--g-blur)) var(--lens) saturate(var(--g-sat));
+  }
+  [data-glass="solid"] .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  /* text passes behind these: always blur it away */
+  [data-glass="clear"] .glass-title { --g-blur: 7px; }
+  .glass-alert { --g-blur: 14px; }
+  [data-glass="clear"] .glass-alert { --g-tint-a: 0.62; }
+
+  /* the bright rim, on glass and cards */
+  .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: var(--g-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .glass::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: var(--g-inner);
+  }
+
+  /* a choice between a few options */
+  .seg {
+    position: relative;
+    display: inline-flex;
+    max-width: 100%;
+    padding: 3px;
+    border-radius: 99px;
+    background: var(--g-well);
+    box-shadow: var(--g-well-shadow);
+    font-size: 13px;
+  }
+  .seg button {
+    position: relative;
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 15px;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--k-fg) 78%, transparent);
+    transition: color 0.2s;
+  }
+  .seg button:hover { color: var(--k-fg); }
+  .seg button[aria-checked="true"] { color: var(--k-fg); font-weight: 600; }
+  .seg button:focus-visible { outline: 2px solid var(--k-teal); outline-offset: 1px; }
+  .seg-thumb,
+  .nav-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    background: var(--g-thumb);
+    box-shadow: var(--g-thumb-shadow);
+    transition: transform 0.6s var(--spring), width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .seg-thumb { top: 3px; height: 30px; border-radius: 15px; }
+
+  .switch {
+    display: inline-block;
+    position: relative;
+    width: 50px;
+    height: 28px;
+    flex: none;
+    border-radius: 14px;
+    background: var(--g-well);
+    box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.22), inset 0 0 0 0.5px var(--k-line);
+    transition: background-color 0.3s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 28px;
+    height: 22px;
+    border-radius: 11px;
+    background: linear-gradient(180deg, #fff, #eceef6);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
+    transition: transform 0.5s var(--spring);
+  }
+  [aria-checked="true"] > .switch { background: var(--k-teal); }
+  [aria-checked="true"] > .switch::after { transform: translateX(16px); }
+}
+.nav-scroll {
+  scrollbar-width: none;
+  mask: linear-gradient(transparent, #000 6px calc(100% - 14px), transparent);
+}
+.stage { scrollbar-width: none; }
+/* The page scrolls under the floating title and player; keep its end clear of the player. */
+.shell:has([data-player]) .page-scroll { padding-bottom: 6.5rem; }
+/* Voice Assistant on a wide window: nothing scrolls, and the player stays left of the chat. */
+@media (width >= 64rem) {
+  .shell[data-page="assistant"] .page-scroll { overflow: hidden; padding-bottom: 0.75rem; }
+  .shell[data-page="assistant"]:has([data-player]) .stage { padding-bottom: 5.25rem; }
+  .shell[data-page="assistant"]:has([data-player]) .orb { width: min(21rem, 34vh); }
+  .shell[data-page="assistant"] [data-player] { right: 424px; }
+}
+
 body {
   @apply bg-canvas text-fg antialiased;
   font-feature-settings: "ss01";
@@ -68,6 +278,12 @@ body {
 
 ::selection {
   background: color-mix(in oklab, var(--k-teal) 30%, transparent);
+}
+
+/* The lists that drop down from a select are drawn by the browser: give them solid colours. */
+option {
+  background: var(--k-surface);
+  color: var(--k-fg);
 }
 
 /* Thin, quiet scrollbars in both themes */
@@ -84,28 +300,52 @@ body {
 }
 
 @utility panel {
-  @apply rounded-2xl border border-line bg-surface;
-  box-shadow: var(--k-shadow);
+  position: relative;
+  border-radius: 24px;
+  border: 1px solid var(--g-card-border);
+  background: var(--g-card);
+  box-shadow: var(--g-card-shadow);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    pointer-events: none;
+    background: var(--g-card-rim);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
 }
 
 @utility btn {
   @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition
-    focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-contrast/30 focus-visible:ring-offset-2
-    focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-35;
+    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal
+    disabled:cursor-not-allowed disabled:opacity-40;
 }
 /* Monochrome primary: white on black, black on white. Colour is reserved for the voice ring. */
 @utility btn-primary {
   @apply btn bg-fg text-canvas shadow-sm hover:opacity-90 active:scale-[0.98];
 }
 @utility btn-ghost {
-  @apply btn border border-line bg-contrast/[0.03] text-fg hover:bg-contrast/[0.07] active:scale-[0.98];
+  @apply btn text-fg active:scale-[0.97];
+  border: 1px solid var(--g-btn-border);
+  background: var(--g-btn) border-box;
+  box-shadow: var(--g-btn-shadow);
+  &:hover:not(:disabled) {
+    background: var(--g-btn-hover) border-box;
+  }
 }
 @utility btn-danger {
   @apply btn border border-kumkum/40 bg-kumkum/10 text-kumkum hover:bg-kumkum/20;
 }
 @utility input {
-  @apply w-full rounded-xl border border-line bg-raised px-3.5 py-2 text-sm text-fg placeholder:text-subtle transition
-    focus:border-contrast/25 focus:outline-none focus:ring-4 focus:ring-contrast/[0.05];
+  @apply w-full rounded-xl border border-line px-3.5 py-2 text-sm text-fg placeholder:text-subtle transition
+    focus:border-contrast/25 focus:outline-none focus:ring-4 focus:ring-contrast/[0.06];
+  background-color: var(--g-well);
+  box-shadow: var(--g-well-shadow);
 }
 @utility label {
   @apply text-xs font-semibold uppercase tracking-wider text-subtle;
