@@ -127,6 +127,7 @@ Kocherla" in the background**. It is off by default. While it is on:
 - **Answer a message by voice:** when one was read, say *"reply, yes, I'm on my way"*. KOCHERLA asks *"Shall I reply … to
   Ravi on WhatsApp?"* and sends it only after you say yes. See
   [android-companion.md](android-companion.md#answering-messages).
+- **It also speaks up by itself** when the laptop's battery is low, and 5 minutes before a reminder. *"Turn off alerts"* ends that.
 - **Hold Ctrl+Alt to speak**, then let go. This works whenever the desktop app is running,
   even with background listening off. The microphone is open only while you hold the keys and
   for the follow-up after the answer. Ctrl+Alt shortcuts that use another key (and AltGr
@@ -158,6 +159,12 @@ names of tools and models stay in English.
 | "Remind me to call home in 10 minutes" / "naaku 5 nimishalalo gurthu cheyyi" / "10 मिनट बाद याद दिलाना" | sets a reminder; it is spoken when due |
 | "Remind me at 9 pm to take medicine" / "సాయంత్రం 6 గంటలకి మందులు అని గుర్తు చేయి" / "शाम छह बजे दवाई याद दिलाना" | a reminder at a clock time (tomorrow if that time has passed today) |
 | "What are my reminders?" / "నా అలారాలు ఏమున్నాయి" / "mere notes dikhao" | reads out what is coming up, or your latest notes |
+| "Spent 250 on lunch" / "పెట్రోల్‌కి 500" / "auto ke 80 diye" | saves the expense (see "Expenses" below) |
+| "How much did I spend this week?" / "ఈ వారం ఎంత ఖర్చు చేశాను" / "इस हफ्ते कितना खर्च किया" | the total in rupees, by category |
+| "Word of the day", "teach me a new word" | an English word with its meaning and an example |
+| "Quiz me" / "క్విజ్ మొదలుపెట్టు" / "क्विज़ शुरू करो" | five spoken vocabulary questions (see "Learning English words" below) |
+| "How do I say entrepreneur?" / "entrepreneur ela palakali" | says it slowly, listens to you, and tells which word it heard |
+| "Where's my phone?" / "నా ఫోన్ ఎక్కడ ఉంది" / "मेरा फ़ोन कहाँ है" | the paired phone rings at full volume, also on silent. Say "stop ringing" when you find it ([more](android-companion.md#finding-the-phone)) |
 | "Open Notepad" / "Calculator kholo" | opens an allowed app, after you confirm |
 | "Switch to Chrome" / "chrome ki switch avvu" / "क्रोम पर जाओ" | brings that window to the front |
 | "Minimise Chrome", "maximise this", "snap Notepad to the left" / "notepad ni minimize cheyyi" / "क्रोम को दाएँ करो" | minimises, maximises or snaps the window |
@@ -200,6 +207,9 @@ in the overlay or the main window:
   gone off move to *Gone off*, which you can clear. When one goes off, the Voice Assistant page
   says it aloud, and every other page shows an alert with a short chime. KOCHERLA must be
   open in the browser for this: it cannot wake a sleeping computer.
+- **Speak up by itself**, at the top of that page: KOCHERLA says *"Battery at 15 percent, please plug in"* (and once more at 7
+  percent), and *"Your reminder is in 5 minutes"* for a reminder you set at least 10 minutes ahead. It waits until you
+  have finished talking. Turn it off there, or say *"turn off alerts"*.
 - **Notes** shows the notes saved by *"take a note: …"* and lets you write, edit, search and
   delete them (**Ctrl+S** saves). Notes, reminders, alarms and timers by voice work in
   English, Telugu and Hindi, in the script or romanised. A reminder needs a time ("in 10
@@ -208,6 +218,8 @@ in the overlay or the main window:
   Mode. You can switch each on or off, run it now, edit its phrases and steps, create your
   own, or reset to the built-in ones. Edits are checked when you save. **Run now** runs the
   steps without speaking; say the routine's phrase to hear it.
+- **Good Morning** also tells the English **word of the day**. If you have changed your routines before, they are kept as they were:
+  add the step yourself, or reset them.
 - A **player bar** appears at the bottom of every page (except Music) while KOCHERLA is playing
   music from your music folders, with previous, pause or resume, next and stop. It does not
   control YouTube or Spotify in the browser.
@@ -236,6 +248,29 @@ If a song isn't in your music and there's no free, legal copy (most film songs),
 *"Shall I play it on YouTube?"*. Say **yes** to open it in your browser, **no** to cancel, or
 *"play … on Spotify"*. To have a film song in the music player, buy the MP3 and save it in your
 Music folder.
+
+## Expenses
+
+Tell KOCHERLA what you spent, in any of the three languages: *"spent 250 on lunch"*, *"yesterday I spent 300 on petrol"*,
+*"పెట్రోల్‌కి 500"*, *"auto ke 80 diye"*. It repeats the amount, so listen whether it heard the right one.
+
+- **Ask for the total:** *"how much did I spend this week?"*, *"how much did I spend on food last month"*, *"show my expenses"*.
+  A week begins on Monday.
+- **Correct it:** *"change the last expense to 300"*, *"delete the last expense"* (asks first).
+- Everything is in rupees and stays on this computer. KOCHERLA knows only what you tell it. There is no page for the
+  expenses yet; *Settings → Export my data* contains them.
+
+## Learning English words
+
+This needs the offline dictionary, once: `python scripts/download_dictionary.py`. KOCHERLA speaks English here, also when you ask in
+Telugu or Hindi.
+
+- **Word of the day:** part of *"good morning"*, or ask *"what's the word of the day?"*. *"Teach me a new word"* gives one more.
+- **Quiz:** say *"quiz me"*. You hear a meaning and three words, five times. Say the word, or *"first"*, *"second"*, *"third"*. *"Repeat"*
+  asks again, *"skip"* gives the answer, and *"stop"* ends it. Words you got wrong come back in later quizzes until you
+  had them right twice. *"Which words did I get wrong?"* lists them.
+- **Pronunciation:** ask *"how do I say entrepreneur?"*. KOCHERLA says the word, then slowly. You repeat it, and it tells you which
+  word it heard. It can only check the word, not your accent, and it sometimes mishears good English too.
 
 ## Personal Memory
 
@@ -354,7 +389,7 @@ On the **Settings** page:
 | Appearance: theme | *By the clock* (the default) follows the toggle on Home: light in the morning, dark in the evening and at night. *Light* and *Dark* stay as they are |
 | Appearance: look | *Plain* (the default) is black and white, and the least work for the graphics chip that also runs the AI model. *Frosted glass* and *Clear glass* put a picture behind the pages and make the menu, cards and player see-through; *Clear* shows more of it, *Frosted* is easier to read |
 | Export my data (JSON) | downloads all your data |
-| Erase all my data | deletes memories, conversations, notes, reminders and the audit log. You must type ERASE to confirm |
+| Erase all my data | deletes memories, conversations, notes, reminders, expenses, quiz results and the audit log. You must type ERASE to confirm |
 | Open workbench | opens Open WebUI, if it is running |
 
 ## Troubleshooting

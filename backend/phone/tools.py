@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import time
 
 from ..actions import contacts
 from ..tools.registry import Tool, ToolError, ToolRegistry
@@ -68,6 +69,20 @@ ALARM_NOTES = {
 REPLY_NOTES = {
     "sent": "the phone reports that the app shows the answer, or took the notification away",
     "passed": "the phone gave the answer to the app, but did not see that it was sent",
+}
+FIND_NOTES = {
+    "ringing": "the phone reports that it rings at full volume",
+    "low": "the phone rings, but it reports less than full volume",
+    "muted": "the phone plays its ringtone, but Do Not Disturb there mutes even alarms",
+    "in_call": "there is a call on the phone, so nothing was done",
+    "no_sound": "the phone was asked to ring, but it could not play a sound",
+    "offline": "the phone is not connected, so nothing was done",
+}
+RING_OFF_NOTES = {
+    "stopped": "the phone reports that it stopped ringing",
+    "not_ringing": "the phone was not ringing, so nothing was done",
+    "call": "a call is ringing on the phone, so nothing was done",
+    "offline": "the phone is not connected, so nothing was done",
 }
 _NUMBER = re.compile(r"\+?[\d\s\-()]{3,25}")
 
@@ -281,6 +296,45 @@ class PhoneActions:
         return {"on": bool(on), "verified": ok, "verification": f"the phone reports its flashlight is {'on' if on else 'off'}"
                 if ok else "the phone's flashlight did not change"}
 
+    def _reachable(self) -> bool:
+        """Is a phone connected? (Raises when phone control is off.)"""
+        try:
+            self.hub.phone()
+        except PhoneError as e:
+            if e.code != "phone_offline":
+                raise ToolError(str(e), e.code) from None
+            return False
+        return True
+
+    def find(self) -> dict:
+        """"Where's my phone?": let it ring at full volume, also on silent, until it is found. It ends by itself
+        after two minutes (Ringer.kt)."""
+        if not self._reachable():
+            seen = max((x.get("at", 0) for x in self.hub.last_seen.values()), default=0)
+            return {"state": "offline", **({"ago_s": round(max(0.0, time.time() - seen))} if seen else {}),
+                    "verified": False, "verification": FIND_NOTES["offline"]}
+        self._asks_new_app("can_ring")
+        r = _run(self.hub, "ring", {"state": "on"})
+        state = r.get("state") if r.get("state") in ("ringing", "in_call", "no_sound") else "unknown"
+        level = r.get("level") if isinstance(r.get("level"), int) else 0
+        if state == "ringing" and (r.get("muted") is True or level < 100):
+            state = "muted" if r.get("muted") is True else "low"
+        return {"state": state, "level": level, "lit": r.get("lit") is True, "verified": state == "ringing",
+                "verification": FIND_NOTES.get(state, "the phone did not say what happened")}
+
+    def stop_ringing(self) -> dict:
+        """End what ``find`` began. A call that rings is left alone: "decline the call" is for that."""
+        if not self._reachable():
+            state = "offline"
+        elif self.hub.call_state() == "ringing":
+            state = "call"
+        else:
+            self._asks_new_app("can_ring")
+            r = _run(self.hub, "ring", {"state": "off"})
+            state = r.get("state") if r.get("state") in ("stopped", "not_ringing") else "unknown"
+        return {"state": state, "verified": state == "stopped",
+                "verification": RING_OFF_NOTES.get(state, "the phone did not say what happened")}
+
     def alarm(self, at: str = "", day: str = "") -> dict:
         """A one-time alarm in the phone's own Clock app, the next time the clock shows ``at`` ("HH:MM")."""
         if day == "other":
@@ -466,6 +520,11 @@ def register_phone_actions(reg: ToolRegistry, hub: PhoneHub) -> PhoneActions:
               "song": {"type": "string", "maxLength": 200}}, a.media, verifies=True, category="phone"),
         Tool("phone_flashlight", "Turn the flashlight (torch) of the user's paired Android phone on or off",
              {"on": {"type": "boolean"}}, a.flashlight, verifies=True, category="phone"),
+        # loud, so never picked by the language model
+        Tool("phone_find", "Make the user's paired Android phone ring at full volume, even on silent, so that it is found",
+             {}, a.find, verifies=True, category="phone", routable=False),
+        Tool("phone_stop_ringing", "Stop the ringing that helps to find the phone", {}, a.stop_ringing, verifies=True,
+             category="phone", routable=False),
         Tool("phone_alarm", "Set a one-time alarm (HH:MM, 24-hour, within the next 24 hours) in the clock app of "
              "the user's paired Android phone",
              {"at": {"type": "string", "maxLength": 5},

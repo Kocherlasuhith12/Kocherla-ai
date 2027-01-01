@@ -779,6 +779,12 @@ async def delete_note(request: Request, nid: str):
     return {"deleted": ok}
 
 
+@router.get("/alerts")
+async def alerts(request: Request):
+    """Does KOCHERLA speak up by itself (battery, 5 minutes before a reminder)? Changed with the tool alerts_set."""
+    return {"on": bool(svc(request).store.get_setting("proactive_alerts", True))}
+
+
 @router.get("/reminders")
 async def reminders(request: Request):
     return svc(request).store.list_reminders(include_fired=True)

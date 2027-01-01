@@ -190,6 +190,18 @@ def screen_lines(pieces: list[dict]) -> list[str]:
     return out
 
 
+def quiet_window(sessions):
+    """The window of this computer that may speak by itself now: the overlay, unless the main window is on the screen.
+    None while the user talks to one of them."""
+    here = [x for x in sessions if not x.closed and x.device is None]
+    if not here or not all(x.is_free() and x.may_read_notes() for x in here):
+        return None
+    overlay = next((x for x in here if x.overlay), None)
+    if overlay is not None and not overlay.main_visible:
+        return overlay
+    return max((x for x in here if not x.overlay), key=lambda x: x.last_audio, default=overlay)
+
+
 class NoteReader:
     """Reads new notifications out, one window at a time (PhoneHub.on_note)."""
 
@@ -217,16 +229,6 @@ class NoteReader:
         if self.task is None or self.task.done():
             self.task = asyncio.create_task(self._run())
 
-    def _session(self):
-        """The window that shows and reads them, once it is free: the overlay, unless the main window is on the screen."""
-        here = [x for x in self.s.sessions if not x.closed and x.device is None]
-        if not here or not all(x.is_free() and x.may_read_notes() for x in here):
-            return None
-        overlay = next((x for x in here if x.overlay), None)
-        if overlay is not None and not overlay.main_visible:
-            return overlay
-        return max((x for x in here if not x.overlay), key=lambda x: x.last_audio, default=overlay)
-
     async def _run(self) -> None:
         from ..actions.system import workstation_locked
 
@@ -234,7 +236,7 @@ class NoteReader:
         try:
             while self.waiting:
                 self.waiting = [n for n in self.waiting if time.monotonic() - n["came"] < STALE_S]
-                sess = self._session() if self.allowed() and self.s.phone.call_state() == "idle" else None
+                sess = quiet_window(self.s.sessions) if self.allowed() and self.s.phone.call_state() == "idle" else None
                 if self.waiting and sess is not None and not await asyncio.to_thread(workstation_locked):
                     batch, self.waiting = self.waiting, []
                     lang = sess.notice_language()

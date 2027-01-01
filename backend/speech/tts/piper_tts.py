@@ -204,6 +204,15 @@ class PiperTTS:
             raise TTSUnavailable("voice produced no audio")
         return Speech(pcm, sr, round(len(pcm) / 2 / sr, 3), round(dt, 3), voice_id)
 
+    def phonemes(self, text: str, lang: str = "en") -> str | None:
+        """How the voice for this language pronounces the text, in the phonetic alphabet; None when it cannot tell."""
+        voice_id = self.voice_for(lang)
+        if voice_id is None:
+            return None
+        with self._lock:  # shared with synthesize_sync: the phoneme engine is not made for two threads
+            v = self._voice(voice_id)
+            return " ".join("".join(s) for s in v.phonemize(clean_for_speech(text))) if hasattr(v, "phonemize") else None
+
     async def synthesize(self, text: str, **kw) -> Speech:
         return await asyncio.to_thread(self.synthesize_sync, text, **kw)
 

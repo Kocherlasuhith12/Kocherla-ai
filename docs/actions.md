@@ -4,7 +4,7 @@ KOCHERLA can act on the computer: play local music, control the volume, open and
 open YouTube or Spotify, set timers and alarms, and run routines. Commands work by voice or
 typed, in English, Telugu or Hindi, in native script, romanised, or mixed.
 
-Status on 2026-12-31: the actions work on **Windows**, and a paired Android phone can be controlled
+Status on 2027-01-01: the actions work on **Windows**, and a paired Android phone can be controlled
 too ([Android phone](#android-phone), experimental). What is missing is under
 [Not yet built](#not-yet-built).
 
@@ -69,6 +69,13 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `type_text` | Types text, in any language, into an app you name or the window you were using. Rules only | no | the text is read back from the focused box with UI Automation. Apps that don't expose their text are reported as "typed, but not checked" |
 | `press_keys` | Presses a key or shortcut from a fixed list: Enter, Tab, Escape, arrows, copy, paste, cut, select all, undo, redo, save, find, new tab, close tab, refresh, zoom... Rules only | no | copy and cut: the clipboard changed. Other keys: reported as pressed, because Windows can't tell what an app did with them |
 | `system_info` | "Battery entha?": battery level and charging | no | (read-only) |
+| `expense_add` | "Spent 250 on lunch", "పెట్రోల్‌కి 500", "auto ke 80 diye": saves money spent, in rupees, with its category and day. Rules only | no | read back from the local database |
+| `expense_total`, `expense_list` | "How much did I spend this week?": the total by category for a day, week, month or year, for all or for one thing; "show my expenses" reads the latest 5. Rules only | no | (read-only) |
+| `expense_change` | "Change the last expense to 300", "make the lunch expense 300". Rules only | no | read back from the local database |
+| `expense_delete`, `expense_remove` | "Delete the last expense", "remove the lunch expense": the first finds the entry, the second deletes it. Rules only, and not in multi-step commands | **yes, always** (the amount and what it was for are read back) | it is gone from the local database |
+| `word_of_day` | "Word of the day", "teach me a new word": an English word with its meaning and an example, from the offline dictionary. Rules only | no | (data) |
+| `word_progress` | "What's my quiz score", "which words did I get wrong". Rules only | no | (read-only) |
+| `alerts_set` | "Turn off alerts", "turn on alerts": whether KOCHERLA speaks up by itself. Rules only | no | the saved setting |
 
 All schemas are available in the OpenAI / MCP function format at `GET /api/actions`.
 
@@ -98,6 +105,8 @@ not report whether that player reacted, so these are always `unverified`, and th
 | Web search | "search the web for chandrayaan 3", "google charminar" | "వెబ్ లో చార్మినార్ గురించి వెతుకు", "charminar gurinchi internet lo vetuku" | "ताजमहल के बारे में इंटरनेट पर खोजो", "internet pe taj mahal search karo" |
 | Gmail | "open gmail", "check my email", "open gmail in chrome" | "జీమెయిల్ ఓపెన్ చెయ్యి", "నా మెయిల్స్ చూపించు", "chrome lo gmail open cheyyi" | "जीमेल खोलो", "क्रोम में जीमेल खोलो", "gmail kholo" |
 | WhatsApp | "send a WhatsApp to Amma: I'll be late", "tell Ravi on WhatsApp that I'm coming", "save Amma's number 98765 43210" | "అమ్మకి వాట్సాప్‌లో నేను లేట్ అవుతాను అని పంపు", "amma ki whatsapp lo late avutha ani pampu", "అమ్మ నంబర్ 9876543210 సేవ్ చేయి" | "मम्मी को व्हाट्सएप पर भेजो कि मैं लेट हो जाऊँगा", "papa ko whatsapp karo ki ghar aa raha hoon" |
+| Expenses | "spent 250 on lunch", "how much did I spend this week?", "delete the last expense" | "పెట్రోల్‌కి 500", "ఈ వారం ఎంత ఖర్చు చేశాను", "auto ki 80 ichanu" | "auto ke 80 diye", "इस हफ्ते कितना खर्च किया", "लंच पर 250 खर्च किए" |
+| English words | "word of the day", "quiz me", "how do I say entrepreneur?" | "ఈరోజు పదం ఏమిటి", "క్విజ్ మొదలుపెట్టు", "entrepreneur ఎలా పలకాలి" | "aaj ka word kya hai", "क्विज़ शुरू करो", "entrepreneur kaise bolte hain" |
 | News | "what's the news today", "cricket news", "news about hyderabad", "telugu news" | "తాజా వార్తలు చెప్పు", "క్రికెట్ వార్తలు", "news cheppu" | "आज की खबरें सुनाओ", "क्रिकेट की खबरें", "aaj ki khabar sunao" |
 
 "Open YouTube and play a song" (one or two steps) becomes a single `youtube_play`. With no song
@@ -164,6 +173,44 @@ rates returned an article about money). Results are treated as untrusted data.
   refused.
 * Known limits: some Telugu and Hindi headlines contain English words ("KCR:"), which the
   Telugu/Hindi voice may skip. Five long headlines take about a minute to read; say "stop" to end.
+
+### Expenses
+
+* **What is saved:** the amount, what it was for, its category and the day, in the local database. The categories are fixed: food,
+  groceries, travel, bills, the house, shopping, health, personal care, education, entertainment, gifts and donations, and
+  other things. "I put it under other things" means that KOCHERLA did not know the word; it is counted all the same.
+* **A wrong entry is worse than a missed one.** A sentence counts only with an amount and a sign that money was spent
+  ("spent", "paid", "కట్టాను", "diye"), or as a well-known thing with nothing else around it ("lunch 250"). "Spent 2 days in
+  Goa" and "remind me to pay 500 to Ravi" are not expenses.
+* **Listen to the amount** in the reply ("Saved 250 rupees for lunch, sir."): speech recognition can mishear a number. "Two fifty" is
+  taken as 250.
+* A week begins on Monday. Only rupees: an amount in another currency is refused, not converted.
+* It is a notebook, not your bank: KOCHERLA knows only what you tell it. There is no page for it yet; the data export has
+  all entries.
+
+### English words: word of the day, quiz and pronunciation
+
+These need the offline dictionary (`python scripts/download_dictionary.py`) and speak English.
+
+* **The word of the day** is the same all day, from a list of useful words chosen for this (`backend/learning/wordlist.py`).
+* **The quiz** asks five questions. You hear a meaning and three words, and say the word, or "first", "second" or "third". New
+  words of the day are asked, too. A word you got wrong, skipped or did not know comes back until it was right twice.
+* **The pronunciation exercise** says the word, says it slowly, and listens. It tells you which word the speech recognition heard, and
+  gives you three tries. That is all it can check: it cannot judge an accent or single sounds, and a good accent can
+  still be misheard. Words that sound the same ("flour", "flower") count as right.
+* During both, other commands still work, and the question stays open. They end with "stop", at the end, or when you are quiet
+  twice.
+* **Checked on 2027-01-01 with artificial voices only:** 35 of 39 spoken quiz answers were understood with the small speech model, and none
+  was marked wrong by mistake. Real voices are still to be tried.
+
+### Speaking up by itself
+
+* **Battery:** at 15 percent and again at 7, while the charger is out. Each is said once until you plug in. The level comes
+  from Windows, every 20 seconds.
+* **Reminders:** 5 minutes before one, if you set it at least 10 minutes ahead. Timers and alarms are not announced early.
+* It waits for a quiet moment: not while you talk, in the middle of a quiz, or during a call on the paired phone.
+* KOCHERLA must be running. Turn it off with "turn off alerts", or with the switch on the Reminders & Alarms page; the
+  reminders themselves stay on.
 
 ### Gmail
 
@@ -244,7 +291,7 @@ Five routines are built in. Each step goes through the action engine on its own.
 
 | Routine | Says it with | Steps |
 |---|---|---|
-| Good Morning | "good morning", "శుభోదయం", "सुप्रभात" | greeting, time, weather (if on), volume 40, shuffle music (if any) |
+| Good Morning | "good morning", "శుభోదయం", "सुप्रभात" | greeting, time, weather (if on), tasks, news (if on), word of the day (if the dictionary is installed), volume 40, shuffle music (if any) |
 | Good Night | "good night", "గుడ్ నైట్", "शुभ रात्रि" | stop music, volume 15, good-night message |
 | Coding Mode | "coding mode", "కోడింగ్ మోడ్", "कोडिंग मोड" | open VS Code (asks first; skipped if not installed), volume 30, lofi music (if any) |
 | Study Mode | "study mode", "స్టడీ మోడ్", "स्टडी मोड" | stop music, volume 25, 25-minute timer |
@@ -257,7 +304,8 @@ conversation.
 **Customising:** `GET /api/routines` returns the routines as JSON. `PUT /api/routines` replaces
 them, after validation: 1-12 steps, known actions only, valid arguments, no routine calling
 another routine. Steps marked `"optional": true` are skipped quietly when they fail. The Routines
-page edits them with the same checks.
+page edits them with the same checks. Routines you have changed are kept as they are, so a step that a new version adds, such as the
+word of the day, comes in only when you add it yourself or reset them.
 
 ## Music
 
@@ -357,6 +405,8 @@ Android phone over the home Wi-Fi. Full guide: [android-companion.md](android-co
 | `phone_alarm` | "Set an alarm for 6:30 am on my phone": a one-time alarm within 24 hours, in the phone's clock app. Other days are refused | no | Android reports the phone's next alarm at that time; with an earlier alarm first, the reply says it could not check |
 | `phone_timer` | "Set a 10 minute timer on my phone", in the phone's clock app | no | not verified: Android does not report timers, and the reply says it asked |
 | `phone_clock` | "Show the alarms on my phone"; also "turn off my phone alarm", because KOCHERLA cannot change the phone's alarms and opens them for you | no | with Usage access: the clock is seen in front |
+| `phone_find` | "Where's my phone?", "ring my phone", "నా ఫోన్ ఎక్కడ ఉంది", "मेरा फ़ोन कहाँ है": the phone rings at full volume, also on silent, for up to 2 minutes. Not during a call. Needs Companion 0.9.0. Rules only | no | the phone reports that the sound plays and the alarm volume is at its maximum; otherwise the reply says what is missing |
+| `phone_stop_ringing` | "Stop ringing", "I found my phone": ends that ringing. Never a call. Rules only, and never asked about | no | the phone reports that it stopped |
 | `phone_notifications` | "What are my notifications?", "read my WhatsApp messages", "what is my latest notification?": what is in the phone's notification shade. Needs Read notifications. Only on this computer; rules only, and not in routines | no | (read-only; only a count is written to the audit log) |
 | `phone_reply` | "Reply, yes, I'm on my way" after a message was read, "reply to Ravi, see you at five": answers a message that is in the phone's notifications, through its own Reply box. Only on this computer; rules only, and not in routines or multi-step commands | **yes, always** ("Shall I reply “…” to Ravi on WhatsApp?") | the phone saw the answer in the notification, or the notification was taken away. Otherwise the reply says it couldn't see that it was sent. The audit log has your words, not for whom |
 | `phone_read_notifications` | "Stop reading my notifications", "read my notifications when they come": whether new ones are read out. Rules only, and a switch on the Mobile page | no | the saved setting |
@@ -379,6 +429,7 @@ The phone accepts only this fixed list, with validated arguments.
 | YouTube Data API key (for playing the top video) | none | Tools & Permissions. Stored only in the local database; the API never returns it |
 | LLM command router | off | `PUT /api/tools/settings {"llm_router_enabled": true}` |
 | Music folders | Windows Music folder | `PUT /api/tools/settings {"music_folders": [...]}` |
+| Speaking up by itself (low battery, 5 minutes before a reminder) | on | Reminders & Alarms page |
 | Typing and key presses in other apps | on | Tools & Permissions → Desktop control |
 | Shutdown, restart and sleep (always ask first) | on | Tools & Permissions → Desktop control |
 
@@ -430,6 +481,9 @@ honest estimate for new phrasings. Both sets were written by the developer and a
 * `tests/unit/test_whatsapp.py`: WhatsApp and contact commands in three languages, contact matching,
   ask-first-then-send, "not sent" and "chat did not open" replies, and the Contacts API, with a fake
   WhatsApp (nothing is opened or sent). The real send is checked by hand, because it messages a person.
+* `tests/unit/test_expenses.py`, `test_learning.py`, `test_alerts.py` and `test_phone_find.py`: spoken expenses, the word
+  of the day, the quiz and the pronunciation exercise, alerts, and finding the phone, with a temporary database, a made-up
+  battery and a simulated phone.
 * `tests/integration/test_online.py` (`pytest -m online`; never in the default run or CI): **real**
   Wikipedia / DuckDuckGo searches in English, Telugu and Hindi, and real news feeds (top stories in
   all three languages, and a topic search).
@@ -450,6 +504,7 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 * Reading and sending Gmail by voice (Gmail API with the user's own Google sign-in; sending would
   always ask first). Today KOCHERLA only opens the Gmail page.
 * News by category feeds rather than search.
+* A page that shows the expenses, and other currencies than rupees.
 * A UI editor for music folders, and a switch for the LLM router (API only for now).
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.

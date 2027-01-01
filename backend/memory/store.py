@@ -71,6 +71,16 @@ CREATE TABLE IF NOT EXISTS device_history (
     detail TEXT DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+-- backend/expenses: money spent, in rupees; item = the thing in English ("petrol"), what = as it was said
+CREATE TABLE IF NOT EXISTS expenses (
+    id TEXT PRIMARY KEY, amount REAL, category TEXT, item TEXT, what TEXT, spent_at REAL, created_at REAL
+);
+-- backend/learning: words told as the word of the day or asked in the quiz; again = right answers still
+-- needed until a word that was answered wrong stops coming back
+CREATE TABLE IF NOT EXISTS english_words (
+    word TEXT PRIMARY KEY, shown_at REAL, asked INTEGER DEFAULT 0, correct INTEGER DEFAULT 0,
+    again INTEGER DEFAULT 0, last_at REAL
+);
 """
 
 
@@ -106,6 +116,7 @@ class Store:
                 self._x(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
 
         add("reminders", "kind", "TEXT DEFAULT 'reminder'")  # reminder | alarm | timer
+        add("reminders", "warned", "INTEGER DEFAULT 0")  # "Your reminder is in 5 minutes" was said
         add("notes", "updated_at", "REAL")
         add("contacts", "email", "TEXT DEFAULT ''")  # for email drafts; phone may then be ""
         add("tasks", "started_at", "REAL")  # an open task that has it is in progress
@@ -341,8 +352,48 @@ class Store:
             self._x("UPDATE reminders SET fired=1 WHERE id=?", (r["id"],))
         return rows
 
+    def reminder_warned(self, rid: str) -> None:
+        self._x("UPDATE reminders SET warned=1 WHERE id=?", (rid,))
+
     def delete_reminder(self, rid: str) -> bool:
         return self._x("DELETE FROM reminders WHERE id=?", (rid,)) > 0
+
+    # -- expenses (backend/expenses) --------------------------------------------------
+    def add_expense(self, amount: float, category: str, item: str, what: str, spent_at: float) -> dict:
+        row = {"id": _id(), "amount": amount, "category": category, "item": item, "what": what, "spent_at": spent_at, "created_at": _now()}
+        self._x("INSERT INTO expenses(id,amount,category,item,what,spent_at,created_at) VALUES(?,?,?,?,?,?,?)", tuple(row.values()))
+        return row
+
+    def get_expense(self, eid: str) -> dict | None:
+        rows = self._q("SELECT * FROM expenses WHERE id=?", (eid,))
+        return rows[0] if rows else None
+
+    def list_expenses(self, start: float = 0.0, end: float = 1e12) -> list[dict]:
+        """Newest first: by the day of spending for a period, and by when it was told for "the last expense"."""
+        rows = self._q("SELECT * FROM expenses WHERE spent_at>=? AND spent_at<? ORDER BY created_at DESC, rowid DESC", (start, end))
+        return sorted(rows, key=lambda e: -e["spent_at"]) if start else rows
+
+    def update_expense(self, eid: str, amount: float) -> dict | None:
+        self._x("UPDATE expenses SET amount=? WHERE id=?", (amount, eid))
+        return self.get_expense(eid)
+
+    def delete_expense(self, eid: str) -> bool:
+        return self._x("DELETE FROM expenses WHERE id=?", (eid,)) > 0
+
+    # -- English words: the word of the day and the vocabulary quiz (backend/learning) ---
+    def english_words(self) -> dict[str, dict]:
+        return {r["word"]: r for r in self._q("SELECT * FROM english_words")}
+
+    def english_word_shown(self, word: str, at: float) -> None:
+        self._x("INSERT INTO english_words(word,shown_at) VALUES(?,?) ON CONFLICT(word) DO UPDATE SET shown_at=excluded.shown_at",
+                (word, at))
+
+    def english_word_answered(self, word: str, right: bool, again: int) -> None:
+        """``again``: how many right answers a word needs after a wrong one."""
+        self._x("INSERT INTO english_words(word,asked,correct,again,last_at) VALUES(?,1,?,?,?) ON CONFLICT(word) DO UPDATE SET "
+                "asked=asked+1, correct=correct+excluded.correct, last_at=excluded.last_at, "
+                "again=CASE WHEN excluded.correct THEN MAX(again-1,0) ELSE excluded.again END",
+                (word, int(right), 0 if right else again, _now()))
 
     # -- tasks (to-do list) ---------------------------------------------------------
     def add_task(self, text: str) -> dict:
@@ -450,6 +501,8 @@ class Store:
             "notes": self.list_notes(),
             "reminders": self.list_reminders(include_fired=True),
             "tasks": self.list_tasks(include_done=True),
+            "english_words": list(self.english_words().values()),
+            "expenses": self.list_expenses(),
             "contacts": self.list_contacts(),
             "audit_log": self.audit_entries(10_000),
             "security_events": self.events(MAX_EVENTS),
@@ -473,7 +526,7 @@ class Store:
     def erase_all(self) -> None:
         with self._lock:
             for t in ("messages", "conversations", "memories", "notes", "reminders", "tasks", "contacts", "audit_log",
-                      "security_events", "device_history"):
+                      "security_events", "device_history", "english_words", "expenses"):
                 self.db.execute(f"DELETE FROM {t}")  # noqa: S608 - fixed table names
             if "music_playlists" in self._tables():
                 # Music Hub: playlists and history go; the index of the user's own files is kept

@@ -48,7 +48,8 @@ class CmdError(val code: String, message: String) : Exception(message)
  * Android's own broadcast while the phone rings, only with the user's permission: CallTracker.kt.)
  * "notify", "notifications" and "reply" need "Read notifications" (NotifyService.kt), and "read_screen" needs "Read
  * the screen when you ask" (ScreenService.kt); the user turns each on, and off again, in Android's Settings. "reply"
- * sends words into one chat's own reply box, after the user said "yes" to them on the PC.
+ * sends words into one chat's own reply box, after the user said "yes" to them on the PC. "ring" lets the phone ring
+ * so that it is found (Ringer.kt).
  */
 object Commands {
     private val PACKAGE = Regex("^[A-Za-z][\\w]*(\\.[A-Za-z_][\\w]*)+$")
@@ -77,7 +78,23 @@ object Commands {
         "notifications" -> notifications(ctx)
         "reply" -> reply(ctx, args.optString("key"), args.optString("who"), args.optString("text"))
         "read_screen" -> readScreen(ctx)
+        "ring" -> ring(ctx, args.optString("state"))
         else -> throw CmdError("bad_command", "unknown command")
+    }
+
+    /** "Where's my phone?": ring at full volume and light the screen up until it is found, or stop that. */
+    private fun ring(ctx: Context, state: String): JSONObject {
+        if (state == "off") {
+            return JSONObject().put("state", if (Ringer.stop(ctx)) "stopped" else "not_ringing").put("info", info(ctx))
+        }
+        if (state != "on") throw CmdError("bad_command", "on or off")
+        val rings = Ringer.start(ctx)
+        if (rings == "ringing") {
+            wakeScreen(ctx) // also without "Display over other apps", which the page with "Found it" needs
+            waitFor(1500) { screenOn(ctx) }
+        }
+        return JSONObject().put("state", rings).put("level", Ringer.level(ctx)).put("muted", Ringer.muted(ctx))
+            .put("lit", screenOn(ctx)).put("info", info(ctx))
     }
 
     private fun needNotes(ctx: Context) {
@@ -197,6 +214,7 @@ object Commands {
             .put("can_brightness", Settings.System.canWrite(ctx))
             .put("can_read_notifications", NotifyService.allowed(ctx)).put("can_reply", NotifyService.allowed(ctx))
             .put("can_read_screen", ScreenService.available)
+            .put("can_ring", true).put("ringing", Ringer.ringing)
             .put("model", Build.MODEL).put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT)
             .put("app_version", BuildConfig.VERSION_NAME)

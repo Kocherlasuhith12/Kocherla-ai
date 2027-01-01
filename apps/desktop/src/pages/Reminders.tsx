@@ -19,8 +19,12 @@ export function RemindersPage() {
   const [remindAt, setRemindAt] = useState(() => localInput(Date.now() + 60 * 60 * 1000))
   const [label, setLabel] = useState('')
   const [now, setNow] = useState(() => Date.now())
+  const [alerts, setAlerts] = useState<boolean | null>(null) // does KOCHERLA speak up by itself
 
-  const load = () => api.get<Reminder[]>('/api/reminders').then(setItems).catch((e) => setErr(e.message))
+  const load = () => {
+    void api.get<{ on: boolean }>('/api/alerts').then((a) => setAlerts(a.on)).catch(() => {})
+    return api.get<Reminder[]>('/api/reminders').then(setItems).catch((e) => setErr(e.message))
+  }
   useEffect(() => {
     void load()
     const poll = setInterval(load, 5000) // picks up alarms set by voice and ones that have gone off
@@ -66,6 +70,17 @@ export function RemindersPage() {
     try {
       await api.del(`/api/reminders/${r.id}`)
       await load()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const switchAlerts = async () => {
+    setErr(null)
+    try {
+      const res = await runTool('alerts_set', { on: !alerts })
+      if (res.status === 'ok') setAlerts(!alerts)
+      else setErr(res.error || res.verification || L('It was not saved.'))
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
     }
@@ -185,23 +200,41 @@ export function RemindersPage() {
         )}
       </div>
 
-      <Section title={L('Say it')} subtitle={L('Alarms, timers and reminders work by voice in all three languages.')}>
-        <dl className="space-y-3 text-sm">
-          {TIPS.map(([what, examples]) => (
-            <div key={what}>
-              <dt className="label mb-1">{L(what)}</dt>
-              {examples.map((x) => (
-                <dd key={x} className="indic text-muted">
-                  “{x}”
-                </dd>
-              ))}
-            </div>
-          ))}
-        </dl>
-        <p className="mt-4 text-[11px] text-subtle">
-          {L('When one goes off, KOCHERLA says it aloud on the Voice Assistant page and shows an alert with a chime on every other page. KOCHERLA must be open: it cannot wake a sleeping computer. A reminder by voice needs a time, such as “in 10 minutes” or “at 6 pm”.')}
-        </p>
-      </Section>
+      <div className="space-y-4">
+        <Section title={L('Alerts')}>
+          <button
+            role="switch"
+            aria-checked={!!alerts}
+            disabled={alerts === null}
+            onClick={() => void switchAlerts()}
+            className="flex min-h-11 items-center gap-2.5 rounded-full text-left text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
+          >
+            <span className="switch" />
+            {L('Speak up by itself')}
+          </button>
+          <p className="indic mt-1 text-xs text-muted">
+            {L('When the laptop’s battery is down to 15% and not charging, and 5 minutes before a reminder.')}
+          </p>
+        </Section>
+
+        <Section title={L('Say it')} subtitle={L('Alarms, timers and reminders work by voice in all three languages.')}>
+          <dl className="space-y-3 text-sm">
+            {TIPS.map(([what, examples]) => (
+              <div key={what}>
+                <dt className="label mb-1">{L(what)}</dt>
+                {examples.map((x) => (
+                  <dd key={x} className="indic text-muted">
+                    “{x}”
+                  </dd>
+                ))}
+              </div>
+            ))}
+          </dl>
+          <p className="mt-4 text-[11px] text-subtle">
+            {L('When one goes off, KOCHERLA says it aloud on the Voice Assistant page and shows an alert with a chime on every other page. KOCHERLA must be open: it cannot wake a sleeping computer. A reminder by voice needs a time, such as “in 10 minutes” or “at 6 pm”.')}
+          </p>
+        </Section>
+      </div>
     </div>
   )
 }

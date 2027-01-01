@@ -52,7 +52,9 @@ ALWAYS = {"info", "security"}
 LOCAL_DATA = {"productivity"}  # notes, reminders and tasks: a device needs the "data" permission
 # still possible while automation is stopped: these only look, or make things safer
 STOPPED_OK = {"phone_end_call", "phone_lock", "lock_pc", "power_cancel", "phone_status", "phone_who_calling",
-              "phone_list_apps", "media_status", "window_list", "list_routines", "spotify_now_playing"}
+              "phone_stop_ringing", "phone_list_apps", "media_status", "window_list", "list_routines", "spotify_now_playing"}
+# never asked about, also where the owner chose "ask": it only ends the ringing that "where's my phone?" began
+UNASKED = {"phone_stop_ringing"}
 RESUME = "resume automations"
 
 # -- policies ---------------------------------------------------------------------------------------
@@ -204,7 +206,7 @@ class SecurityCenter:
     def must_ask(self, tool, origin: str) -> bool:
         """Ask first although the action itself would not. A click in the app on this computer is already
         the owner's own yes."""
-        if origin in ("ui", "media_key") and current_device.get() is None:
+        if tool.name in UNASKED or origin in ("ui", "media_key") and current_device.get() is None:
             return False
         return self.modes().get(tool.category) == "ask"
 

@@ -31,7 +31,8 @@ import java.util.concurrent.Executors
  * with a growing delay when the Wi-Fi or the PC goes away. Shows a notification while it runs,
  * as Android requires. Commands from the PC run one at a time on a worker thread. When the phone rings
  * or a call starts or ends, the PC is told (CallTracker.kt), if the user allowed it. New notifications are
- * passed on (NotifyService.kt) only if the user allowed that, and only while the PC asks for them.
+ * passed on (NotifyService.kt) only if the user allowed that, and only while the PC asks for them. While the phone rings
+ * because it is looked for (Ringer.kt), the PC is told when that ends.
  */
 class CompanionService : Service() {
     companion object {
@@ -87,6 +88,7 @@ class CompanionService : Service() {
                 lastCharging = ch
                 sendStatus(info)
             } else {
+                if (i.action == Intent.ACTION_USER_PRESENT) Ringer.unlocked(this@CompanionService)
                 sendStatus(Commands.info(this@CompanionService))
             }
         }
@@ -121,11 +123,14 @@ class CompanionService : Service() {
         // Android sends it only if the user allowed "Phone calls"; the number, only with "Say who is calling"
         registerReceiver(calls, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED))
         onAccessChanged = { main.post { if (!stopped) sendStatus(Commands.info(this)) } }
+        Ringer.onChange = onAccessChanged
+        Ringer.tidy(this)
         NotifyService.reconnect(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         stopped = false
+        if (intent?.action == Ringer.FOUND) Ringer.stop(this)
         if (ws == null) connect()
         return START_STICKY
     }
@@ -134,6 +139,8 @@ class CompanionService : Service() {
         stopped = true
         onNote = null
         onAccessChanged = null
+        Ringer.onChange = null
+        Ringer.stop(this)
         main.removeCallbacksAndMessages(null)
         ws?.close(1000, "stopped on the phone")
         ws = null
@@ -307,6 +314,7 @@ class CompanionService : Service() {
 
         private fun closed(code: Int, reason: String) {
             ws = null
+            if (code == 4401 || code == 4403) Ringer.stop(this@CompanionService) // nobody there may stop it any more
             when (code) {
                 4401 -> removed()
                 4403 -> { setState("Turned off on the PC: ${reason.take(60)}", false); delayMs = 60_000; scheduleReconnect() }

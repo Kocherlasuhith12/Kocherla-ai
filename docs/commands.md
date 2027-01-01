@@ -43,6 +43,8 @@ Companion app.
 | "set an alarm for 6:30 am on my phone" | Alarm in the phone's clock, within the next 24 hours |
 | "set a 10 minute timer on my phone" | Timer in the phone's clock |
 | "show the alarms on my phone" | Opens the phone's alarms |
+| "where's my phone?", "find my phone", "ring my phone" | The phone rings at full volume, also on silent, for up to 2 minutes. Needs Companion 0.9.0 |
+| "stop ringing", "I found my phone" | Ends that ringing. No "Hey Kocherla" needed |
 
 ## Phone: notifications and screen
 
@@ -177,6 +179,28 @@ You choose the apps KOCHERLA may open and close in Tools & Permissions.
 For reminders, say how long from now ("in 20 minutes"). Some clock times are misheard: "tomorrow at
 9 am" is set for today, and "six thirty" as 6:00.
 
+KOCHERLA also speaks up by itself: 5 minutes before a reminder, and when the laptop's battery is at 15 and at 7
+percent.
+
+| Say | What happens |
+|---|---|
+| "turn off alerts", "turn on alerts" | Ends that, or starts it again. Also a switch on the Reminders & Alarms page |
+
+## Expenses
+
+In rupees, and only on this computer. Also in Telugu and Hindi: "పెట్రోల్‌కి 500", "auto ke 80 diye".
+
+| Say | What happens |
+|---|---|
+| "spent 250 on lunch", "I paid 1200 for electricity" | Saves it, and sorts it into a category such as food, travel or bills |
+| "spent 250 on lunch and 80 on auto" | Saves both |
+| "yesterday I spent 300 on petrol" | Saves it for that day |
+| "how much did I spend this week?" | The total, broken down by category |
+| "how much did I spend on food last month" | The total for one thing or category |
+| "show my expenses" | Reads the latest 5 of this month |
+| "change the last expense to 300" | Corrects the amount |
+| "delete the last expense", "remove the lunch expense" | Deletes it. **Asks first** |
+
 ## Information
 
 Weather, news and web search use the internet. They are off until you turn them on in Tools &
@@ -205,6 +229,19 @@ does not have, such as an acronym or slang, is answered by the AI model as befor
 | "spell necessary", "how do you spell rhythm" | Spells it letter by letter, or the closest real word |
 | "is irregardless a word" | Yes or no, with "did you mean" |
 
+## Learning English words
+
+Uses the dictionary above, offline. KOCHERLA speaks English in these, also when you ask in Telugu or Hindi.
+
+| Say | What happens |
+|---|---|
+| "word of the day", "what's today's word?" | Today's word, what it means and an example. "Good morning" tells it too |
+| "teach me a new word", "another word" | One more word |
+| "quiz me", "test my vocabulary" | 5 questions: a meaning, and three words to choose from. At the end your score. Words you got wrong come back in later quizzes |
+| *during the quiz:* the word itself, "second", "repeat", "skip", "stop" | Answers, asks again, gives the answer, or ends the quiz |
+| "what's my quiz score", "which words did I get wrong" | How you are doing, and which words are coming back |
+| "how do I say entrepreneur?", "pronounce entrepreneur", "entrepreneur ela palakali" | Says the word, then slowly. You repeat it, and KOCHERLA tells you which word it heard |
+
 ## Greetings and small talk
 
 When all you say is a greeting, KOCHERLA answers at once, in your language, without waiting for the AI
@@ -226,7 +263,7 @@ also wishes you.
 
 | Say | What happens |
 |---|---|
-| "good morning" | Time, weather, tasks, news, then music |
+| "good morning" | Time, weather, tasks, news, a new English word, then music |
 | "good night" | Stops the music and lowers the volume |
 | "coding mode" | Opens VS Code and plays lofi music |
 | "study mode" | Stops the music and starts a 25-minute timer |

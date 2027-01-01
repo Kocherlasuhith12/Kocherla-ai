@@ -55,7 +55,7 @@ CALC = re.compile(r"^(?:what(?:'s| is)|calculate|compute|evaluate)\s+(?P<expr>[\
 
 @dataclass
 class Intent:
-    kind: str  # tool | remember | confirm | deny | stop
+    kind: str  # tool | remember | confirm | deny | stop | quiz | pronounce | ... (voice/session.py)
     tool: str | None = None
     args: dict = field(default_factory=dict)
 
@@ -71,8 +71,13 @@ def parse_intent(text: str) -> Intent | None:
     if NO.match(t):
         return Intent("deny")
     from ..actions.shopping import shop_intent
+    from ..expenses import expense_intent
+    from ..monitoring.alerts import alert_intent
     from ..phone.intents import phone_intent
 
+    # "spent 300 on Swiggy", "how much did I spend this week": before the store's own commands
+    if it := expense_intent(text) or alert_intent(text):
+        return it
     # "order biryani on swiggy": a store's search, before "search X" becomes a web search
     if not t.lower().startswith("type ") and (it := shop_intent(text)):
         return it
@@ -113,7 +118,11 @@ def parse_intent(text: str) -> Intent | None:
     if it := whatsapp_intent(text):
         return it
     from ..dictionary import word_intent
+    from ..learning import learning_intent
 
+    # "word of the day", "quiz me", "how do I say entrepreneur?"
+    if not t.lower().startswith("type ") and (it := learning_intent(t)):
+        return it
     # "what does serendipity mean", "spell necessary", "synonyms for happy": the offline English dictionary
     if not t.lower().startswith("type ") and (it := word_intent(t)):
         return it

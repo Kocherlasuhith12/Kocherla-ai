@@ -1,6 +1,6 @@
 # Privacy policy
 
-*Applies to KOCHERLA AI for Windows, version 0.x. Last updated 2026-12-31.*
+*Applies to KOCHERLA AI for Windows, version 0.x. Last updated 2027-01-01.*
 
 KOCHERLA AI is designed so that your voice, conversations and personal information never
 leave your computer.
@@ -14,6 +14,9 @@ leave your computer.
 | A file you attach to a question | read in memory on your computer; its text goes only to the local language model | **No.** The conversation history keeps your question, the file's name and the answer |
 | Memories you ask it to keep | on your computer | Yes, until you delete them |
 | Notes, reminders | on your computer | Yes, until you delete them |
+| Expenses you tell it | on your computer | Yes, until you delete them |
+| English words: which ones it told or asked you, and whether you were right | on your computer | Yes. What you say in the quiz or the pronunciation exercise is kept as text in the conversation history, never as sound |
+| Battery level and the time of your reminders, for its alerts | on your computer | **No** |
 | Actions performed (open app, move file, …) | on your computer | Yes, in the local audit log |
 | Security events: refused connections (home-network address, kind of device), pairing history | on your computer | Yes, the last 1,000 events |
 | Names of programs that used the camera or microphone | on your computer, from Windows' own list | Only if you turn this on (Security page, off by default) |
@@ -125,6 +128,9 @@ app the message came from, which sends them as its own message. That app's own r
 Conversations and the audit log like anything you say to KOCHERLA; the name of the person is not added. KOCHERLA never
 sends a message without your yes.
 
+**Finding your phone:** "where's my phone?" only tells the phone to ring. The app has no permission for your location
+and sends none.
+
 A number you ask KOCHERLA to call or
 dial is recorded in the local audit log.
 
@@ -145,7 +151,7 @@ The optional Open WebUI workbench runs with its offline mode and telemetry turne
 - **Switch off memory:** use the checkbox on the Personal Memory page.
 - **Export:** *Settings → Export my data* downloads everything as JSON.
 - **Erase:** *Settings → Erase all my data* permanently deletes memories, conversations, notes,
-  reminders, the audit log, the security events and pairing history, and music history, playlists, favourites, play counts and the saved
+  reminders, expenses, quiz results, the audit log, the security events and pairing history, and music history, playlists, favourites, play counts and the saved
   queue (not your music files). Uninstalling and deleting the data folder removes everything
   else.
 

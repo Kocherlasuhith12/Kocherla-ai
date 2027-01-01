@@ -115,9 +115,25 @@ devices you pair can connect, and it is **off by default**. See [docs/ipad.md](d
 
 ### 🤖 Control your Android phone <sub>(experimental)</sub>
 With the **KOCHERLA Companion** app, say *"unlock my phone"*, *"open YouTube on my phone"*,
-*"call Amma"*, *"what are my notifications?"*, *"turn on the flashlight"* or *"order biryani on Swiggy"*, in any
+*"call Amma"*, *"what are my notifications?"*, *"where's my phone?"* or *"order biryani on Swiggy"*, in any
 of the three languages.
 [More below ↓](#android-companion)
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🎓 English, a word at a time
+A new word in the morning briefing. *"Quiz me"* asks five spoken questions, and words you got wrong come back.
+*"How do I say entrepreneur?"*: KOCHERLA says it slowly, you repeat it, and it tells you which word it heard.
+
+</td>
+<td valign="top">
+
+### 💸 Expenses by voice
+*"Spent 250 on lunch"*, *"పెట్రోల్‌కి 500"* or *"auto ke 80 diye"*. Then *"how much did I spend this week?"* gives
+the total in rupees, by category. Kept only on your PC.
 
 </td>
 </tr>
@@ -156,7 +172,8 @@ access**. It can:
 | 💬 | send WhatsApp messages to saved contacts (always read back and confirmed first) |
 | ▶️ | play YouTube and Spotify (with your own free key or account), and open Gmail drafts |
 | 🌐 | answer from web search, news and weather (internet, off by default) |
-| ☀️ | give a daily briefing: a greeting, your tasks and the news |
+| ☀️ | give a daily briefing: a greeting, your tasks, the news and a new English word |
+| 🔔 | speak up by itself when the laptop's battery is low, and 5 minutes before a reminder (you can turn this off) |
 
 A reply says an action worked **only when the result was checked**. See [docs/actions.md](docs/actions.md).
 
@@ -197,6 +214,8 @@ See [docs/music-hub.md](docs/music-hub.md).
   are hidden, and nothing that is read is saved (checked on one real phone with a sample message).
 - After a message is read, say *"reply, yes, I'm on my way"*. KOCHERLA repeats your words and the name, and sends
   them only after you say yes (new; checked with a simulated phone, not yet on a real one).
+- *"Where's my phone?"* lets the phone ring at full volume, also on silent, until you find it (checked on one
+  real phone, but not yet while it was on silent).
 - Calls always ask first (*"Shall I call Amma on your phone?"*), and go only to a contact saved in
   KOCHERLA or a number you say. The app does not read your phone's contacts or call history.
 - *"Order biryani on Swiggy"*, *"blinkit lo milk kavali"* or *"zepto se doodh mangao"* opens
@@ -343,12 +362,15 @@ backend/
   speech/            VAD, Whisper STT, Piper TTS, wake phrase, sentence segmenter
   voice/             voice session state machine, intents, spoken templates
   memory/            SQLite store: memories, conversations, notes, reminders, audit
+  dictionary/        offline English dictionary
+  learning/          word of the day, vocabulary quiz, pronunciation coach
+  expenses/          spoken expenses, in rupees
   music/             Music Hub: local library, playlists, queue, media keys
   lan/               iPad and phone access: HTTPS listener, pairing, home certificate authority
   phone/             Android Companion: connection hub, phone commands, voice intents
   evaluation/        metrics for the speech benchmarks
   tools/             permissioned tool registry
-  monitoring/        CPU/RAM/latency metrics (real values only)
+  monitoring/        CPU/RAM/latency metrics (real values only), low-battery and reminder alerts
   security/          localhost guard, security center, permissions, encrypted keys
 integrations/openwebui/  optional workbench launcher
 benchmarks/          datasets and measured results

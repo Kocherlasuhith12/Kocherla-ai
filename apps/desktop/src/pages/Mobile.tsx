@@ -22,6 +22,7 @@ interface PhoneInfo {
   can_read_notifications?: boolean
   can_read_screen?: boolean
   can_reply?: boolean
+  ringing?: boolean
 }
 interface Phone {
   id: string
@@ -161,6 +162,13 @@ export function MobilePage() {
               </button>
               <button className="btn-ghost" disabled={busy || !phone.connected} onClick={() => void command('phone_lock')}>
                 {L('Lock')}
+              </button>
+              <button
+                className={info.ringing ? 'btn-primary' : 'btn-ghost'}
+                disabled={busy || !phone.connected}
+                onClick={() => void command(info.ringing ? 'phone_stop_ringing' : 'phone_find')}
+              >
+                {info.ringing ? L('Stop ringing') : L('Ring my phone')}
               </button>
               <button className="btn-ghost" disabled={busy || !phone.connected} onClick={() => void command('phone_status')}>
                 {L('Refresh')}

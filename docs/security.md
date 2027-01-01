@@ -43,7 +43,8 @@ program, until you turn automation back on:
 - typing stops, and a routine does not go on to its next step;
 - KOCHERLA's music stops, and its downloads are cancelled;
 - a shutdown, restart or sleep that KOCHERLA planned is called off;
-- KOCHERLA stops waiting for phone commands. One that the phone already received may still finish there.
+- KOCHERLA stops waiting for phone commands. One that the phone already received may still finish there;
+- a phone that rings because of "where's my phone?" goes quiet.
 
 It stays on after a restart. While it is on you can still talk with KOCHERLA, use notes, tasks and
 reminders, pause music, end a call, and lock the PC or the phone. An app that is already open stays

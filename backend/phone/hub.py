@@ -20,7 +20,9 @@ Protocol (JSON text frames):
                {"type": "result", "id": "...", "ok": true, "result": {...}}
                {"type": "result", "id": "...", "ok": false, "code": "...", "error": "..."}
   PC -> phone  {"type": "cmd", "id": "...", "cmd": "wake", "args": {}}
-               ("reply" sends words into one chat, only after the user said yes to them: reply.py)
+               ("reply" sends words into one chat, only after the user said yes to them: reply.py;
+               "ring" on makes the phone ring at full volume so that it is found, until "off", "Found it" on the
+               phone, or two minutes: the phone ends it by itself, also when this PC is gone)
 
 The phone itself enforces its lock screen: "unlock" only asks Android to dismiss the keyguard,
 which succeeds without a PIN only when Smart Lock (a trusted device) or face recognition allows
@@ -86,6 +88,8 @@ COMMANDS: dict[str, dict] = {
     "read_screen": {},
     # from Companion 0.8.0
     "reply": {"key": NOTE_KEY_RX, "who": WHO_RX, "text": ANSWER_RX},
+    # from Companion 0.9.0
+    "ring": {"state": TORCH_RX},
 }
 PRIVATE = {"reply"}  # commands whose arguments are not kept in the history
 # arguments that may be left out; "level" / "delta" are a pair of which exactly one is given
@@ -103,7 +107,7 @@ INFO_KEYS = {"model": str, "manufacturer": str, "android": str, "sdk": int, "bat
              "network": str, "wifi": bool, "screen_on": bool, "locked": bool, "secure": bool,
              "can_lock": bool, "can_side_lock": bool, "can_wake": bool, "can_see_apps": bool, "can_call": bool,
              "can_see_caller": bool, "can_brightness": bool, "can_read_notifications": bool, "can_read_screen": bool,
-             "can_reply": bool, "app_version": str}
+             "can_reply": bool, "can_ring": bool, "ringing": bool, "app_version": str}
 CALL_STATES = ("ringing", "active", "idle")
 CALLER_RX = re.compile(r"^\+?\d{3,15}\Z")
 
@@ -405,6 +409,23 @@ class PhoneHub:
                         lambda f=fut: None if f.done() else f.set_exception(PhoneError("Automation is stopped.",
                                                                                        "automation_stopped")))
         return n
+
+    def rung(self) -> list[PhoneConn]:
+        """The phones that ring right now because they are looked for ("where's my phone?"), not for a call."""
+        return [c for c in list(self.conns.values()) if c.info.get("ringing") is True]
+
+    def hush(self) -> int:
+        """The emergency stop: tell them to be quiet, without waiting for the answer."""
+        async def ask(conn: PhoneConn) -> None:
+            try:
+                await self.call("ring", {"state": "off"}, device_id=conn.device["id"])
+            except PhoneError as e:  # it ends by itself after two minutes
+                log.info("the phone did not take 'ring off': %s", e.code)
+
+        rung = self.rung()
+        for conn in rung:
+            asyncio.run_coroutine_threadsafe(ask(conn), conn.loop)
+        return len(rung)
 
     def call_sync(self, cmd: str, args: dict | None = None, timeout: float = CALL_TIMEOUT_S, device_id: str | None = None) -> dict:
         """For the action engine, whose tools run in worker threads."""

@@ -547,6 +547,10 @@ def phone_intent(text: str) -> Intent | None:
     t = unicodedata.normalize("NFC", text).strip()
     if not t or len(t) > 160:
         return None
+    from .find import find_intent
+
+    if it := find_intent(t):  # before CALL: "call my phone" is no contact
+        return it
     if any(rx.match(t) for rx in ANSWER):  # before CALL: "call lift cheyyi" is not a call to "lift cheyyi"
         return Intent("tool", "phone_answer_call")
     if any(rx.match(t) for rx in END_CALL):

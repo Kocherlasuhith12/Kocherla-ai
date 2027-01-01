@@ -152,8 +152,8 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
           push({ role: 'system', text: Lr.current('Saved to memory: {text}', { text: (e.memory as { text: string }).text }) })
           break
         case 'notice':
-          if (e.key === 'phone_note') {
-            push({ role: 'assistant', text: e.message as string, done: true }) // new notifications on the phone
+          if (e.key === 'phone_note' || e.key === 'alert') {
+            push({ role: 'assistant', text: e.message as string, done: true }) // new on the phone; "Battery at 15 percent"
             break
           }
           setNotices((n) => [...n.slice(-4), e.message as string])

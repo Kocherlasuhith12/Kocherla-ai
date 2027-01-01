@@ -61,8 +61,11 @@ from ..actions.autosearch import auto_search_query, followup_query, is_search_fo
 from ..actions.phrases import confirm_summary, native_search_result, search_phrase, spoken_source
 from ..actions.phrases import phrase as action_phrase
 from ..actions.router import RouteContext, route, route_rules
+from ..expenses import expense_question
+from ..learning import Exercise, Out
 from ..phone import reply as answers
 from ..phone.chats import JUST_S
+from ..phone.find import stop_without_name
 from ..phone.intents import call_command
 from ..phone.phrases import text as phone_text
 from ..security.context import device_may
@@ -123,6 +126,10 @@ NOT_NAMED = "(About your reply to a message on your phone. Who it is for is not 
 _NEVER_MIND = re.compile(r"^\W*(?:cancel(?:\s+(?:it|that))?|never\s*mind|leave\s+it|forget\s+it|nothing|don'?t(?:\s+(?:send|reply)(?:\s+(?:it|anything))?)?|"
                          r"vaddu|rehne\s+do|mat\s+karo|వద్దు|रहने\s+दो|मत\s+करो)\W*$", re.I)
 CONFIRM_S = 120.0  # a "yes" later than this is not the answer to "Shall I ...?" (as in tools/registry.py)
+# The vocabulary quiz and the pronunciation coach (backend/learning): a question leaves this long to think ...
+PRACTICE_WAIT_S = 15.0
+PRACTICE_OPEN_S = 120.0  # ... and after this long, what is said is not the answer to it any more
+MIN_WORD_S = 0.15  # an answer may be one short word ("first"); less than this is a click
 # While awake, the sound the computer plays is looked at once a second. Music or a film counts after
 # SOUND_ON looks in a row, and is over after SOUND_OFF quiet ones; a single "ding" is neither.
 SOUND_PEAK = 0.01
@@ -239,6 +246,8 @@ class VoiceSession:
     overlay = False  # this page is the overlay (the pill and its card) ...
     main_visible = False  # ... and the main window is on the screen
     reading = ""  # what is being read out was written by somebody else: heard again, it is no command
+    practice: Exercise | None = None  # a quiz or a pronunciation exercise: what is said next is the answer to it
+    practice_at = 0.0  # when it last asked something (time.monotonic)
 
     def __init__(self, services: Services, send_json, send_bytes, device: dict | None = None) -> None:
         self.s = services
@@ -322,6 +331,9 @@ class VoiceSession:
                 self.s.media.player.duck(state in ("listening", "thinking", "speaking"))
             if state == "listening":
                 self.listen_deadline = time.monotonic() + self.cfg.follow_up_s
+                if self.practising():
+                    self.practice_at = time.monotonic()
+                    self.listen_deadline = self.practice_at + max(PRACTICE_WAIT_S, self.cfg.follow_up_s)
             await self.emit("state", state=state, wake=self.cfg.wake_enabled, awake=self.awake)
 
     async def send_audio(self, pcm: bytes, sample_rate: int) -> None:
@@ -400,6 +412,7 @@ class VoiceSession:
                 self.file = attached_file(msg.get("file"))
                 self.turn_task = asyncio.create_task(self._turn(None, typed=text))
         elif t == "interrupt":
+            self.practice = None
             await self.interrupt(reason="user")
             await self.set_state("idle")
         elif t == "playback_done":
@@ -414,7 +427,7 @@ class VoiceSession:
             await self._resolve_confirmation(msg.get("action_id"), bool(msg.get("approve")), self.language)
         elif t == "new_conversation":
             self.history.clear()
-            self.conversation_id = None
+            self.conversation_id = self.practice = None
             await self.emit("conversation_reset")
 
     async def on_audio(self, data: bytes) -> None:
@@ -437,6 +450,9 @@ class VoiceSession:
                 audio, strip, speech_s = self.held
                 self.held = None
                 self._start_turn(audio, strip_wake=strip, speech_s=speech_s, can_hold=False)
+            elif self.practising() and (self.turn_task is None or self.turn_task.done()):
+                await self.set_state("thinking")
+                self.turn_task = asyncio.create_task(self._practice_silence())
             else:
                 await self.set_state("idle")
 
@@ -502,13 +518,15 @@ class VoiceSession:
             return
         m = match_wake(tr.text)
         call = self._phone_call()
-        if not m.matched and call != "idle" and len(audio) <= len(head) and call_command(tr.text, call == "ringing"):
+        if not m.matched and len(audio) <= len(head) and (
+                call != "idle" and call_command(tr.text, call == "ringing") or self._phone_rung() and stop_without_name(tr.text)):
             # A call rings or is on: "end the call" needs no wake phrase. Everything else that is said is
-            # left alone, because the user is talking on the phone.
+            # left alone, because the user is talking on the phone. Nor does "stop ringing", "I found my phone"
+            # while it rings because it is looked for.
             await self.emit("wake_check", heard=tr.text, matched=False, score=m.score, processing_s=tr.processing_s,
                             second_check=False)
             if self.state == "idle":
-                log.info("call command taken without the wake phrase")  # what was heard is not logged
+                log.info("phone command taken without the wake phrase")  # what was heard is not logged
                 self.language = self._start_language()
                 self.turn_task = asyncio.create_task(self._turn(None, heard=tr.text))
             return
@@ -572,6 +590,8 @@ class VoiceSession:
         """Listen on until "take rest". Only one window does, so nothing is answered twice."""
         self.awake, self.resting = True, False
         for o in self._others():
+            if o.practice is not None:  # an exercise goes on in this window
+                self.practice, self.practice_at, o.practice = o.practice, o.practice_at, None
             if o.awake or o.state == "listening":
                 await o._release()
 
@@ -613,7 +633,7 @@ class VoiceSession:
     async def _rest(self, heard: str, lang: str, typed: bool) -> None:
         """"Take rest": say so, then wait to be called by name."""
         self.awake, self.resting = False, True
-        self.pending_action = self.pending_multi = self.pending_wa = None
+        self.pending_action = self.pending_multi = self.pending_wa = self.practice = None
         for o in self._others():
             if o.awake:
                 await o._release()
@@ -683,7 +703,7 @@ class VoiceSession:
         await self._speak_short(text, self.language)
         log.info("quit requested by voice")
         self.s.quit_at = time.time() + 2.0  # time for the goodbye to play
-        self.awake = False
+        self.awake, self.practice = False, None
         await self.set_state("idle")
 
     async def _greet(self) -> None:
@@ -779,7 +799,7 @@ class VoiceSession:
         certainly that (a command, a search, half a sentence, a reply to something) is left to the turn,
         which decides everything again anyway."""
         text = fix_mishearings(clean_transcript(tr.text))
-        if (not self.s.settings.warm_llm or self.s.llm_router_enabled or self.ring_window or self.file or not text
+        if (not self.s.settings.warm_llm or self.s.llm_router_enabled or self.ring_window or self.file or self.practice or not text
                 or is_noise_phrase(text, self.ep.speech_frames * FRAME / SR) or is_fragment(text) or self.note_window
                 or looks_unfinished(text) or quit_command(text) or rest_command(text) or language_command(text) or is_search_followup(text)
                 or getattr(self, "pending_wa", None) or route_rules(text, self._route_ctx()) is not None
@@ -827,6 +847,7 @@ class VoiceSession:
         # as it was when this was said: the ringing can stop before the words are transcribed
         ringing, called, self.called = self.ring_window, self.called, False
         only_reply = self.note_window and typed is None and heard is None
+        practice = None if ringing or only_reply or heard is not None else self.practising()
         await self.set_state("thinking")
 
         async def again() -> None:
@@ -843,7 +864,7 @@ class VoiceSession:
             if typed is not None:
                 text, stt_lang, self.reading = typed, None, ""
             elif heard is not None:
-                if self._phone_call() == "idle":  # the call it is about has just ended
+                if self._phone_call() == "idle" and not self._phone_rung():  # the call it is about has just ended
                     await self.set_state("idle")
                     return
                 text, stt_lang, self.reading = clean_transcript(heard), "en", ""
@@ -853,7 +874,8 @@ class VoiceSession:
                     await again()
                     return
                 short = speech_s is not None and speech_s < MIN_SPEECH_S
-                if short and not ((self.pending_action or self.pending_multi) and speech_s >= MIN_NO_S):
+                if short and not ((self.pending_action or self.pending_multi) and speech_s >= MIN_NO_S
+                                  or practice and speech_s >= MIN_WORD_S):
                     await self.emit("notice", message="Ignored a sound with almost no speech in it.", ignored="noise")
                     await again()
                     return
@@ -862,15 +884,16 @@ class VoiceSession:
                     return
                 raw = text
                 text = clean_transcript(text)
-                if short and ((no := parse_intent(text)) is None or no.kind not in ("stop", "deny")):
+                answered = bool(practice and practice.wants(text))  # clearly an answer to the quiz, however short
+                if short and not answered and ((no := parse_intent(text)) is None or no.kind not in ("stop", "deny")):
                     text = ""
-                if not text or is_noise_phrase(text, speech_s):
+                if not text or is_noise_phrase(text, speech_s) and not answered:
                     # "[music]", "(fan noise)", or "Thanks for watching!" made up from background sound
                     await self.emit("notice", message=f"Ignored background sound (“{raw.strip()}”).",
                                     ignored="noise")
                     await again()
                     return
-                text = fix_mishearings(text)
+                text = text if answered else fix_mishearings(text)
                 if (self.reading and time.perf_counter() < self.play_until + 6 and is_echo(text, self.reading)
                         # "reply yes" to "Reply yes or no": an answer, if the reading had ended before it was said
                         and not (self.played_seq >= self.audio_seq and self._is_reply(text))):
@@ -916,14 +939,14 @@ class VoiceSession:
                             await self._after_reply()
                         return
                     text = m.remainder
-                if is_fragment(text):
+                if is_fragment(text) and not practice:
                     # e.g. a cough or click transcribed as "ఓ" or "స్ ఎ": answering it only
                     # produces "I did not understand, please repeat".
                     await self.emit("notice", message=f"Ignored unclear speech (“{text.strip()}”).",
                                     ignored="fragment")
                     await again()
                     return
-                if can_hold and audio is not None and len(audio) / SR < HOLD_MAX_S and not rest_command(text) and (
+                if can_hold and not practice and audio is not None and len(audio) / SR < HOLD_MAX_S and not rest_command(text) and (
                         ends_joined(text) or (
                         looks_unfinished(text) and parse_intent(text) is None
                         and route_rules(text, self._route_ctx()) is None)):
@@ -936,6 +959,8 @@ class VoiceSession:
                     return
             if not text.strip():
                 await again()
+                return
+            if practice and practice is self.practice and self.file is None and await self._practice_answer(practice, text, turn, typed is not None):
                 return
             if quit_command(text):
                 await self._quit_app(text, typed is not None)
@@ -994,6 +1019,12 @@ class VoiceSession:
         return tr.text, tr.language
 
     async def _hear(self, audio: np.ndarray) -> Transcript:
+        if self.practice is not None and self.practising():
+            # an English word is expected; names of contacts must not be read into it
+            if hasattr(self.s.stt, "vocab"):
+                self.s.stt.vocab = []
+            return await self.s.stt.transcribe(audio, self.cfg.stt_model, language="en", hint="en",
+                                               initial_prompt=self.practice.prompt)
         forced = self.cfg.language if self.cfg.language in ("en", "te", "hi") else self.pinned
         store = getattr(self.s, "store", None)
         if store is not None and hasattr(self.s.stt, "vocab"):
@@ -1019,7 +1050,7 @@ class VoiceSession:
                             routines=self.s.devices.routines() if self.s.devices else [],
                             devices=tuple(d["name"] for d in security.pairing.devices()) if security else (),
                             player_active=bool(p and p.active), player_paused=bool(p and p.state == "paused"),
-                            phone_ringing=call == "ringing", phone_active=call == "active")
+                            phone_ringing=call == "ringing", phone_active=call == "active", phone_rung=self._phone_rung())
 
     def _is_reply(self, text: str) -> bool:
         it = route_rules(text, self._route_ctx())
@@ -1030,6 +1061,11 @@ class VoiceSession:
         """"ringing", or "active" while a call is on, on the paired phone; else "idle"."""
         hub = getattr(self.s, "phone", None)
         return hub.call_state() if hub is not None else "idle"
+
+    def _phone_rung(self) -> bool:
+        """The paired phone rings because it is looked for ("where's my phone?"), not for a call."""
+        hub = getattr(self.s, "phone", None)
+        return hub is not None and bool(hub.rung())
 
     def _is_call_command(self, text: str) -> bool:
         it = route_rules(text, self._route_ctx())
@@ -1055,7 +1091,7 @@ class VoiceSession:
         speech = await self._make_speech(text, lang)
         if not self.is_free():
             return False
-        self.language, self.reading, self.note_window = lang, "", False
+        self.language, self.reading, self.note_window, self.practice = lang, "", False, None
         await self.emit("notice", key="call", message=text)
         if speech is not None:  # no voice installed: shown, not said
             self.ring_window = True
@@ -1067,21 +1103,24 @@ class VoiceSession:
     def may_read_notes(self) -> bool:
         """Not in the middle of a conversation: no answer is expected and no question of KOCHERLA's is open."""
         asked = (self.pending_action or self.pending_multi or self.pending_wa) and time.monotonic() - self.asked_at < 30
-        return not asked and not self.ring_window and (self.state == "idle" or self.awake)
+        return not asked and not self.practising() and not self.ring_window and (self.state == "idle" or self.awake)
 
-    async def announce_notes(self, shown: str, said: list[tuple[str, str]], aloud: bool, reply: bool = False) -> bool:
-        """New notifications on the phone: shown in this window and read out. Afterwards it is as it was before:
-        awake, or waiting for its name; but ``reply`` (one of them is a message that takes an answer) is first given a
-        few seconds for "reply ...". False: the user began something meanwhile, so nothing was shown or said."""
+    async def announce_notes(self, shown: str, said: list[tuple[str, str]], aloud: bool, reply: bool = False,
+                             key: str = "phone_note") -> bool:
+        """New notifications on the phone, or an alert ("Battery at 15 percent"): shown in this window and read out.
+        Afterwards it is as it was before: awake, or waiting for its name; but ``reply`` (one of them is a message that
+        takes an answer) is first given a few seconds for "reply ...". False: the user began something meanwhile, so
+        nothing was shown or said."""
         shown, said = self._named(shown, said)
         pieces = [(sp, x) for x, v in said if (sp := await self._make_speech(x, v)) is not None] if aloud else []
         if not self.is_free() or not self.may_read_notes():
             return False
         hears = self.awake or (self._hears() and self.cfg.wake_enabled and self.s.stt.available(self.cfg.stt_model)
                                and not any(o.awake for o in self._others()))
-        await self.emit("notice", key="phone_note", message=shown, reply=bool(reply and pieces and hears))
+        await self.emit("notice", key=key, message=shown, reply=bool(reply and pieces and hears))
         if pieces:
-            self.reading, self.resting = " ".join(x for x, _ in said[1:]), True
+            # its own voice must not become a command ("... Call Amma."); "New notification." is not worth that
+            self.reading, self.resting = " ".join(x for x, _ in said[key == "phone_note":]), True
             self.note_window = reply and hears and not self.awake
             await self.set_state("speaking")
             for i, (sp, x) in enumerate(pieces):
@@ -1134,6 +1173,9 @@ class VoiceSession:
         turn.metrics["router"] = how
         if intent is not None and intent.kind == "reply":
             await self._reply(intent.args, lang, turn, text)
+            return True
+        if intent is not None and intent.kind in ("quiz", "pronounce"):
+            await self._practise(intent, turn, text)
             return True
         if intent is not None and intent.kind == "smalltalk":
             await self._reply_fixed(small_talk_reply(intent.args["kind"], lang, intent.args.get("x", "")), lang, turn, text)
@@ -1198,13 +1240,15 @@ class VoiceSession:
             for other in list(self.s.sessions):
                 if other is not self:
                     await other.halt()
-            self.pending_action = self.pending_multi = self.pending_wa = None
+            self.pending_action = self.pending_multi = self.pending_wa = self.practice = None
         if res.get("code") == "wa_no_message" and (intent.args.get("contact") or "").strip():
             self.pending_wa = {"contact": intent.args["contact"], "until": time.monotonic() + 45}
         if res["status"] == "needs_confirmation":
             self.pending_action, self.asked_at = res["action_id"], time.monotonic()
             await self.emit("confirm_required", action_id=res["action_id"], summary=res["summary"], risk=res["risk"])
-            if res.get("offered_by"):
+            if res.get("offered_by") == "expense_delete":
+                question = say("confirm", lang, summary=expense_question(res["args"], lang))
+            elif res.get("offered_by"):
                 # the tool could not do it and offers another action (e.g. a song with no legal copy → YouTube)
                 question = say(res["code"], lang, title=res["args"].get("query", ""))
             elif intent.tool.startswith("security_"):
@@ -1233,10 +1277,79 @@ class VoiceSession:
             # English, or no result in the user's script: the local model summarises in the reply language
             await self._llm_reply(asked, lang, getattr(self, "style", "native"), turn, search=res["result"])
             return True
-        if intent.tool == "word_lookup" and res["status"] == "ok":
+        if intent.tool in ("word_lookup", "word_of_day", "word_progress") and res["status"] == "ok":
             lang = "en"  # the dictionary's meanings are English text: an English voice reads them
         await self._reply_fixed(self._tool_phrase(intent.tool, res, lang), lang, turn, text)
         return True
+
+    # -- the vocabulary quiz and the pronunciation coach (backend/learning) --------------
+    def practising(self) -> Exercise | None:
+        """The exercise that waits for an answer, unless it asked too long ago."""
+        if self.practice is not None and time.monotonic() - self.practice_at > PRACTICE_OPEN_S:
+            self.practice = None
+        return self.practice
+
+    async def _practise(self, intent: Intent, turn: Turn, asked: str) -> None:
+        """"Quiz me", "how do I say entrepreneur?": begin. All of it is in English."""
+        try:
+            self.practice = await asyncio.to_thread(self.s.learning.start, intent.kind, intent.args)
+        except ToolError as e:
+            await self._reply_fixed(self._tool_phrase(intent.kind, {"status": "error", "code": e.code, "error": str(e)}, "en"),
+                                    "en", turn, asked)
+            return
+        await self._practice_say(self.practice.begin(), asked, turn)
+
+    async def _practice_answer(self, ex: Exercise, text: str, turn: Turn, typed: bool) -> bool:
+        """The words are for the exercise, unless they are a command of their own; that is then done as usual, and the
+        question stays open."""
+        if (self.pending_action or self.pending_multi or self.pending_wa) and time.monotonic() - self.asked_at < CONFIRM_S:
+            return False  # a command in between asked "Shall I ...?"
+
+        def command() -> bool:
+            if quit_command(text) or rest_command(text) or language_command(text):
+                return True
+            it = route_rules(text, self._route_ctx())
+            return it is not None and it.kind not in ("smalltalk", "confirm", "deny", "stop")
+
+        out = await asyncio.to_thread(ex.answer, text, command)
+        if out is None:
+            return False
+        await self.emit("transcript", text=text, language={"language": "en"}, response_language="en", style="native", typed=typed)
+        turn.metrics["router"] = "practice"
+        await self._practice_say(out, text, turn)
+        return True
+
+    async def _practice_silence(self) -> None:
+        """No answer for a while: ask again, and the second time leave it."""
+        if (ex := self.practising()) is not None:
+            await self._practice_say(ex.silence(), "", Turn(t_speech_end=time.perf_counter()))
+
+    async def _practice_say(self, out: Out, asked: str, turn: Turn) -> None:
+        self.practice_at = time.monotonic()
+        if out.over:
+            self.practice = None
+        shown, said = out.shown, list(out.said)
+        if out.sir:
+            head, nl, rest = shown.partition("\n")
+            shown, said[0] = self._address(head, "en") + nl + rest, (self._address(said[0][0], "en"), said[0][1])
+        if asked:
+            await self.emit("assistant_delta", text=shown)
+        else:  # nobody said anything: shown like a greeting
+            await self.emit("greeting", text=shown, language="en")
+        first = True
+        for piece, speed in said:
+            sp = await self._make_speech(piece, "en", speed)
+            if sp is None:
+                continue
+            if first:
+                await self._play_speech(sp, piece, turn)
+            else:
+                await self._send_piece(sp, piece, first=False)
+            first = False
+        if asked:
+            await self.emit("assistant_done", text=shown, metrics=turn.metrics)
+            self._remember_turn(asked, shown, "en", turn.metrics)
+        await self._finish_if_silent()
 
     async def _screen_reply(self, r: dict, asked: str, lang: str, turn: Turn) -> None:
         """'Read this': the text, read in its own script's voice (up to READ_WORDS words; the chat
@@ -1500,18 +1613,25 @@ class VoiceSession:
         await self._finish_if_silent()
 
     async def _speak_short(self, text: str, lang: str, turn: Turn | None = None) -> None:
-        speech = await self._make_speech(text, lang)
-        if speech is not None:
-            await self._play_speech(speech, text, turn)
+        first = True
+        for part, v in by_voice(text, lang):
+            speech = await self._make_speech(part, v if v == lang or self.s.tts.voice_for(v) else lang)
+            if speech is None:
+                continue
+            if first:
+                await self._play_speech(speech, part, turn)
+            else:
+                await self._send_piece(speech, part, first=False)
+            first = False
 
-    async def _make_speech(self, text: str, lang: str):
+    async def _make_speech(self, text: str, lang: str, speed: float = 1.0):
         """The sound of one sentence, or None when there is no voice for it (the page is told)."""
         voice = self.s.tts.voice_for(lang)
         if voice is None:
             await self._notify_missing(f"tts_{lang}", f"No {lang} voice installed; replying with text only.")
             return None
         try:
-            return await self.s.tts.synthesize(text, lang=lang, voice_id=voice, speed=self.cfg.speed)
+            return await self.s.tts.synthesize(text, lang=lang, voice_id=voice, speed=self.cfg.speed * speed)
         except TTSUnavailable as e:
             await self.emit("error", where="tts", message=str(e))
             return None
@@ -1685,7 +1805,7 @@ class VoiceSession:
         self.ep.cancel()
         self.vad.reset()
         # Called by name ("Hey Kocherla", "Yes?"): the command comes now, whatever else is going on.
-        called, self.called = self.called, False
+        called, self.called = self.called or self.practising() is not None, False
         call = self._phone_call()
         if (call != "ringing" if self.ring_window else call == "active" and not called):
             # The user is talking on the phone: an open follow-up window would take that for commands.
@@ -1737,7 +1857,7 @@ class VoiceSession:
 
     async def halt(self) -> None:
         """The emergency stop was used somewhere else: drop what waits for a yes and stop what is running."""
-        self.pending_action = self.pending_multi = self.pending_wa = None
+        self.pending_action = self.pending_multi = self.pending_wa = self.practice = None
         if self.state in ("thinking", "speaking"):
             await self.interrupt(reason="emergency_stop")
             await self.set_state("idle")
@@ -1751,6 +1871,19 @@ class VoiceSession:
     async def close(self) -> None:
         self.closed = True
         await self.interrupt(reason="closed")
+
+
+def by_voice(text: str, lang: str) -> list[tuple[str, str]]:
+    """The reply in the pieces that one voice can read: English sentences in a Telugu or Hindi reply (the word of the
+    day in the morning briefing) go to the English voice. Sentences for the same voice stay together."""
+    parts: list[tuple[str, str]] = []
+    for s in [text] if lang == "en" else re.split(r"(?<=[.!?।])\s+", text):
+        v = lang if lang == "en" else script_language(s, lang)
+        if parts and parts[-1][1] == v:
+            parts[-1] = (f"{parts[-1][0]} {s}", v)
+        else:
+            parts.append((s, v))
+    return parts
 
 
 def attached_file(file) -> dict | None:

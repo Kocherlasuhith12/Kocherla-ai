@@ -39,7 +39,7 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 | `tool`, `confirm_required` | tool request/result; pending sensitive action |
 | `memory_saved` | a fact the user asked to remember |
 | `interrupted` | reason: `barge_in`, `user`, `ptt`, `text`, `call` (the phone stopped ringing, or the talk button was pressed, while the caller was being announced) |
-| `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `key: "phone_note"` (new notifications on the phone, one per line; read aloud unless the phone is silent; `reply: true` when one of them can be answered), `ignored: "no_reply"` (see below), `ignored: "ringing"` (see below), `ignored: "echo"` (the microphone heard KOCHERLA read a message) |
+| `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `key: "alert"` (KOCHERLA speaks up by itself: low battery, 5 minutes before a reminder), `key: "phone_note"` (new notifications on the phone, one per line; read aloud unless the phone is silent; `reply: true` when one of them can be answered), `ignored: "no_reply"` (see below), `ignored: "ringing"` (see below), `ignored: "echo"` (the microphone heard KOCHERLA read a message) |
 | `error` | `{where, message}` |
 
 ### Staying awake
@@ -63,6 +63,18 @@ replies are not followed by a listening window.
 If it can be answered and the session is not awake, the state stays `listening` for `follow_up_s`. Without the wake phrase
 only "reply …", "stop" and "no" are taken; anything else gives a `notice` with `ignored: "no_reply"` and does not
 keep the window open.
+
+### While the phone rings because it is looked for
+
+After "where's my phone?", "stop ringing" and "I found my phone" are taken without the wake phrase, as the call
+commands are during a call. In a session that is `awake`, "stop" and "found it" are enough.
+
+### During a quiz or a pronunciation exercise
+
+The next words are the answer, for up to two minutes after the question. Speech recognition writes English then, whatever
+`language` says. A command is still carried out, and the question stays open. Without an answer the question is asked
+once more as a `greeting`, and then the exercise ends. When the other window of this computer takes over, the exercise
+goes on there.
 
 ## Turn metrics (`assistant_done.metrics`)
 

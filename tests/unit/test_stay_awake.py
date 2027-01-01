@@ -63,7 +63,7 @@ def world(tmp_path, monkeypatch):
     w.services = types.SimpleNamespace(
         store=Store(tmp_path / "t.db"), settings=Settings(warm_llm=False), tools=None, llm_router=None, llm_router_enabled=False,
         devices=None, media=types.SimpleNamespace(player=w.player), sessions=w.sessions, quit_at=None,
-        phone=types.SimpleNamespace(call_state=lambda: w.call, conns={}, last_seen={}, chats=Chats()),
+        phone=types.SimpleNamespace(call_state=lambda: w.call, conns={}, last_seen={}, rung=lambda: [], chats=Chats()),
         monitor=types.SimpleNamespace(record_error=lambda *a: w.answered.append(("error", a))),
         stt=types.SimpleNamespace(available=lambda m: True, transcribe=transcribe))
     monkeypatch.setattr(vs.system, "output_peak", lambda: w.peak)

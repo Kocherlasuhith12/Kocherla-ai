@@ -35,9 +35,15 @@ class Monitor:
     def record_error(self, where: str, message: str) -> None:
         self.errors.append({"ts": time.time(), "where": where, "message": message[:500]})
 
+    @staticmethod
+    def battery() -> tuple[float, bool] | None:
+        """(percent, plugged in), or None for a computer without a battery."""
+        bat = psutil.sensors_battery()
+        return (bat.percent, bool(bat.power_plugged)) if bat else None
+
     def snapshot(self) -> dict:
         vm = psutil.virtual_memory()
-        bat = psutil.sensors_battery()
+        percent, plugged = self.battery() or (None, None)
         ollama_rss = _proc_rss(("ollama", "llama"))
         return {
             "ts": time.time(),
@@ -49,8 +55,8 @@ class Monitor:
             "ram_available_gb": round(vm.available / 1024**3, 2),
             "kocherla_rss_mb": round(_PROC.memory_info().rss / 1024**2, 1),
             "inference_engine_rss_mb": round(ollama_rss / 1024**2, 1) if ollama_rss else None,
-            "battery_percent": bat.percent if bat else None,
-            "plugged_in": bat.power_plugged if bat else None,
+            "battery_percent": percent,
+            "plugged_in": plugged,
             "gpu": {"available": False, "reason": "Intel Iris Xe utilisation is not exposed via psutil"},
         }
 

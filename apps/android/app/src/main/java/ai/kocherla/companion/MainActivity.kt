@@ -73,8 +73,8 @@ class MainActivity : Activity() {
         root.addView(text("Lets KOCHERLA on your PC wake, unlock (with Smart Lock or your face), lock and open " +
             "apps, change the volume and brightness, make, answer or decline calls, say who is calling, play or " +
             "pause music, use the flashlight, set alarms and timers, open Swiggy, Zomato, Blinkit or Zepto on a " +
-            "search, read this phone's notifications and screen to you, and answer a message when you say so, over your " +
-            "home Wi-Fi. Each needs the permission below. You order and pay in the app yourself. KOCHERLA never stores or types your PIN.", 14f, muted))
+            "search, read this phone's notifications and screen to you, answer a message when you say so, and let this " +
+            "phone ring at full volume when you can't find it, over your home Wi-Fi. Each needs the permission below. You order and pay in the app yourself. KOCHERLA never stores or types your PIN.", 14f, muted))
         status = text("", 16f, Color.WHITE, bold = true).also { it.setPadding(0, dp(18), 0, dp(2)) }
         pcLine = text("", 13f, muted)
         root.addView(status)
@@ -95,6 +95,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Ringer.stop(this) // the phone that was looked for is in somebody's hand
         buildActions()
         ui.post(tick)
     }
@@ -121,7 +122,8 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Pair with this PC?")
             .setMessage("KOCHERLA at ${link.host}:${link.port} will be able to wake, lock and open apps on this phone, use its " +
-                "music, flashlight and clock, answer or decline calls, and make calls after asking you. If you allow it " +
+                "music, flashlight and clock, make it ring so that you find it, answer or decline calls, and make calls " +
+                "after asking you. If you allow it " +
                 "in Android's settings, it also reads this phone's notifications, answers a message after asking you, " +
                 "and reads its screen when you ask. " +
                 "Only do this with your own PC.")
@@ -205,7 +207,8 @@ class MainActivity : Activity() {
         perm("Show the connection notification", "Android needs it to keep the connection running.", notif) {
             if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
         }
-        perm("Display over other apps", "Needed to bring up the lock screen and open apps when you ask from the PC.",
+        perm("Display over other apps", "Needed to bring up the lock screen and open apps when you ask from the PC, and " +
+            "to show \"Found it\" while the phone rings because you are looking for it.",
             Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
         }

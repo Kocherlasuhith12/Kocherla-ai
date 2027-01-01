@@ -1,6 +1,6 @@
 # KOCHERLA Companion (Android)
 
-**Status: phase 1, the small additions of phase 4, reading notifications and the screen (0.7.0), and answering messages (0.8.0), experimental.** Tested with a simulated phone over the real encrypted
+**Status: phase 1, the small additions of phase 4, reading notifications and the screen (0.7.0), answering messages (0.8.0), and finding the phone (0.9.0), experimental.** Tested with a simulated phone over the real encrypted
 connection (`tests/unit/test_phone.py`), and on one real phone (Samsung Galaxy A53 5G, Android 15,
 2026-12-31), with the PC on the phone's own hotspot:
 - pairing, wake, open app, battery and the admin lock worked;
@@ -22,6 +22,10 @@ screen-reading switch.
 Answering messages (0.8.0) was checked with a simulated phone and an artificial voice only, on the real card with
 the real speech recognition (2027-01-01). Not yet tested: a real phone, WhatsApp and other chat apps, and a
 person's voice.
+
+Finding the phone (0.9.0) was checked on the same phone on 2027-01-01: asked with an artificial voice, it reported 1.7 seconds
+later that it rings at full volume, and "stop ringing" ended it. Not yet tested there: on silent or vibrate, with Do
+Not Disturb, with headphones, during a call, and the page over the lock screen.
 
 Store searches (0.5.0, and Zepto in 0.5.1) were checked on the same phone on 2026-12-31 (see
 "Food and groceries"). Not yet tested there: Zomato, a locked phone, a phone without the store's
@@ -59,14 +63,16 @@ app (`apps/android`, Kotlin, about 3 MB).
 | "what is my latest notification?" | Only the newest |
 | "reply, yes, I'm on my way", "reply to Ravi, see you at five", "tell him I'm late", "వస్తున్నా అని రిప్లై ఇవ్వు" | Asks "Shall I reply “…” to Ravi on WhatsApp?", and sends it only after you say yes (see "Answering messages") |
 | "stop reading my notifications", "read my notifications when they come" | Turns reading new ones aloud off or on. It is on once you allow it on the phone |
+| "where's my phone?", "ring my phone", "నా ఫోన్ ఎక్కడ ఉంది", "मेरा फ़ोन कहाँ है" | The phone rings at full volume, also on silent (see "Finding the phone") |
+| "stop ringing", "I found my phone", "రింగ్ ఆపు", "घंटी बंद करो" | Ends that ringing |
 | "what's on my phone's screen?", "what's on my screen on mobile", "నా ఫోన్ స్క్రీన్ మీద ఏముంది", "मेरे फ़ोन की स्क्रीन पर क्या है" | Reads the text of the app that is open on the phone (see "The phone's screen") |
 
 Answering calls, saying who is calling, music, the flashlight, alarms and timers need Companion
-**0.6.0**; notifications and the screen need **0.7.0**; answering messages needs **0.8.0**. With an older app, KOCHERLA asks you to update it, and does not say who is calling.
+**0.6.0**; notifications and the screen need **0.7.0**; answering messages needs **0.8.0**; finding the phone needs **0.9.0**. With an older app, KOCHERLA asks you to update it, and does not say who is calling.
 
 The **Mobile Companion** page on the PC shows:
 - the phone, with battery, network and screen state;
-- Wake, Unlock and Lock buttons, plus the list of installed apps;
+- Wake, Unlock, Lock and **Ring my phone** buttons, plus the list of installed apps;
 - the command history;
 - pairing, and removing the phone;
 - **Emergency disconnect**.
@@ -227,6 +233,23 @@ ringing or on, and answer or end calls).
 - **Some banking and payment apps do not open, or warn you, while this is on.** It is its own switch, so you
   can turn it off and keep the side-key lock.
 
+### Finding the phone
+
+- **"Where's my phone?" makes it ring at full volume**, also on silent and on vibrate. It plays the phone's own ringtone
+  the way an alarm clock does, because silent mode leaves alarms alone. Headphones stay quiet: the sound comes from the
+  phone's speaker (Android 9 and newer).
+- **It ends** when you say "stop ringing" or "I found my phone" (no "Hey Kocherla" needed), tap **Found it** on the phone,
+  press a volume key there or unlock it, and by itself after 2 minutes. Ask again for 2 more. Then the alarm volume is what
+  it was before.
+- **On the screen** there is a bright white page with a big "Found it" button, also over the lock screen. It needs "Display over
+  other apps". Without it there is the button in the notification. The phone stays locked behind the page.
+- **It must be connected.** When the phone is off, or not in your Wi-Fi, KOCHERLA says so, and when it was last connected.
+  It cannot tell you where the phone is: the app has no permission for the location.
+- **Not during a call.** KOCHERLA says that the phone is in a call, and a call that comes in ends the ringing.
+- **Do Not Disturb** can mute alarms too ("total silence", or alarms not allowed in its settings). KOCHERLA then says that you
+  will not hear the phone, and to look for its lit screen if the page is up.
+- It says that the phone is ringing only when the phone reports the sound and the full volume.
+
 ### Music and videos
 
 "Play music on my phone", "pause the music on my phone" and "next song on my phone" press the same
@@ -374,8 +397,8 @@ pretend to be your PC.
 ### 4. Allow what the commands need (in the app, under Permissions)
 | Permission | Why |
 |---|---|
-| Notifications | Android shows "KOCHERLA Companion: Connected" while the app stays connected |
-| Display over other apps | Lets the app bring up the lock screen and open apps when you ask from the PC |
+| Notifications | Android shows "KOCHERLA Companion: Connected" while the app stays connected, and "Found it" while the phone rings because you look for it |
+| Display over other apps | Lets the app bring up the lock screen, open apps when you ask from the PC, and show the "Found it" page |
 | Usage access | Optional: lets KOCHERLA check which app is in front, for "close …" and to confirm "open …". App names and times only |
 | Phone calls | Optional: "call Amma" (after you say yes), "answer the call" and "decline the call". No contacts are read |
 | Say who is calling | Optional: the caller's number while the phone rings. Android calls it "Call logs"; the call history is never read |
@@ -435,7 +458,7 @@ A53 5G, Android 15.
   - `volume` and `brightness`, with a whole number (0 to 100, or a change of -100 to 100);
   - `dial` and `call`, with a validated phone number. `call` is sent only after you say yes on
     the PC;
-  - `media` (play, pause, next, previous), `torch` (on, off) and `show_clock` (alarms, timers);
+  - `media` (play, pause, next, previous), `torch` (on, off), `ring` (on, off) and `show_clock` (alarms, timers);
   - `set_alarm`, with an hour and a minute, and `set_timer`, with 1 to 86,400 seconds;
   - `shop`, with a store from a fixed list (Swiggy, Instamart, Zomato, Blinkit, Zepto) and at
     most 80 characters of search words. The app builds the link itself.
@@ -444,7 +467,7 @@ A53 5G, Android 15.
     say yes on the PC, and the app refuses it when that notification now belongs to another chat.
   - Nothing the phone sends is run: app names and device details are trimmed text, and a caller's
     number is digits only.
-- **Never chosen by the AI model:** answering calls, saying who is calling, reading notifications or the
+- **Never chosen by the AI model:** answering calls, saying who is calling, making the phone ring, reading notifications or the
   screen, answering messages, and turning these on or off work only by the fixed voice rules (or the button on the Mobile page). A routine
   cannot hold the reading ones or an answer to a message.
 - **Stopping it:**
@@ -453,8 +476,8 @@ A53 5G, Android 15.
     After **Allow again** it comes back by itself within about a minute.
   - **Remove** (Mobile page, Security page, or Settings → iPad & phone) unpairs it; the app is
     disconnected at once.
-  - "Stop all running automations" refuses every phone command except ending a call and locking
-    ([security.md](security.md#emergency-stop)).
+  - "Stop all running automations" ends the ringing of a phone that is looked for, and refuses every phone command except
+    ending a call, ending the ringing and locking ([security.md](security.md#emergency-stop)).
   - On the phone, **Disconnect now** or **Forget this PC**.
 - **A pairing link from elsewhere is always confirmed on screen**, so a link on a web page
   cannot pair the phone without you seeing it.
@@ -504,6 +527,8 @@ Libraries (both Apache-2.0):
     for a command, no permission, an older app, and paired devices refused (`test_phone_notes.py`).
   - answering messages: which words are the answer and which are not, whom it goes to, that nothing is sent without a
     yes, what is said for each result, and what is saved (`test_phone_reply.py`).
+  - finding the phone: what counts as asking for it and as ending it, what is said for each result, and that talk about phones
+    does not make it ring (`test_phone_find.py`).
 - **App (`apps/android/app/src/test`):**
   - pairing-link checks (home addresses only, fingerprint required);
   - the brightness slider curve;
@@ -511,5 +536,6 @@ Libraries (both Apache-2.0):
   - what the PC is told about a call, from the two broadcasts Android sends for it;
   - when an alarm counts as set;
   - which numbers are codes and are blanked out, and which messages of a chat are new;
+  - that the alarm volume is put back after the ringing, also when the app was ended in between;
   - the QR scanner's runtime libraries.
 - **Real phone:** see the status at the top.

@@ -17,7 +17,7 @@ control the phone. The AI and the voice stay on the PC.
 | 4 Voice (MVP) | VAD, wake phrase, STT with Telugu/Hindi fine-tunes, Piper TTS, streaming sentences, barge-in, follow-up window, PTT, intents, spoken confirmations | ✅ backend + UI · offline end-to-end voice turn tested · speech quality measured on synthetic audio only · **real-voice evaluation needs user recordings** |
 | 5 Memory & RAG | SQLite memory (FTS5), voice history, review/edit/delete/disable, export/erase · RAG via Open WebUI | ✅ memory · ✅ RAG via workbench · Indic embedding evaluation pending |
 | 6 Advanced desktop | tools + permissions + audit, system dashboard, evaluation scripts, Windows packaging | ✅ tools, dashboard, eval scripts · ✅ Tauri window that starts the backend · ✅ self-contained installer (frozen backend, `desktop-app.md`) · Ollama and speech models installed separately |
-| 7 Android | Companion app: KOCHERLA on the PC controls the phone · KOCHERLA itself on the phone | 🟡 Companion: phase 1 (unlock, lock, apps, volume, calls, store searches) and phase 4 (answering and announcing calls, music, flashlight, alarms), notifications with replies (phase 2) and screen reading (phase 3) built, experimental (`android-companion.md`) · ⏸ on-device: deferred by decision, design in `android-plan.md` |
+| 7 Android | Companion app: KOCHERLA on the PC controls the phone · KOCHERLA itself on the phone | 🟡 Companion: phase 1 (unlock, lock, apps, volume, calls, store searches) and phase 4 (answering and announcing calls, music, flashlight, alarms, finding the phone), notifications with replies (phase 2) and screen reading (phase 3) built, experimental (`android-companion.md`) · ⏸ on-device: deferred by decision, design in `android-plan.md` |
 | 8 Release | E2E, offline verification, licence/security review, installers | ✅ offline test passing · ✅ CI workflow, privacy policy, third-party notices · ✅ NSIS installer built and install/uninstall tested · 🟡 not to be shared until the licence decisions (piper-tts GPL-3.0) |
 
 ## Measured so far (dev laptop: i5-1340P, 16 GB RAM, CPU only)
@@ -40,6 +40,11 @@ transcribes them. Expect them to get worse with real voices.
 licensed Internet Archive downloads (off by default), and music voice commands in English,
 Telugu and Hindi. Details and test results: `music-hub.md`. Still open: Spotify Web API control,
 trying it on a real music collection, and real spoken commands with music playing.
+
+**Everyday helpers (2027-01-01):** the word of the day, a vocabulary quiz and a pronunciation coach
+(`backend/learning`), spoken expenses (`backend/expenses`), "where's my phone?" and alerts that KOCHERLA gives by itself
+(`backend/monitoring/alerts.py`). Checked with unit tests, a simulated phone and artificial voices, and the ringing also on one real phone. Still open:
+real voices, the ringing on silent, and a page that shows the expenses.
 
 ## Next steps (in order)
 

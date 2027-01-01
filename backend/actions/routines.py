@@ -36,6 +36,7 @@ DEFAULT_ROUTINES: list[dict] = [
                # the daily briefing: open tasks, then the top headlines (news is skipped while off)
                {"tool": "task_list", "args": {}, "optional": True},
                {"tool": "news", "args": {}, "optional": True},
+               {"tool": "word_of_day", "args": {}, "optional": True},  # skipped without the offline dictionary
                {"tool": "volume_set", "args": {"level": 40}},
                {"tool": "media_play", "args": {"query": "", "shuffle": True}, "optional": True}]},
     {"id": "good_night", "name": "Good Night", "enabled": True,

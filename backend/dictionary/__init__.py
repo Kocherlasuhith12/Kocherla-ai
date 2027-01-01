@@ -92,10 +92,10 @@ class Dictionary:
             if not definition or definition in seen:
                 continue
             seen.add(definition)
-            ex = (examples or "").split("\n")[0]
+            ex = [x for x in (examples or "").split("\n") if x]
             syn = [m for m in (members or "").split("|") if m and _key(m) != base]
-            out.append({"lemma": lemma, "pos": POS.get(pos, pos), "definition": definition, "example": ex,
-                        "synonyms": syn})
+            out.append({"lemma": lemma, "pos": POS.get(pos, pos), "definition": definition, "example": ex[0] if ex else "",
+                        "examples": ex, "synonyms": syn})
         # the part of speech with the most meanings first ("big": adjective before adverb); WordNet's
         # order (most common first) within each
         count: dict[str, int] = {}

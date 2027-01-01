@@ -43,12 +43,13 @@ Requests with a non-loopback `Host`, or a foreign `Origin`, get `403`.
 | PUT | `/api/tools/settings` | `{approved_folders?, enabled_apps?}` |
 | GET | `/api/tools/audit` | audit log |
 | GET | `/api/notes`, `/api/reminders` | local notes / reminders |
+| GET | `/api/alerts` | `{on}`: does KOCHERLA speak up by itself (low battery, 5 minutes before a reminder)? Changed with the tool `alerts_set` `{on}` |
 | GET/POST | `/api/tasks[?include_done=true]` | list / add `{text}`; `started_at` is set while a task is in progress |
 | PATCH/DELETE | `/api/tasks/{id}` | change `{text?, status?: "todo" \| "doing" \| "done"}` / delete |
 | GET | `/api/system` | live CPU/RAM/battery, engine memory, loaded models |
 | GET | `/api/metrics` | measured voice-turn latencies (medians, p90) and recent errors |
 | GET | `/api/privacy/export` | all local data as JSON |
-| POST | `/api/privacy/erase?confirm=ERASE` | delete conversations, memories, notes, reminders, audit log, security events, pairing history |
+| POST | `/api/privacy/erase?confirm=ERASE` | delete conversations, memories, notes, reminders, expenses, quiz results, audit log, security events, pairing history |
 
 ## Security (`/api/security`)
 

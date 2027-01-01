@@ -313,7 +313,7 @@ KEY_SPOKEN = {"enter": ("ఎంటర్", "एंटर"), "tab": ("ట్య�
 KEY_WORDS = {"play_pause": ("play/pause", "ప్లే లేదా పాజ్", "प्ले/पॉज़"), "next": ("next", "నెక్స్ట్", "अगला"),
              "previous": ("previous", "ముందటి", "पिछला"), "stop": ("stop", "స్టాప్", "स्टॉप")}
 
-ERROR_CODES = {"music_empty", "music_no_match", "music_idle", "music_online_off", "music_online_offline",
+ERROR_CODES = {"dictionary_missing", "music_empty", "music_no_match", "music_idle", "music_online_off", "music_online_offline",
                "music_downloads_off", "music_not_downloadable", "music_no_favourites", "music_playlist_missing",
                "music_playlist_empty", "music_not_local", "music_no_current", "music_queue_empty",
                "music_download_failed", "music_download_too_big", "music_download_corrupt", "music_download_unsafe", "app_missing", "app_disabled", "app_not_running",
@@ -392,6 +392,17 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         from ..dictionary import word_phrase
 
         return word_phrase(res, lang)
+    if tool in ("word_of_day", "word_progress") and res.get("status") == "ok":
+        from ..learning import learning_phrase
+
+        return learning_phrase(tool, res)
+    if tool.startswith("expense_"):
+        from ..expenses import expense_phrase
+
+        if (said := expense_phrase(tool, res, lang)) is not None:
+            return said
+    if tool == "alerts_set" and res.get("status") == "ok":
+        return say("alerts_on" if res["result"]["on"] else "alerts_off", lang)
     if tool == "shop_search":
         from .shopping import shop_phrase
 
@@ -689,6 +700,8 @@ def confirm_summary(tool: str, args: dict, lang: str, routine_name: str = "") ->
         n = args.get("contact", "")
         return {"en": f"call {n} on your phone", "te": f"మీ ఫోన్ నుండి {n}కి కాల్", "hi": f"फ़ोन से {n} को कॉल"
                 }.get(lang, f"call {n}")
+    if tool == "phone_find":
+        return {"en": "make your phone ring", "te": "మీ ఫోన్‌ని రింగ్", "hi": "आपके फ़ोन को रिंग"}.get(lang, "make your phone ring")
     if tool == "contact_save":
         n = args.get("name", "")
         return {"en": f"change {n}'s number", "te": f"{n} నంబర్ మార్చడం", "hi": f"{n} का नंबर बदल"}.get(lang, n)

@@ -143,7 +143,7 @@ def test_phone_commands(text, tool, args):
 
 
 @pytest.mark.parametrize("text", ["my phone fell yesterday", "how do I unlock my phone", "open my phone",
-                                  "I lost my mobile", "phone lo emundi", "call me later", "call it a day",
+                                  "I lost my mobile last week", "phone lo emundi", "call me later", "call it a day",
                                   "how do I call a function in python", "call of duty", "what is a phone call",
                                   "who called me", "I will call you back", "how to increase volume on my phone",
                                   "call center jobs in hyderabad"])
@@ -381,7 +381,7 @@ def test_only_what_the_phone_reports_counts_as_done(actions):
 def test_call_tools_are_never_picked_by_the_language_model(app_client):
     offered = json.dumps(app_client.app.app.state.services.tools.function_specs(routable_only=True))
     assert "phone_media" in offered and "phone_flashlight" in offered
-    for tool in ("phone_answer_call", "phone_who_calling", "phone_announce_calls"):
+    for tool in ("phone_answer_call", "phone_who_calling", "phone_announce_calls", "phone_find", "phone_stop_ringing"):
         assert tool not in offered
 
 

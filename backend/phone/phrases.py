@@ -224,6 +224,44 @@ P = {
     "phone_needs_overlay": ("Allow 'Display over other apps' for the Companion app, then try again.",
                             "Companion యాప్‌కి 'ఇతర యాప్‌లపై చూపించు' అనుమతి ఇచ్చి మళ్ళీ ప్రయత్నించండి.",
                             "Companion ऐप को 'दूसरे ऐप्स के ऊपर दिखाएँ' की अनुमति दें, फिर कोशिश करें।"),
+    # find my phone (find.py)
+    "find_ringing": ("Your phone is ringing at full volume. Say “stop ringing” when you find it.",
+                     "మీ ఫోన్ ఫుల్ వాల్యూమ్‌తో మోగుతోంది. దొరికాక “రింగ్ ఆపు” అని చెప్పండి.",
+                     "आपका फ़ोन पूरी आवाज़ में बज रहा है। मिल जाए तो “रिंग बंद करो” कहिए।"),
+    "find_low": ("Your phone is ringing, but it only let me turn it up to {level} percent. Say “stop ringing” when you find it.",
+                 "మీ ఫోన్ మోగుతోంది, కానీ వాల్యూమ్ {level} శాతం వరకే పెంచనిచ్చింది. దొరికాక “రింగ్ ఆపు” అని చెప్పండి.",
+                 "आपका फ़ोन बज रहा है, पर उसने आवाज़ {level} प्रतिशत तक ही बढ़ाने दी। मिल जाए तो “रिंग बंद करो” कहिए।"),
+    "find_muted": ("Do Not Disturb on your phone mutes everything, even alarms, so you won't hear it. Look for its screen: it is lit.",
+                   "మీ ఫోన్‌లో డు నాట్ డిస్టర్బ్ అన్ని శబ్దాలను ఆపేసింది, అందుకే రింగ్ వినిపించదు. వెలుగుతున్న స్క్రీన్ కోసం చూడండి.",
+                   "आपके फ़ोन पर डू नॉट डिस्टर्ब ने सारी आवाज़ें बंद कर रखी हैं, इसलिए घंटी सुनाई नहीं देगी। जलती हुई स्क्रीन ढूँढिए।"),
+    "find_muted_dark": ("Do Not Disturb on your phone mutes everything, even alarms, so I can't make it heard.",
+                        "మీ ఫోన్‌లో డు నాట్ డిస్టర్బ్ అన్ని శబ్దాలను ఆపేసింది, అందుకే దాన్ని వినిపించేలా చేయలేను.",
+                        "आपके फ़ोन पर डू नॉट डिस्टर्ब ने सारी आवाज़ें बंद कर रखी हैं, इसलिए उसे बजाकर सुना नहीं सकता।"),
+    "find_in_call": ("There is a call on your phone right now, so I didn't make it ring.",
+                     "మీ ఫోన్‌లో ఇప్పుడు కాల్ ఉంది, అందుకే రింగ్ చేయలేదు.",
+                     "आपके फ़ोन पर अभी कॉल है, इसलिए उसे नहीं बजाया।"),
+    "find_no_sound": ("I asked your phone to ring, but it couldn't play a sound.",
+                      "రింగ్ చేయమని ఫోన్‌కి చెప్పాను, కానీ అది శబ్దం చేయలేకపోయింది.",
+                      "मैंने फ़ोन को बजने को कहा, पर वह आवाज़ नहीं कर पाया।"),
+    "find_unknown": ("I asked your phone to ring, but it did not say whether it does.",
+                     "రింగ్ చేయమని ఫోన్‌కి చెప్పాను, కానీ మోగుతోందో లేదో చెప్పలేదు.",
+                     "मैंने फ़ोन को बजने को कहा, पर उसने नहीं बताया कि बज रहा है या नहीं।"),
+    "find_offline": ("Your phone isn't connected, so I can't make it ring.", "మీ ఫోన్ కనెక్ట్ అయి లేదు, అందుకే రింగ్ చేయలేను.",
+                     "आपका फ़ोन कनेक्ट नहीं है, इसलिए उसे बजा नहीं सकता।"),
+    "find_offline_ago": (" It was connected until {ago}.", " {ago} వరకు కనెక్ట్ అయి ఉంది.", " वह {ago} तक कनेक्ट था।"),
+    "find_offline_try": (" Try calling it from another phone.", " వేరే ఫోన్ నుండి దానికి కాల్ చేసి చూడండి.",
+                         " किसी दूसरे फ़ोन से उस पर कॉल करके देखिए।"),
+    "find_stopped": ("Okay, your phone is quiet again.", "సరే, మీ ఫోన్ మోగడం ఆపేసింది.", "ठीक है, आपका फ़ोन अब चुप है।"),
+    "find_not_ringing": ("Your phone isn't ringing.", "మీ ఫోన్ ఇప్పుడు మోగడం లేదు.", "आपका फ़ोन अभी नहीं बज रहा है।"),
+    "find_call": ("That is someone calling your phone. Say “decline the call” to cut it.",
+                  "మీ ఫోన్‌కి ఎవరో కాల్ చేస్తున్నారు. కట్ చేయాలంటే “కాల్ కట్ చేయి” అని చెప్పండి.",
+                  "आपके फ़ोन पर किसी की कॉल आ रही है। काटनी हो तो “कॉल काट दो” कहिए।"),
+    "find_stop_offline": ("Your phone isn't connected now. If it still rings, tap “Found it” on it. It stops by itself after two minutes.",
+                          "మీ ఫోన్ ఇప్పుడు కనెక్ట్ అయి లేదు. అది ఇంకా మోగుతుంటే దానిపై “Found it” నొక్కండి. రెండు నిమిషాల తర్వాత అదే ఆగిపోతుంది.",
+                          "आपका फ़ोन अभी कनेक्ट नहीं है। वह अब भी बज रहा हो तो उस पर “Found it” दबाइए। दो मिनट बाद वह अपने आप रुक जाता है।"),
+    "find_stop_unknown": ("I asked your phone to stop ringing, but it did not say whether it did.",
+                          "మోగడం ఆపమని ఫోన్‌కి చెప్పాను, కానీ ఆపిందో లేదో చెప్పలేదు.",
+                          "मैंने फ़ोन को रुकने को कहा, पर उसने नहीं बताया कि रुका या नहीं।"),
     "phone_error": ("Your phone could not do that: {error}", "మీ ఫోన్ అది చేయలేకపోయింది: {error}",
                     "आपका फ़ोन यह नहीं कर पाया: {error}"),
     "unlocked": ("Your phone is unlocked.", "మీ ఫోన్ అన్‌లాక్ అయింది.", "आपका फ़ोन अनलॉक हो गया।"),
@@ -447,6 +485,19 @@ def phone_phrase(tool: str, res: dict, lang: str) -> str:
                   "media_still_playing" if action == "pause" else "media_not_started", lang)
     if tool == "phone_flashlight":
         return _p(("torch_on" if r.get("on") else "torch_off") if r.get("verified") else "torch_failed", lang)
+    if tool == "phone_find":
+        state = r.get("state")
+        if state == "offline":
+            from .notes import ago
+
+            seen = _p("find_offline_ago", lang, ago=ago(r["ago_s"], lang)) if "ago_s" in r else ""
+            return _p("find_offline", lang) + seen + _p("find_offline_try", lang)
+        if state == "muted" and not r.get("lit"):
+            return _p("find_muted_dark", lang)
+        return _p(f"find_{state}" if f"find_{state}" in P else "find_unknown", lang, level=n(r.get("level", 0)))
+    if tool == "phone_stop_ringing":
+        key = {"stopped": "find_stopped", "not_ringing": "find_not_ringing", "call": "find_call", "offline": "find_stop_offline"}
+        return _p(key.get(r.get("state"), "find_stop_unknown"), lang)
     if tool == "phone_alarm":
         key = {"set": "alarm_set", "set_unseen": "alarm_set_unseen", "waiting_for_unlock": "alarm_waiting",
                "locked": "clock_locked"}.get(r.get("state"), "alarm_not_seen")

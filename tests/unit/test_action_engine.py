@@ -16,6 +16,7 @@ from backend.actions.media import LocalPlayer, MediaActions, MusicLibrary, Track
 from backend.actions.router import RouteContext, looks_like_command, route, route_rules
 from backend.actions.routines import DEFAULT_ROUTINES, match_routine, validate_routine
 from backend.actions.schema import SchemaError, validate
+from backend.learning import register_learning_actions
 from backend.memory.store import Store
 from backend.tools.registry import Tool, ToolRegistry
 
@@ -26,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def reg(tmp_path):
     r = ToolRegistry(Store(tmp_path / "t.db"))
     register_device_actions(r, MediaActions(MusicLibrary(lambda: []), LocalPlayer()))
+    register_learning_actions(r, r.store).book._lookup = lambda: None  # without the offline dictionary
     return r
 
 

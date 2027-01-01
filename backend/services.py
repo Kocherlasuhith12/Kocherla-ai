@@ -13,13 +13,16 @@ from .phone.tools import register_phone_actions
 from .actions.media import LocalPlayer, MediaActions, default_music_folders
 from .actions.router import LLMRouter
 from .config import Settings
+from .expenses import register_expense_actions
 from .inference.providers.ollama import OllamaProvider
 from .inference.providers.openai_compat import build_openai_compat_providers
 from .inference.providers.openvino import OpenVINOProvider
 from .inference.router import InferenceRouter
+from .learning import Learning, register_learning_actions
 from .memory.store import Store
 from .music.hub import MusicHub
 from .music.library import MusicIndex
+from .monitoring.alerts import register_alert_actions
 from .monitoring.system import Monitor
 from .security.center import SecurityCenter
 from .security.tools import register_security_actions
@@ -47,6 +50,7 @@ class Services:
     music: MusicHub | None = None
     phone: PhoneHub | None = None
     security: SecurityCenter | None = None
+    learning: Learning | None = None
     sessions: set = field(default_factory=set)
     # "Close KOCHERLA" by voice: time.time() after which the desktop overlay quits the app (once the
     # goodbye has played). In memory only, so a restart never quits straight away.
@@ -108,7 +112,10 @@ def _emergency_halts(security: SecurityCenter, tools: ToolRegistry, media: Media
         n = phone.drop_pending()
         return f"{n} phone command{'s' if n > 1 else ''}" if n else None
 
-    security.halts += [typing, waiting, power, player, downloads, phone_commands]
+    def phone_ringing() -> str | None:  # after phone_commands, which would drop this one as well
+        return "the ringing of your phone" if phone.hush() else None
+
+    security.halts += [typing, waiting, power, player, downloads, phone_commands, phone_ringing]
 
 
 def build_services(settings: Settings) -> Services:
@@ -159,6 +166,10 @@ def build_services(settings: Settings) -> Services:
     from .dictionary import register_dictionary_actions
 
     register_dictionary_actions(tools, settings.data_dir)  # offline English dictionary, once downloaded
+    tts = PiperTTS(settings.models_dir, {}, profiles=voice_profiles, gender=voice_gender)
+    learning = register_learning_actions(tools, store, tts.phonemes)
+    register_expense_actions(tools, store)
+    register_alert_actions(tools, store)
     from .tools import online
 
     music = MusicHub(store, media, index, lambda: online._client(), download_default,
@@ -185,7 +196,7 @@ def build_services(settings: Settings) -> Services:
                                                use_servers=not os.environ.get("PYTEST_CURRENT_TEST"),
                                                lid_threads=settings.stt_cpp_lid_threads)
                             if settings.stt_engine == "auto" else None)),
-        tts=PiperTTS(settings.models_dir, {}, profiles=voice_profiles, gender=voice_gender),
-        tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
+        tts=tts, tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
         media=media, devices=devices, llm_router=llm_router, music=music, phone=phone, security=security,
+        learning=learning,
     )

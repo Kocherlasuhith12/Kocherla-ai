@@ -182,8 +182,9 @@ export function Overlay() {
           setReply((r) => r + (e.text as string))
           break
         case 'notice':
-          // New notifications on the phone: read out, or only shown when the phone is silent. An email draft stays.
-          if (e.key !== 'phone_note' || draftRef.current) break
+          // New notifications on the phone: read out, or only shown when the phone is silent. Alerts ("Battery at
+          // 15 percent"). An email draft stays.
+          if ((e.key !== 'phone_note' && e.key !== 'alert') || draftRef.current) break
           setHeard('')
           setReply(e.message as string)
           setCanReply(e.reply === true)

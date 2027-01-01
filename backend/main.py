@@ -24,6 +24,7 @@ from .api import music as music_api
 from .api import lan_api, openai_api, phone_api, rest, security_api, spotify_api, tool_server, voice_ws
 from .config import get_settings
 from .lan.server import LanServer
+from .monitoring.alerts import Alerts
 from .multilingual.detect import detect_language
 from .phone.announce import CallAnnouncer
 from .phone.notes import NoteReader
@@ -232,6 +233,7 @@ async def lifespan(app: FastAPI):
             services.monitor.record_error("lan", app.state.lan.error or "not started")
     if not os.environ.get("PYTEST_CURRENT_TEST"):
         tasks.append(asyncio.create_task(_lan_follow_loop(app)))
+        tasks.append(asyncio.create_task(Alerts(services).run()))  # "Battery at 15 percent", "Your reminder is in 5 minutes"
     yield
     await app.state.lan.stop()
     if cpp is not None:
