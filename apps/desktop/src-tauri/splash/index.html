@@ -4,31 +4,88 @@
     <meta charset="UTF-8" />
     <title>KOCHERLA AI</title>
     <style>
-      html, body { margin: 0; height: 100%; background: #07080c; color: #e8eaf0;
-        font-family: "Segoe UI", system-ui, sans-serif; }
-      body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
-      .ring { width: 96px; height: 96px; border-radius: 50%; padding: 5px;
-        background: conic-gradient(#ff8a3d, #ff4d6d, #2dd4bf, #ff8a3d); animation: spin 2.4s linear infinite; }
-      .ring > div { width: 100%; height: 100%; border-radius: 50%; background: #07080c; }
-      @keyframes spin { to { transform: rotate(360deg); } }
-      h1 { margin: 0; font-size: 22px; letter-spacing: 0.18em; font-weight: 600; }
-      p { margin: 0; color: #9aa0ad; font-size: 14px; max-width: 520px; text-align: center; line-height: 1.5; }
-      .tag { color: #6b7180; font-size: 12px; }
-      .error .ring { animation: none; background: #ff4d6d; }
-      .error #msg { color: #ffb4b4; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #fff;
+        font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+      /* Ko: the K is 228 x 224 px, the middle of its orb lies at 204, 112 */
+      .ko { position: relative; width: 262px; height: 224px; --orb: 204px 112px; }
+      .ko > * { position: absolute; pointer-events: none; }
+      .haze { left: -76px; top: -168px; width: 560px; height: 560px; opacity: 0;
+        background: radial-gradient(closest-side, rgb(225 29 42 / 0.2), rgb(225 29 42 / 0.07) 45%, transparent);
+        animation: fade 1.6s 0.1s ease-out forwards; }
+      #wave { left: calc(131px - 50vw); top: 2px; width: 100vw; height: 220px; --run: calc(50vw + 200px); }
+      #orb { left: 116px; top: 24px; width: 176px; height: 176px; }
+
+      /* Opening: the orb lights up with the card's burst, its fire burns across the K and leaves it white, and the
+         wave runs out to both sides. --lit is how far the fire has come from the middle of the orb. */
+      @property --lit { syntax: "<length>"; inherits: true; initial-value: 0px; }
+      @property --run { syntax: "<length>"; inherits: true; initial-value: 0px; }
+      .k, .hot, .shine { left: 0; top: 0; width: 228px; height: 224px; }
+      .k, .hot { animation: burn 1.25s 0.25s cubic-bezier(0.35, 0.1, 0.35, 1) both; }
+      .k { mask-image: radial-gradient(circle at var(--orb), #000 calc(var(--lit) - 110px), transparent calc(var(--lit) - 30px)); }
+      .hot { background: radial-gradient(circle at var(--orb), #fff4e2 calc(var(--lit) - 130px), #ffc27a calc(var(--lit) - 95px), #ff7a1a calc(var(--lit) - 62px), #e11d2a calc(var(--lit) - 28px), #7a0e16 var(--lit));
+        mask: url(k.webp) 0 0 / 228px 224px, radial-gradient(circle at var(--orb), transparent calc(var(--lit) - 190px), #000 calc(var(--lit) - 95px), #000 calc(var(--lit) - 40px), transparent var(--lit));
+        mask-composite: intersect; }
+      .shine { mask: url(k.webp) 0 0 / 228px 224px; opacity: 0;
+        background: linear-gradient(100deg, transparent 40%, rgb(255 122 26 / 0.6) 47.5%, rgb(255 216 140) 50%, rgb(255 122 26 / 0.6) 52.5%, transparent 60%) no-repeat 130% 0 / 300% 100%;
+        animation: shine 6.5s 1.9s cubic-bezier(0.45, 0, 0.2, 1) infinite both; }
+      .burst { left: 168px; top: 76px; width: 72px; height: 72px; border-radius: 50%;
+        background: radial-gradient(circle, rgb(255 210 122 / 0.9), rgb(255 122 26 / 0.5) 40%, rgb(225 29 42 / 0) 70%);
+        animation: burst 1.5s 0.15s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+      #orb { animation: ignite 0.7s cubic-bezier(0.3, 1.25, 0.5, 1) both; }
+      #wave { animation: run 1.5s 0.4s cubic-bezier(0.25, 0.7, 0.3, 1) both; --from: calc(50% + 73px);
+        mask-image: linear-gradient(90deg, transparent calc(var(--from) - var(--run)), #000 calc(var(--from) - var(--run) + 120px), #000 calc(var(--from) + var(--run) - 120px), transparent calc(var(--from) + var(--run))); }
+      h1 { margin: 54px 0 0; height: 38px; animation: rise 0.5s 0.9s ease-out both; }
+      h1 svg { display: block; }
+      p { margin: 20px 0 0; min-height: 21px; max-width: 560px; color: #a6a6ae; font-size: 14px; line-height: 1.5; text-align: center;
+        animation: rise 0.5s 1.1s ease-out both; }
+      @keyframes fade { to { opacity: 1; } }
+      @keyframes burn { from { --lit: 60px; } to { --lit: 430px; } }
+      @keyframes shine { 0% { background-position: 130% 0; opacity: 1; } 24%, 100% { background-position: -30% 0; opacity: 1; } }
+      @keyframes ignite { from { transform: scale(0.1); opacity: 0; } to { transform: none; opacity: 1; } }
+      @keyframes burst {
+        0% { transform: scale(0.4); opacity: 0; }
+        10% { transform: scale(2.2); opacity: 1; }
+        55% { transform: scale(3.4); opacity: 0.35; }
+        100% { transform: scale(4.5); opacity: 0; }
+      }
+      @keyframes run { from { --run: 120px; opacity: 0; } 25% { opacity: 1; } to { --run: calc(50vw + 200px); } }
+      @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+      /* Leaving: the wave runs back into the orb, and its fire opens into the page (0.7 s; splash.js moves it along) */
+      .open { position: fixed; left: 50%; top: 50%; width: 200vmax; height: 200vmax; margin: -100vmax 0 0 -100vmax; border-radius: 50%;
+        pointer-events: none; transform: translate(73px, -66px) scale(0); will-change: transform;
+        background: radial-gradient(closest-side, #0a0a0a 80%, #7a0e16 85%, #e11d2a 89%, #ff7a1a 93%, #ffb15c 96%, #ffe8c4 98%, transparent); }
+      .day .open { background: radial-gradient(closest-side, #fff 82%, #ffe8c4 87%, #ffb15c 91%, #ff7a1a 95%, rgb(225 29 42 / 0.7) 98%, transparent); }
+      .leaving .open { animation: open 0.52s 0.18s cubic-bezier(0.55, 0, 0.45, 1) both; }
+      .leaving #wave { animation: back 0.34s cubic-bezier(0.4, 0, 0.7, 0.6) both; }
+      .leaving #orb { animation: swell 0.4s ease-in both; }
+      .leaving h1, .leaving p { animation: gone 0.18s ease-out both; }
+      @keyframes open { from { transform: translate(73px, -66px) scale(0); } to { transform: translate(73px, -66px) scale(1); } }
+      @keyframes back { from { --run: calc(50vw + 200px); } to { --run: 120px; opacity: 0; } }
+      @keyframes swell { to { transform: scale(1.25); } }
+      @keyframes gone { to { opacity: 0; } }
+
+      .failed #wave, .failed .haze { opacity: 0.35; transition: opacity 0.6s; animation: none; }
+      .failed p { color: #ffb4b4; user-select: text; }
     </style>
+    <script type="module" src="splash.js"></script>
   </head>
   <body>
-    <div class="ring"><div></div></div>
-    <h1>KOCHERLA AI</h1>
-    <p id="msg">Starting the local assistant…</p>
-    <p class="tag">Your Language. Your Intelligence. Your Privacy.</p>
-    <script>
-      // Called from the Rust side if the backend cannot start. No Tauri API is exposed to this page.
-      window.showError = (text) => {
-        document.body.classList.add('error')
-        document.getElementById('msg').textContent = text
-      }
-    </script>
+    <div class="ko" aria-hidden="true">
+      <span class="haze"></span>
+      <canvas id="wave"></canvas>
+      <img class="k" src="k.webp" alt="" />
+      <span class="hot"></span>
+      <span class="shine"></span>
+      <span class="burst"></span>
+      <canvas id="orb"></canvas>
+    </div>
+    <h1>
+      <svg width="220" height="38" viewBox="0 0 220 38" role="img" aria-label="Kocherla AI"><path fill="currentColor" d="M0 3.34H5.98V18.25L18.78 3.34H25.87L13.62 17.67L26.65 36H19.76L9.66 21.78L5.98 25.96V36H0V3.34ZM30.3 34.97Q27.57 33.39 26.07 30.49Q24.57 27.6 24.57 23.72Q24.57 19.81 26.07 16.94Q27.57 14.07 30.3 12.48Q33.02 10.88 36.65 10.88Q40.29 10.88 43 12.48Q45.71 14.07 47.21 16.94Q48.7 19.81 48.7 23.72Q48.7 27.6 47.21 30.49Q45.71 33.39 43 34.97Q40.29 36.55 36.65 36.55Q33.02 36.55 30.3 34.97ZM41.06 29.66Q42.61 27.53 42.61 23.72Q42.61 19.93 41.06 17.79Q39.5 15.65 36.65 15.65Q33.81 15.65 32.24 17.79Q30.66 19.93 30.66 23.72Q30.66 27.53 32.24 29.66Q33.81 31.79 36.65 31.79Q39.5 31.79 41.06 29.66ZM55.49 34.97Q52.78 33.39 51.28 30.49Q49.78 27.6 49.78 23.72Q49.78 19.84 51.28 16.97Q52.78 14.09 55.49 12.49Q58.2 10.88 61.86 10.88Q64.98 10.88 67.43 11.98Q69.88 13.08 71.42 15.14Q72.96 17.2 73.33 20.14L67.24 20.45Q66.88 18.11 65.44 16.89Q64 15.67 61.86 15.67Q59.02 15.67 57.44 17.8Q55.87 19.93 55.87 23.72Q55.87 27.53 57.44 29.66Q59.02 31.79 61.86 31.79Q64.01 31.79 65.47 30.53Q66.92 29.27 67.24 26.67L73.33 26.95Q72.97 29.88 71.46 32.04Q69.94 34.2 67.49 35.37Q65.03 36.55 61.86 36.55Q58.2 36.55 55.49 34.97ZM75.37 3.34H81.25V14.7Q81.57 14.08 81.98 13.57Q83.08 12.22 84.7 11.55Q86.31 10.88 88.25 10.88Q90.96 10.88 92.81 12.07Q94.65 13.25 95.59 15.36Q96.54 17.47 96.54 20.2V36H90.65V21.66Q90.65 18.65 89.65 17.16Q88.65 15.67 86.46 15.67Q84.07 15.67 82.66 17.22Q81.25 18.78 81.25 21.8V36H75.37V3.34ZM104.56 34.97Q101.86 33.39 100.39 30.49Q98.91 27.6 98.91 23.72Q98.91 19.84 100.39 16.97Q101.86 14.09 104.53 12.49Q107.21 10.88 110.82 10.88Q114.33 10.88 116.96 12.45Q119.59 14.02 121.03 16.97Q122.47 19.91 122.47 24.04V25.36H105.02Q105.19 28.6 106.78 30.22Q108.37 31.84 111.01 31.84Q112.98 31.84 114.28 30.96Q115.58 30.08 116.1 28.47L122.12 28.84Q121.14 32.4 118.16 34.48Q115.18 36.55 110.93 36.55Q107.26 36.55 104.56 34.97ZM116.36 21.4Q116.18 18.41 114.67 16.97Q113.17 15.52 110.82 15.52Q108.46 15.52 106.92 17.03Q105.38 18.55 105.02 21.4H116.36ZM125 11.44H130.5L130.66 16.22Q131.25 14.14 132.33 13.02Q133.86 11.44 136.51 11.44H138.79V16.48H136.5Q134.61 16.48 133.37 17.03Q132.13 17.59 131.51 18.76Q130.89 19.94 130.89 21.85V36H125V11.44ZM142.14 34.62Q140.55 33.24 140.55 30.19V3.34H146.44V29.59Q146.44 30.54 146.91 30.99Q147.38 31.44 148.27 31.44H150.07V36H146.44Q143.73 36 142.14 34.62ZM152.96 34.79Q150.61 33.02 150.61 29.85Q150.61 26.65 152.59 24.87Q154.57 23.08 158.59 22.29L166.76 20.7Q166.76 18.08 165.56 16.76Q164.36 15.45 162.03 15.45Q159.89 15.45 158.66 16.43Q157.44 17.41 157.02 19.27L151.03 18.96Q151.74 15.09 154.59 12.99Q157.45 10.88 162.03 10.88Q167.27 10.88 169.96 13.52Q172.65 16.16 172.65 21.08V30.03Q172.65 31 172.98 31.36Q173.32 31.71 174.01 31.71H174.79V36Q174.51 36.08 173.9 36.14Q173.28 36.2 172.66 36.2Q171.13 36.2 169.94 35.7Q168.75 35.2 168.08 34Q167.69 33.28 167.53 32.23Q167.09 33.14 166.35 33.91Q165.15 35.16 163.3 35.86Q161.45 36.55 159.14 36.55Q155.31 36.55 152.96 34.79ZM163.75 31.5Q165.18 30.73 165.97 29.33Q166.76 27.94 166.76 26.08V24.7L160.39 25.99Q158.44 26.38 157.57 27.19Q156.7 28.01 156.7 29.3Q156.7 30.71 157.66 31.49Q158.61 32.26 160.36 32.26Q162.32 32.26 163.75 31.5Z M196.86 3.34H201L212.88 36H209.49L205.99 26.2H191.86L188.36 36H184.97L196.86 3.34ZM198.93 6.13 192.91 23.17H204.94L198.93 6.13ZM216.44 36V3.34H219.56V36Z"/></svg>
+    </h1>
+    <p id="msg" role="status">Starting the local assistant…</p>
+    <div class="open" aria-hidden="true"></div>
   </body>
 </html>

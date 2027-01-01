@@ -28,12 +28,18 @@ use std::time::{Duration, Instant};
 
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::window::Color;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 const ADDR: &str = "127.0.0.1:8765";
 const UI_URL: &str = "http://127.0.0.1:8765/";
 const OVERLAY_URL: &str = "http://127.0.0.1:8765/#overlay";
 const START_TIMEOUT: Duration = Duration::from_secs(120);
+/// How long the splash screen's fire may take to open into the page. It needs 0.7 s, and longer when the computer
+/// is busy; its address ends in #open when it is done (splash/splash.js, window.leave).
+const LEAVE: Duration = Duration::from_millis(2500);
+/// How long the main window has for its page before the overlay window is created.
+const PAGE_FIRST: Duration = Duration::from_millis(1500);
 /// The same for every window (WebView2 needs that). Tauri's defaults, plus: the assistant's voice may
 /// play without a click (the overlay answers when no one has clicked it), and a hidden or covered
 /// window keeps its timers and audio running, so the wake phrase is heard while it waits.
@@ -310,7 +316,11 @@ fn build_overlay(app: &AppHandle) -> tauri::Result<WebviewWindow> {
 
 fn show_error(win: &WebviewWindow, text: &str) {
     let msg = serde_json::to_string(text).unwrap_or_else(|_| "\"KOCHERLA could not start.\"".into());
-    let _ = win.eval(&format!("window.showError && window.showError({msg})"));
+    // Said again for a while: when the start fails at once, the splash screen has not loaded yet.
+    for _ in 0..10 {
+        let _ = win.eval(&format!("window.showError && window.showError({msg})"));
+        std::thread::sleep(Duration::from_millis(500));
+    }
 }
 
 #[cfg(windows)]
@@ -318,6 +328,20 @@ fn show_error(win: &WebviewWindow, text: &str) {
 extern "system" {
     fn CreateMutexW(attrs: *const core::ffi::c_void, owner: i32, name: *const u16) -> isize;
     fn GetLastError() -> u32;
+    fn GetLocalTime(time: *mut [u16; 8]);
+}
+
+/// Whether the page comes up white (by day) or black, as its index.html works it out by the clock.
+#[cfg(windows)]
+fn daytime() -> bool {
+    let mut time = [0u16; 8]; // SYSTEMTIME: its fifth field is the hour
+    unsafe { GetLocalTime(&mut time) };
+    (6..17).contains(&time[4])
+}
+
+#[cfg(not(windows))]
+fn daytime() -> bool {
+    false
 }
 
 #[cfg(windows)]
@@ -371,6 +395,7 @@ fn main() {
                 .min_inner_size(900.0, 600.0)
                 .prevent_overflow() // never larger than the screen without the taskbar
                 .center()
+                .background_color(Color(0, 0, 0, 255)) // as the splash screen: no white before it
                 .additional_browser_args(BROWSER_ARGS)
                 .build()?;
 
@@ -429,9 +454,20 @@ fn main() {
                         return show_error(&win, &format!(
                             "The backend did not answer within 2 minutes. The log is at {}.", log_path().display()));
                     }
-                    std::thread::sleep(Duration::from_millis(500));
+                    std::thread::sleep(Duration::from_millis(250));
                 }
+                let day = daytime();
+                if started {
+                    let _ = win.eval(&format!("window.leave && window.leave({day})"));
+                    let t0 = Instant::now();
+                    while t0.elapsed() < LEAVE && !win.url().is_ok_and(|u| u.fragment() == Some("open")) {
+                        std::thread::sleep(Duration::from_millis(25));
+                    }
+                }
+                let _ = win.set_background_color(Some(if day { Color(255, 255, 255, 255) } else { Color(10, 10, 10, 255) }));
                 let _ = win.navigate(UI_URL.parse().expect("valid url"));
+                // Creating a window holds up the other one's pictures, so the page comes first.
+                std::thread::sleep(PAGE_FIRST);
                 // The overlay is created only now, straight at its page: navigating a hidden
                 // window that had loaded the splash screen did not always load the page.
                 if let Err(e) = build_overlay(&handle) {

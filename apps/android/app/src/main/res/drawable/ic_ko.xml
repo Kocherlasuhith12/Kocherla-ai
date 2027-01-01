@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ko in one colour: the small icon of the notification, and the launcher's "themed" icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.08661"
+        android:scaleY="0.08661"
+        android:translateX="-0.213"
+        android:translateY="0.913">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M48,16H70V94A78,78 0 0 0 148,16H208A34,34 0 0 1 242,50H218A78,78 0 0 0 218,206H242A34,34 0 0 1 208,240H148A78,78 0 0 0 70,162V240H48A34,34 0 0 1 14,206V50A34,34 0 0 1 48,16Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M218,78a50,50 0 1 1 0,100a50,50 0 1 1 0,-100Z" />
+    </group>
+</vector>

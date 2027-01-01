@@ -1,10 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Ko: a K that holds the ball of fire of the pill and the card -->
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ff8a3d"/><stop offset="0.55" stop-color="#ff4d6d"/><stop offset="1" stop-color="#2dd4bf"/>
-    </linearGradient>
+    <radialGradient id="ball" gradientUnits="userSpaceOnUse" cx="218" cy="128" r="53" fx="203" fy="110">
+      <stop offset="0" stop-color="#fff0d8"/><stop offset=".22" stop-color="#ffc27a"/><stop offset=".52" stop-color="#ff7f22"/><stop offset=".86" stop-color="#e23a22"/><stop offset="1" stop-color="#b3201c"/>
+    </radialGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="218" cy="128" r="84">
+      <stop offset=".55" stop-color="#ff5a14" stop-opacity=".62"/><stop offset="1" stop-color="#e11d2a" stop-opacity="0"/>
+    </radialGradient>
   </defs>
-  <circle cx="32" cy="32" r="30" fill="#0c0e14"/>
-  <circle cx="32" cy="32" r="20" fill="none" stroke="url(#g)" stroke-width="5"/>
-  <path d="M27 22v20M27 32l10-10M27 32l10 10" stroke="url(#g)" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+  <rect width="64" height="64" rx="14" fill="#060606"/>
+  <g transform="translate(2.157 4.908) scale(0.21165)">
+    <circle cx="218" cy="128" r="84" fill="url(#glow)"/>
+    <path fill="#fff" d="M 48 16 H 70 V 94 A 78 78 0 0 0 148 16 H 208 A 34 34 0 0 1 242 50 H 218 A 78 78 0 0 0 218 206 H 242 A 34 34 0 0 1 208 240 H 148 A 78 78 0 0 0 70 162 V 240 H 48 A 34 34 0 0 1 14 206 V 50 A 34 34 0 0 1 48 16 Z"/>
+    <circle cx="218" cy="128" r="50" fill="url(#ball)"/>
+  </g>
 </svg>

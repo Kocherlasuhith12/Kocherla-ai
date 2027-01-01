@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ko, the logo of KOCHERLA: a K that holds the ball of fire of the pill and the card. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@android:color/black" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <!-- for "themed icons", where the phone colours every icon itself -->
+    <monochrome>
+        <inset android:drawable="@drawable/ic_ko" android:inset="26dp" />
+    </monochrome>
+</adaptive-icon>

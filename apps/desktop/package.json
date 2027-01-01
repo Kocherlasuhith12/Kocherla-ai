@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "tauri": "tauri",
+    "splash": "tsc src/lib/fire.ts --ignoreConfig --target es2022 --module es2022 --outDir src-tauri/splash",
     "test": "node --test \"tests/**/*.test.ts\""
   },
   "dependencies": {

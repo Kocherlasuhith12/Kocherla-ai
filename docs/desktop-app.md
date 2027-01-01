@@ -7,7 +7,7 @@ with a frozen copy of the backend, in a self-contained installer:
 
 ## What the window does
 
-1. Shows a splash screen.
+1. Shows the loading screen: Ko, KOCHERLA's logo, lights up in the fire of the pill and the card.
 2. Checks whether KOCHERLA's backend already answers on `http://127.0.0.1:8765/health`.
    If not, starts one, with no console window, writing its output to
    `%LOCALAPPDATA%\KocherlaAI\logs\backend.log`:
@@ -17,12 +17,22 @@ with a frozen copy of the backend, in a self-contained installer:
    - **development build:** `.venv\Scripts\python.exe -m backend` in the project folder, found from
      `KOCHERLA_HOME`, a `kocherla-home.txt` next to the program, or the folder it was built from.
      `KOCHERLA_HOME` also makes an installed app use a project folder instead.
-3. When the backend answers, opens the interface the backend serves.
+3. When the backend answers, the fire opens into the interface the backend serves. With a backend
+   that was already running, the interface opens at once.
 4. When you close the window, stops the backend **if this app started it**. A backend you
    started yourself (for example the `--reload` dev server) keeps running.
 
-If the backend cannot start (a crash, or no answer within 2 minutes), the splash screen says why
+If the backend cannot start (a crash, or no answer within 2 minutes), the loading screen says why
 and where the log is.
+
+### The logo and the loading screen
+
+- Ko is in `src-tauri\icons` (the program, its window and the tray; below 48 px a simpler drawing)
+  and in `public\favicon.svg` (the browser tab).
+- The loading screen is `src-tauri\splash`. Its orb, ring and wave come from the same code as the
+  pill's and the card's: `npm run splash` makes `fire.js` from `src\lib\fire.ts`. Run it after a
+  change to `fire.ts`; `npm test` fails when the two draw differently.
+- It also moves when Windows' animation effects are switched off.
 
 ## The installer
 
@@ -77,8 +87,8 @@ set `CARGO_TARGET_DIR` first, for example
 The page runs exactly as it does in a browser. The app defines no Tauri commands and grants no
 capabilities, so the page cannot call into Rust or the operating system through Tauri. All
 requests go to the backend, which keeps its own protections (localhost only, origin checks,
-access key for other programs). The splash screen is the only bundled page; the Rust side
-only writes an error message into it.
+access key for other programs). The loading screen is the only bundled page; the Rust side
+only tells it when to leave, or writes an error message into it.
 
 ## Checked on 28 December 2026
 
@@ -104,6 +114,16 @@ only writes an error message into it.
   (the dev backend was in use during the test). The bundled backend itself was tested directly, as
   above. To check: close the "KOCHERLA backend" terminal, then open KOCHERLA AI from the Start menu.
 - **Not yet checked:** a clean second computer.
+
+## Loading screen checked on 2 January 2027
+
+- With no backend running, filmed in the app's own window in the evening: it is dark from the first
+  moment (no white flash), Ko lights up, and the fire opens into the interface, which shows 1 to 2
+  seconds after the backend answers. The AI models load at that moment and can hold up the pictures
+  for up to half a second; the motion then waits, and nothing of it is skipped.
+- The program's own icon, the window's and the tray's are Ko.
+- **Checked in a browser only:** the fire opening into the white page (by day), and the message of a
+  start that failed.
 
 ## Licences
 

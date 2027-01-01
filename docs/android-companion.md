@@ -27,6 +27,12 @@ Finding the phone (0.9.0) was checked on the same phone on 2027-01-01: asked wit
 later that it rings at full volume, and "stop ringing" ended it. Not yet tested there: on silent or vibrate, with Do
 Not Disturb, with headphones, during a call, and the page over the lock screen.
 
+The new look (0.9.1) is Ko, KOCHERLA's logo, as the app's icon and as the small sign in the status bar, and an opening
+in the fire of KOCHERLA's pill and card. The opening plays when you start the app from its icon and lasts 1.7 seconds;
+a touch skips it, and it does not play when Android's animations are off. It was installed on the same phone on
+2027-01-02, and that phone drew the opening into picture files, because it was locked. Not yet seen: the opening and
+the icons on its screen.
+
 Store searches (0.5.0, and Zepto in 0.5.1) were checked on the same phone on 2026-12-31 (see
 "Food and groceries"). Not yet tested there: Zomato, a locked phone, a phone without the store's
 app, and the laptop's browser.
@@ -68,7 +74,7 @@ app (`apps/android`, Kotlin, about 3 MB).
 | "what's on my phone's screen?", "what's on my screen on mobile", "నా ఫోన్ స్క్రీన్ మీద ఏముంది", "मेरे फ़ोन की स्क्रीन पर क्या है" | Reads the text of the app that is open on the phone (see "The phone's screen") |
 
 Answering calls, saying who is calling, music, the flashlight, alarms and timers need Companion
-**0.6.0**; notifications and the screen need **0.7.0**; answering messages needs **0.8.0**; finding the phone needs **0.9.0**. With an older app, KOCHERLA asks you to update it, and does not say who is calling.
+**0.6.0**; notifications and the screen need **0.7.0**; answering messages needs **0.8.0**; finding the phone needs **0.9.0**. **0.9.1** changes only the look. With an older app, KOCHERLA asks you to update it, and does not say who is calling.
 
 The **Mobile Companion** page on the PC shows:
 - the phone, with battery, network and screen state;

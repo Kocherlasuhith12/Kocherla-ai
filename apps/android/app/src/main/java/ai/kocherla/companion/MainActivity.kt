@@ -85,6 +85,7 @@ class MainActivity : Activity() {
         perms = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(perms)
         setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0B0B0F")); addView(root) })
+        if (savedInstanceState == null && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) Opening.play(this)
         handleLink(intent)
     }
 
