@@ -4,6 +4,7 @@ import { useFmt, useT } from '../lib/i18n'
 import { Empty, ErrorText, Section } from '../components/ui'
 import { KindIcon } from '../components/KindIcon'
 import { Segmented } from '../components/Segmented'
+import { SoundSense } from '../components/SoundSense'
 
 const kindOf = (r: Reminder): Kind => r.kind ?? 'reminder'
 
@@ -213,9 +214,11 @@ export function RemindersPage() {
             {L('Speak up by itself')}
           </button>
           <p className="indic mt-1 text-xs text-muted">
-            {L('When the laptop’s battery is down to 15% and not charging, and 5 minutes before a reminder.')}
+            {L('When the laptop’s battery is down to 15% and not charging, 5 minutes before a reminder, and when the internet goes or comes back.')}
           </p>
         </Section>
+
+        <SoundSense />
 
         <Section title={L('Say it')} subtitle={L('Alarms, timers and reminders work by voice in all three languages.')}>
           <dl className="space-y-3 text-sm">

@@ -22,11 +22,14 @@ from .learning import Learning, register_learning_actions
 from .memory.store import Store
 from .music.hub import MusicHub
 from .music.library import MusicIndex
+from .network import register_network_actions
 from .monitoring.alerts import register_alert_actions
 from .monitoring.system import Monitor
 from .security.center import SecurityCenter
 from .security.tools import register_security_actions
-from .speech.catalog import DownloadManager
+from .sounds.service import MODEL as SOUND_MODEL, SoundSense
+from .sounds.tools import register_sound_actions
+from .speech.catalog import CATALOG, DownloadManager, model_dir
 from .speech.stt.whisper_stt import WhisperSTT
 from .speech.stt.whispercpp import WhisperCpp
 from .speech.tts.piper_tts import PiperTTS
@@ -51,6 +54,7 @@ class Services:
     phone: PhoneHub | None = None
     security: SecurityCenter | None = None
     learning: Learning | None = None
+    sounds: SoundSense | None = None
     sessions: set = field(default_factory=set)
     # "Close KOCHERLA" by voice: time.time() after which the desktop overlay quits the app (once the
     # goodbye has played). In memory only, so a restart never quits straight away.
@@ -170,6 +174,10 @@ def build_services(settings: Settings) -> Services:
     learning = register_learning_actions(tools, store, tts.phonemes)
     register_expense_actions(tools, store)
     register_alert_actions(tools, store)
+    register_network_actions(tools)
+    downloads = DownloadManager(settings.models_dir)
+    sounds = SoundSense(store, model_dir(settings.models_dir, CATALOG[SOUND_MODEL]))
+    register_sound_actions(tools, sounds, downloads)
     from .tools import online
 
     music = MusicHub(store, media, index, lambda: online._client(), download_default,
@@ -196,7 +204,7 @@ def build_services(settings: Settings) -> Services:
                                                use_servers=not os.environ.get("PYTEST_CURRENT_TEST"),
                                                lid_threads=settings.stt_cpp_lid_threads)
                             if settings.stt_engine == "auto" else None)),
-        tts=tts, tools=tools, monitor=Monitor(), downloads=DownloadManager(settings.models_dir),
+        tts=tts, tools=tools, monitor=Monitor(), downloads=downloads,
         media=media, devices=devices, llm_router=llm_router, music=music, phone=phone, security=security,
-        learning=learning,
+        learning=learning, sounds=sounds,
     )

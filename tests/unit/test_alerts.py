@@ -161,7 +161,7 @@ def test_switched_off_and_on_by_voice(w):
     assert phrase("alerts_set", off, "en").startswith("Okay, no more alerts") and off["status"] == "ok"
     assert w.look((15, False)) == []
     on = reg.request("alerts_set", alert_intent("turn on the battery alerts").args, "voice")
-    assert phrase("alerts_set", on, "en") == "Okay, I'll tell you when the battery is low, and 5 minutes before a reminder."
+    assert phrase("alerts_set", on, "en") == "Okay, I'll tell you when the battery is low, when the internet is gone, and 5 minutes before a reminder."
     assert w.look() == ["Battery at 15 percent, please plug in.", "Your reminder is in 4 minutes. Call Amma"]
 
 
@@ -213,3 +213,65 @@ def test_in_a_real_window_its_own_voice_is_no_command(tmp_path, monkeypatch):
     said = "Your reminder is in 5 minutes, sir. Call Amma"
     assert spoken == [said] and ("notice", {"key": "alert", "message": said, "reply": False}) in sent and s.state == "speaking"
     assert is_echo("Call Amma.", s.reading) and not s.note_window
+
+
+# -- alarms, timers and reminders that go off -----------------------------------------------------------------------------
+class Bell(Window):
+    def __init__(self, device=None, **kw):
+        super().__init__(**kw)
+        self.device, self.shown = device, []
+
+    async def speak_notification(self, text, lang, aloud=True, shown=False):
+        if not shown:
+            self.shown.append(text)
+        if aloud:
+            self.said.append(text)
+
+
+@pytest.fixture
+def bells(tmp_path, monkeypatch):
+    clock = types.SimpleNamespace(now=100.0)
+    monkeypatch.setattr(al, "time", types.SimpleNamespace(time=time.time, monotonic=lambda: clock.now))
+    windows = types.SimpleNamespace(main=Bell(main_visible=True), overlay=Bell(overlay=True, main_visible=True), tablet=Bell(device={"id": "t"}))
+    s = types.SimpleNamespace(store=Store(tmp_path / "t.db"), sessions={windows.main, windows.overlay, windows.tablet})
+    return types.SimpleNamespace(clock=clock, s=s, due=al.DueReminders(s), **windows.__dict__)
+
+
+def test_it_is_shown_in_every_window_and_said_once(bells):
+    bells.s.store.add_reminder("drink water", time.time() - 1)
+    asyncio.run(bells.due.check())
+    asyncio.run(bells.due.check())
+
+    assert bells.main.shown == bells.overlay.shown == bells.tablet.shown and len(bells.main.shown) == 1 and "drink water" in bells.main.shown[0]
+    assert (bells.main.said, bells.overlay.said, bells.tablet.said) == (bells.main.shown, [], bells.main.shown)
+
+
+def test_it_is_said_after_the_answer(bells):
+    for text in ("one", "two"):
+        bells.s.store.add_reminder(text, time.time() - 1)
+    bells.main.free, bells.main.asked = False, True
+    asyncio.run(bells.due.check())
+    assert len(bells.main.shown) == 2 and bells.main.said == bells.overlay.said == []
+    bells.main.free = True  # the answer is over; a question of KOCHERLA's is still open, but an alarm does not wait for that
+    asyncio.run(bells.due.check())
+    assert len(bells.main.said) == 1
+    asyncio.run(bells.due.check())
+    assert bells.main.said == bells.main.shown and len(bells.main.shown) == 2
+
+
+def test_hours_later_it_is_not_said_any_more(bells):
+    bells.main.free = False
+    bells.s.store.add_reminder("one", time.time() - 1)
+    asyncio.run(bells.due.check())
+    bells.clock.now += al.SAY_WITHIN_S
+    bells.main.free = True
+    asyncio.run(bells.due.check())
+    assert bells.main.said == [] and len(bells.main.shown) == 1
+
+
+def test_only_the_overlay_is_open(bells):
+    bells.s.sessions = {bells.overlay}
+    bells.overlay.main_visible = False
+    bells.s.store.add_reminder("one", time.time() - 1)
+    asyncio.run(bells.due.check())
+    assert len(bells.overlay.said) == 1

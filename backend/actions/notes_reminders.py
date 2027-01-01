@@ -137,19 +137,32 @@ def _clean(text: str) -> str:
     return text
 
 
+LONGEST_MIN = 366 * 24 * 60
+
+
 def reminder_intent(text: str) -> Intent | None:
     t = text.strip().rstrip("?.!। ").strip()
     verb = re.search(REMIND_V, t, re.I)
     if not verb:
         return None
-    when = _duration(t) or _clock(t)
-    if when is None:
+    from .times import moment
+
+    now, parts = dt.datetime.now(), [verb.span()]
+    if when := _duration(t):
+        minutes = when[0]
+        parts.append(when[1])
+    elif said := moment(t, now):  # "tomorrow at 9 am", "on Monday at half past six"
+        minutes = max(1.0, (said[0] - now).total_seconds() / 60)
+        parts += said[1]
+    elif when := _clock(t):
+        minutes = when[0]
+        parts.append(when[1])
+    else:
         return None  # no time given: leave it to the conversation
-    minutes, (a, b) = when
-    if not 1 <= minutes <= 60 * 24 * 30:
+    if not 1 <= minutes <= LONGEST_MIN:
         return None
     rest = t
-    for s, e in sorted([(a, b), verb.span()], reverse=True):
+    for s, e in sorted(parts, reverse=True):
         rest = rest[:s] + " " + rest[e:]
     body = _clean(rest)
     if not body:

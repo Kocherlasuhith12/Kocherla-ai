@@ -11,9 +11,11 @@ so Telugu replies spell numbers in Telugu words and use the Telugu city name whe
 """
 from __future__ import annotations
 
+import datetime as dt
 import math
 import re
 import threading
+import time
 
 import httpx
 
@@ -197,9 +199,9 @@ _geo_lock = threading.Lock()
 
 
 def _client() -> httpx.Client:
-    from ..inference.base import shared_ssl_context
+    from ..network import online_client
 
-    return httpx.Client(timeout=TIMEOUT_S, verify=shared_ssl_context(), headers={"User-Agent": "KOCHERLA-AI"})
+    return online_client(timeout=TIMEOUT_S, headers={"User-Agent": "KOCHERLA-AI"})
 
 
 def geocode(city: str, client: httpx.Client) -> dict | None:
@@ -221,13 +223,14 @@ def geocode(city: str, client: httpx.Client) -> dict | None:
 
 
 def fetch(city: str, day: str = "today") -> dict:
-    """Current conditions and the daily forecast for ``city``. Raises LookupError if not found."""
+    """Current conditions and the daily forecast for ``city``, with the whole week under "week" (see keep). Raises
+    LookupError if not found."""
     with _client() as c:
         place = geocode(city, c)
         if place is None:
             raise LookupError(city)
         r = c.get(FORECAST_URL, params={
-            "latitude": place["latitude"], "longitude": place["longitude"], "timezone": "auto", "forecast_days": 2,
+            "latitude": place["latitude"], "longitude": place["longitude"], "timezone": "auto", "forecast_days": 7,
             "current": "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,"
                        "wind_speed_10m",
             "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code",
@@ -235,11 +238,14 @@ def fetch(city: str, day: str = "today") -> dict:
         r.raise_for_status()
         data = r.json()
     cur, daily = data.get("current", {}), data.get("daily", {})
-    i = 1 if day == "tomorrow" else 0
 
-    def d(k):
-        v = daily.get(k) or []
-        return v[i] if len(v) > i else None
+    def on(i: int) -> dict:
+        def d(k):
+            v = daily.get(k) or []
+            return v[i] if len(v) > i else None
+
+        return {"date": d("time"), "max_c": d("temperature_2m_max"), "min_c": d("temperature_2m_min"),
+                "rain_chance_pct": d("precipitation_probability_max"), "day_condition": condition(d("weather_code"))}
 
     return {
         "city": place["name"], "region": place["admin1"], "country": place["country"], "day": day,
@@ -247,10 +253,33 @@ def fetch(city: str, day: str = "today") -> dict:
         "temperature_c": cur.get("temperature_2m"), "feels_like_c": cur.get("apparent_temperature"),
         "humidity_pct": cur.get("relative_humidity_2m"), "wind_kmh": cur.get("wind_speed_10m"),
         "condition": condition(cur.get("weather_code")),
-        "date": d("time"), "max_c": d("temperature_2m_max"), "min_c": d("temperature_2m_min"),
-        "rain_chance_pct": d("precipitation_probability_max"), "day_condition": condition(d("weather_code")),
-        "source": SOURCE,
+        **on(1 if day == "tomorrow" else 0), "source": SOURCE,
+        "week": [on(i) for i in range(len(daily.get("time") or []))],
     }
+
+
+# -- without internet: the forecast of the last time --------------------------------------------------------------------
+SAVED = "weather_saved"  # the setting: {city as it was asked for: {"at": ..., "city": ..., "week": [...]}}
+CITIES_KEPT = 5
+
+
+def keep(saved: dict, asked: str, w: dict) -> dict:
+    """``saved`` with this forecast in it. Takes "week" out of ``w``: only this needs it."""
+    week = w.pop("week", None)
+    if not week:
+        return saved
+    new = {"at": time.time(), "week": week, **{k: w[k] for k in ("city", "region", "country")}}
+    rest = {k: v for k, v in saved.items() if k != asked.lower()}
+    return {asked.lower(): new, **dict(list(rest.items())[:CITIES_KEPT - 1])}
+
+
+def from_saved(saved: dict, asked: str, day: str) -> dict | None:
+    """What the last forecast for this city said about today or tomorrow, if it goes that far."""
+    e = saved.get(asked.lower())
+    date = (dt.date.today() + dt.timedelta(days=day == "tomorrow")).isoformat()
+    that = next((x for x in e["week"] if x["date"] == date), None) if e else None
+    return None if that is None else {**{k: e[k] for k in ("city", "region", "country")}, "day": day, "temperature_c": None,
+                                      "condition": that["day_condition"], **that, "source": SOURCE, "saved_at": e["at"]}
 
 
 # -- spoken summary --------------------------------------------------------------------
@@ -262,6 +291,12 @@ def describe(w: dict, lang: str) -> str:
     t, feels, hi_, lo = r(w.get("temperature_c")), r(w.get("feels_like_c")), r(w.get("max_c")), r(w.get("min_c"))
     rain = r(w.get("rain_chance_pct"))
     tomorrow = w.get("day") == "tomorrow"
+    old = ""
+    if w.get("saved_at"):
+        from ..actions.phrases import ago
+        from ..voice.templates import say
+
+        old = say("weather_saved", lang, when=ago(w["saved_at"], lang)) + " "
     te_name, hi_name = _BY_EN.get(w["city"].lower(), ("", ""))
 
     if lang == "te":
@@ -269,8 +304,8 @@ def describe(w: dict, lang: str) -> str:
         place = f"{te_name} లో " if te_name else ""
         rain_s = (f"వర్షం పడే అవకాశం {n(rain)} శాతం." if rain is not None and rain >= 30
                   else "వర్షం పడే అవకాశం తక్కువ.")
-        if tomorrow:
-            return (f"రేపు {place}{COND_FUTURE[w['day_condition']]['te']}. గరిష్టంగా {n(hi_)}, కనిష్టంగా "
+        if tomorrow or old:
+            return (f"{old}{'రేపు' if tomorrow else 'ఈ రోజు'} {place}{COND_FUTURE[w['day_condition']]['te']}. గరిష్టంగా {n(hi_)}, కనిష్టంగా "
                     f"{n(lo)} డిగ్రీలు ఉంటుంది. {rain_s}")
         return (f"{place}ఇప్పుడు {COND[w['condition']]['te']}, {n(t)} డిగ్రీలు. ఈ రోజు గరిష్టంగా {n(hi_)}, "
                 f"కనిష్టంగా {n(lo)} డిగ్రీలు. {rain_s}")
@@ -278,14 +313,14 @@ def describe(w: dict, lang: str) -> str:
         place = f"{hi_name or w['city']} में "
         rain_s = (f"बारिश की संभावना {rain} प्रतिशत है।" if rain is not None and rain >= 30
                   else "बारिश की संभावना कम है।")
-        if tomorrow:
-            return (f"कल {place}{COND_FUTURE[w['day_condition']]['hi']}। अधिकतम तापमान {hi_} और न्यूनतम "
+        if tomorrow or old:
+            return (f"{old}{'कल' if tomorrow else 'आज'} {place}{COND_FUTURE[w['day_condition']]['hi']}। अधिकतम तापमान {hi_} और न्यूनतम "
                     f"{lo} डिग्री रहेगा। {rain_s}")
         return (f"{place}अभी {COND[w['condition']]['hi']}, तापमान {t} डिग्री है। आज अधिकतम {hi_} और "
                 f"न्यूनतम {lo} डिग्री रहेगा। {rain_s}")
     rain_s = f"Chance of rain {rain} percent." if rain is not None and rain >= 30 else "Rain is unlikely."
-    if tomorrow:
-        return (f"Tomorrow in {w['city']}: {COND_FUTURE[w['day_condition']]['en']}, a high of {hi_} and a low of "
+    if tomorrow or old:
+        return (f"{old}{'Tomorrow' if tomorrow else 'Today'} in {w['city']}: {COND_FUTURE[w['day_condition']]['en']}, a high of {hi_} and a low of "
                 f"{lo} degrees. {rain_s}")
     return (f"In {w['city']} right now it's {COND[w['condition']]['en']}, {t} degrees, feels like {feels}. "
             f"Today's high is {hi_} and the low {lo} degrees. {rain_s}")

@@ -57,7 +57,7 @@ from .echo import is_echo
 from .language_switch import language_command
 from ..actions.attachments import beginning, clean_name
 from ..actions import system
-from ..actions.autosearch import auto_search_query, followup_query, is_search_followup
+from ..actions.autosearch import auto_search_query, changes_often, followup_query, is_search_followup
 from ..actions.phrases import confirm_summary, native_search_result, search_phrase, spoken_source
 from ..actions.phrases import phrase as action_phrase
 from ..actions.router import RouteContext, route, route_rules
@@ -69,6 +69,7 @@ from ..phone.find import stop_without_name
 from ..phone.intents import call_command
 from ..phone.phrases import text as phone_text
 from ..security.context import device_may
+from ..sounds.phrases import text as sound_text
 from ..tools.registry import ToolError
 from .intents import Intent, parse_intent
 from .templates import say
@@ -349,6 +350,8 @@ class VoiceSession:
                         wake_model_installed=self.s.stt.available(self.cfg.wake_model),
                         voices=self.s.tts.installed_voices(), memory_enabled=self.s.memory_enabled)
         await self.emit("state", state=self.state, wake=self.cfg.wake_enabled, awake=self.awake)
+        if self.device is None and getattr(self.s, "sounds", None) is not None:
+            await self.emit("sounds", on=self.s.sounds.on)  # the page sends the room's sound as well, or not
 
     async def on_text(self, raw: str) -> None:
         msg = json.loads(raw)
@@ -555,6 +558,7 @@ class VoiceSession:
         if self.s.stt.available(self.cfg.stt_model):  # else "take rest" could not be understood
             await self._stay_awake()
         sound = self.cfg.wake_sound and not command
+        self._own_sound(5)
         await self.emit("wake", heard=tr.text, score=m.score, ack="sound" if sound else "voice")
         self._warm_llm()
         if command:
@@ -1248,6 +1252,8 @@ class VoiceSession:
             await self.emit("confirm_required", action_id=res["action_id"], summary=res["summary"], risk=res["risk"])
             if res.get("offered_by") == "expense_delete":
                 question = say("confirm", lang, summary=expense_question(res["args"], lang))
+            elif res.get("offered_by") and res["code"].startswith("sound_"):
+                question = sound_text(res["code"].removeprefix("sound_"), lang)  # "Sound Sense is off. Shall I turn it on?"
             elif res.get("offered_by"):
                 # the tool could not do it and offers another action (e.g. a song with no legal copy → YouTube)
                 question = say(res["code"], lang, title=res["args"].get("query", ""))
@@ -1276,6 +1282,9 @@ class VoiceSession:
                 return True
             # English, or no result in the user's script: the local model summarises in the reply language
             await self._llm_reply(asked, lang, getattr(self, "style", "native"), turn, search=res["result"])
+            return True
+        if intent.tool == "web_search" and res.get("code") == "websearch_offline":
+            await self._without_search(asked, lang, turn)
             return True
         if intent.tool in ("word_lookup", "word_of_day", "word_progress") and res["status"] == "ok":
             lang = "en"  # the dictionary's meanings are English text: an English voice reads them
@@ -1503,13 +1512,17 @@ class VoiceSession:
     async def _auto_search(self, text: str, lang: str, turn: Turn) -> bool:
         """A question that needs current facts (autosearch.py): answer from the web, if allowed.
         Returns False, so the local model answers as usual, when it is off, not such a question,
-        or neither Google (SerpApi) nor Brave answered. Automatic search never answers from the
+        or neither Google (SerpApi) nor Brave answered; without internet it says first that it is on its own. Automatic search never answers from the
         Wikipedia fallback: the owner found its results outdated or off-topic (a Telugu question
         about crime rates returned an article about money); saying "search ..." still uses it."""
         tools, q = self.s.tools, self._own_search(text)
         if not q or not (tools.serpapi_api_key or tools.brave_api_key):
             return False
         res = await asyncio.to_thread(tools.request, "web_search", {"query": q}, "voice:auto")
+        if res.get("code") == "websearch_offline":
+            turn.metrics["router"] = "auto_search"
+            await self._without_search(text, lang, turn)
+            return True
         if res.get("status") != "ok" or res["result"].get("provider") not in ("serpapi", "brave"):
             return False
         turn.metrics["router"] = "auto_search"
@@ -1519,6 +1532,14 @@ class VoiceSession:
         else:
             await self._llm_reply(text, lang, getattr(self, "style", "native"), turn, search=res["result"])
         return True
+
+    async def _without_search(self, asked: str, lang: str, turn: Turn) -> None:
+        """The web cannot be searched now: the AI on this computer answers, and says so. Not what changes often, such as a
+        price or who holds an office: it would give an old answer, or an invented one, as if it were true."""
+        if changes_often(asked):
+            await self._reply_fixed(say("no_search_changes", lang), lang, turn, asked)
+        else:
+            await self._llm_reply(asked, lang, getattr(self, "style", "native"), turn, alone=True)
 
     def _routine_name(self, intent) -> str:
         if intent.tool != "run_routine" or not self.s.devices:
@@ -1654,14 +1675,14 @@ class VoiceSession:
         self.play_until = max(time.perf_counter(), 0.0 if first else self.play_until) + audio_s
 
     def _prompt(self, text: str, lang: str, search: dict | None = None, screen: dict | None = None,
-                file: dict | None = None) -> list[ChatMessage]:
+                file: dict | None = None, alone: bool = False) -> list[ChatMessage]:
         """The whole prompt of a reply. What only this question needs stands with the question, at the end:
         the engine has read everything before it already (_prime), and reads that again if it changes."""
         more = (self.s.store.matching_memories(text, self.s.store.steady_memories())
                 if self.s.memory_enabled and device_may("data") else [])
         question = question_with(
             text, file_context(file) if file else None, memory_block(more) if more else None, time_note(text),
-            search_context(search) if search else None, screen_context(screen) if screen else None)
+            search_context(search) if search else None, screen_context(screen) if screen else None, ALONE if alone else None)
         trim_history(self.history, self._room(lang, estimate_tokens(question)))
         return [*self._prompt_start(lang), ChatMessage("user", question)]
 
@@ -1678,9 +1699,10 @@ class VoiceSession:
                                  temperature=0.2 if facts else 0.5)
 
     async def _llm_reply(self, text: str, lang: str, style: str, turn: Turn, search: dict | None = None,
-                         screen: dict | None = None, file: dict | None = None) -> None:
-        msgs = self._prompt(text, lang, search, screen, file)
-        opts = self._options(facts=bool(search or screen or file))
+                         screen: dict | None = None, file: dict | None = None, alone: bool = False) -> None:
+        """``alone``: the web was to be searched, but cannot be reached. That is said first."""
+        msgs = self._prompt(text, lang, search, screen, file, alone)
+        opts = self._options(facts=bool(search or screen or file or alone))
         model = self._reply_model()
         if model != self.cfg.model:
             await self.emit("notice", message=f"{self.cfg.model} is not suitable for voice (it speaks its reasoning "
@@ -1701,6 +1723,11 @@ class VoiceSession:
         self.play_until = 0.0  # nothing of this reply has been heard yet
         speaker = asyncio.create_task(self._tts_worker(q, lang, turn))
         full: list[str] = []
+        if alone:
+            first = say("no_search", lang) + " "
+            full.append(first)
+            await self.emit("assistant_delta", text=first)
+            q.put_nowait((first.strip(), True))
         try:
             async for decision, chunk in answer:
                 if chunk.text:
@@ -1721,7 +1748,7 @@ class VoiceSession:
         except InferenceError as e:
             self.s.monitor.record_error("llm", str(e))
             await self.emit("error", where="llm", message=str(e))
-            if not full:
+            if len(full) == alone:
                 q.put_nowait((say("llm_error", lang), False))
         except asyncio.CancelledError:
             speaker.cancel()  # interrupted: what is still waiting to be said is not said any more
@@ -1862,10 +1889,17 @@ class VoiceSession:
             await self.interrupt(reason="emergency_stop")
             await self.set_state("idle")
 
-    async def speak_notification(self, text: str, lang: str) -> None:
-        """Used by the reminder scheduler."""
-        await self.emit("notice", key="reminder", message=text)
-        if self.state in ("idle", "listening"):
+    def _own_sound(self, seconds: float) -> None:
+        """The page plays a chime now: Sound Sense must not take it for the doorbell."""
+        if self.device is None and getattr(self.s, "sounds", None) is not None:
+            self.s.sounds.own_sound(seconds)
+
+    async def speak_notification(self, text: str, lang: str, aloud: bool = True, shown: bool = False) -> None:
+        """A reminder goes off, or a security alert: shown here, unless it is already, and said if ``aloud``."""
+        self._own_sound(8)
+        if not shown:
+            await self.emit("notice", key="reminder", message=text)
+        if aloud and self.state in ("idle", "listening"):
             await self._speak_short(text, lang)
 
     async def close(self) -> None:
@@ -1892,6 +1926,10 @@ def attached_file(file) -> dict | None:
         return None
     text, cut = beginning(file["text"])
     return {"name": clean_name(str(file.get("name") or "")) or "file", "text": text, "cut": cut or bool(file.get("cut"))}
+
+
+ALONE = ("Answer this yourself, from what you know, briefly and in the reply language. Give the answer itself, and do not "
+         "talk about searching or the internet. If you do not know it, say so, and do not guess.")
 
 
 def file_context(file: dict) -> str:

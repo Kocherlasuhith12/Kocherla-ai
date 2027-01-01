@@ -10,6 +10,7 @@ import pytest
 @pytest.fixture(autouse=True)
 def no_device_side_effects(monkeypatch):
     from backend.actions import desktop, media, system
+    from backend.network import INTERNET, NET, Network
     from backend.tools import online
 
     def forbidden(name):
@@ -24,6 +25,8 @@ def no_device_side_effects(monkeypatch):
                  "screenshot", "set_dark_mode", "open_settings_page", "power", "power_cancel", "type_text", "press_keys",
                  "close_youtube", "_send", "_bring_to_front", "_grab", "_suspend"):
         monkeypatch.setattr(desktop, name, forbidden(f"desktop.{name}"))
-    # nor the internet: online lookups get a fake HTTP transport from the test itself
+    # nor the internet: online lookups get a fake HTTP transport from the test itself. Whether this computer is connected
+    # right now changes no test.
+    monkeypatch.setattr(NET, "__dict__", {**Network().__dict__, "look": lambda: INTERNET, "connects": forbidden("the internet (network.connects)")})
     monkeypatch.setattr(online, "_client", forbidden("the internet (online._client)"))
     monkeypatch.setattr(media.LocalPlayer, "_run", lambda self, gen: forbidden("audio output")())

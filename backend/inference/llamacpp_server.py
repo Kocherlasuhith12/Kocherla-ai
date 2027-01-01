@@ -151,7 +151,7 @@ class ManagedLlamaServer:
         self._job = None  # Windows job handle; closing it (or this process ending) ends the child
         # Idle sleep (Settings > "Free AI model memory when idle"): stopped to free its RAM, started
         # again by wake() on the next question.
-        self.asleep = False
+        self.asleep_idle = False
         self.last_used = time.monotonic()
         self._wake_lock: asyncio.Lock | None = None
 
@@ -161,6 +161,12 @@ class ManagedLlamaServer:
 
     def running(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
+
+    @property
+    def asleep(self) -> bool:
+        """It was started, and is not running now: stopped while idle, or it ended by itself (a graphics driver that
+        was reset, no memory left). The next question starts it again."""
+        return self.asleep_idle or self.proc is not None and self.proc.poll() is not None
 
     def touch(self) -> None:
         self.last_used = time.monotonic()
@@ -173,7 +179,7 @@ class ManagedLlamaServer:
         if self.asleep or not self.running():
             return False
         self.stop()
-        self.asleep = True
+        self.asleep_idle = True
         log.info("llama-server stopped after %.0f idle minutes (frees its memory)", self.idle_s() / 60)
         return True
 
@@ -188,10 +194,13 @@ class ManagedLlamaServer:
             if not self.asleep:  # another request woke it meanwhile
                 return False
             t0 = time.monotonic()
+            if not self.asleep_idle:
+                log.warning("llama-server ended by itself (exit code %s); starting it again", self.proc.poll())
+                self.asleep_idle = True  # other questions wait for it too
             if not await asyncio.to_thread(self.start):
                 raise RuntimeError(self.error or "llama-server did not start")
             if await self.wait_ready(timeout_s):
-                self.asleep = False
+                self.asleep_idle = False
                 self.touch()
                 log.info("llama-server woken in %.1f s", time.monotonic() - t0)
                 return True

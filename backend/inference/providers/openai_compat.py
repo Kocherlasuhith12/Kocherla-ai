@@ -65,7 +65,7 @@ class OpenAICompatProvider(InferenceProvider):
         try:
             return await self.sleeper.wake()
         except RuntimeError as e:
-            raise ProviderUnavailable(self.name, f"could not start again after idle: {e}") from e
+            raise ProviderUnavailable(self.name, f"could not start again: {e}") from e
 
     async def health_check(self) -> HealthStatus:
         if self._asleep():

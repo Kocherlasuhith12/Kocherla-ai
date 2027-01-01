@@ -193,26 +193,33 @@ def test_a_web_page_that_tries_is_reported(app_client):
 
 def test_alerts_are_said_only_when_that_is_on_and_only_on_this_computer(app_client):
     s = services(app_client)
-    said = []
+    said, shown = [], []
 
     class Page:
-        def __init__(self, device):
-            self.device = device
+        closed, last_audio, main_visible = False, 0.0, True
 
-        async def speak_notification(self, text, lang):
-            said.append((self.device, text))
+        def __init__(self, device, overlay=False):
+            self.device, self.overlay = device, overlay
+
+        def is_free(self):
+            return True
+
+        async def speak_notification(self, text, lang, aloud):
+            shown.append(self.device)
+            if aloud:
+                said.append((self.device, text))
 
         async def close(self):
             pass
 
-    pages = [Page(None), Page({"id": "x", "name": "iPad"})]
+    pages = [Page(None), Page(None, overlay=True), Page({"id": "x", "name": "iPad"})]
     s.sessions.update(pages)
     try:
         s.security.bad_pairing_code("10.0.0.8", "curl")
         assert not said
         app_client.put("/api/security/policies", json={"speak_alerts": True})
         s.security.bad_pairing_code("10.0.0.9", "Mozilla iPad")
-        assert _wait(lambda: said)
+        assert _wait(lambda: len(shown) == 2) and shown == [None, None]  # both windows show it, and one of them says it
         assert said == [(None, "Security alert. An iPad (10.0.0.9) tried to pair with a wrong or old code, and was refused.")]
     finally:
         s.sessions.difference_update(pages)

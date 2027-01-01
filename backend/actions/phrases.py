@@ -23,6 +23,7 @@ APP_NAMES = {
 _LANG_I = {"en": 0, "te": 1, "hi": 2}
 LANG_NAMES = {"te": ("Telugu", "తెలుగు", "तेलुगु"), "hi": ("Hindi", "హిందీ", "हिंदी"),
               "en": ("English", "ఇంగ్లీష్", "अंग्रेज़ी"), "ta": ("Tamil", "తమిళ్", "तमिल")}
+HI_DAYS = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
 TE_DAYS = ["సోమవారం", "మంగళవారం", "బుధవారం", "గురువారం", "శుక్రవారం", "శనివారం", "ఆదివారం"]
 TE_MONTHS = ["జనవరి", "ఫిబ్రవరి", "మార్చి", "ఏప్రిల్", "మే", "జూన్", "జూలై", "ఆగస్టు", "సెప్టెంబర్", "అక్టోబర్",
              "నవంబర్", "డిసెంబర్"]
@@ -45,6 +46,16 @@ def te_clock(t: dt.datetime | dt.time) -> str:
 def te_at(t: dt.datetime | dt.time) -> str:
     """"ఉదయం ఆరు గంటలకి" / "... ముప్పై నిమిషాలకి": te_clock with the "at" ending on either form."""
     return re.sub(r"నిమిషాలు$", "నిమిషాలకి", te_clock(t))
+
+
+def ago(at: float, lang: str) -> str:
+    """"today at 9:40 AM", "yesterday at 9:40 AM", "Monday at 9:40 AM": when something saved is from."""
+    from ..sounds.phrases import clock
+
+    t = dt.datetime.fromtimestamp(at)
+    days, i = (dt.date.today() - t.date()).days, {"te": 1, "hi": 2}.get(lang, 0)
+    day = ("today", "ఈ రోజు", "आज")[i] if days == 0 else ("yesterday", "నిన్న", "बीते कल")[i] if days == 1 else (t.strftime("%A"), TE_DAYS[t.weekday()], HI_DAYS[t.weekday()])[i]
+    return f"{day} at {clock(at, lang)}" if i == 0 else f"{day} {clock(at, lang)}"
 
 
 def te_date(d: dt.date) -> str:
@@ -318,7 +329,7 @@ ERROR_CODES = {"dictionary_missing", "music_empty", "music_no_match", "music_idl
                "music_playlist_empty", "music_not_local", "music_no_current", "music_queue_empty",
                "music_download_failed", "music_download_too_big", "music_download_corrupt", "music_download_unsafe", "app_missing", "app_disabled", "app_not_running",
                "youtube_off", "bad_args", "routine_unknown", "unsupported", "brightness_unsupported", "websearch_off",
-               "websearch_offline", "websearch_empty", "youtube_not_found", "task_empty", "task_not_found",
+               "websearch_offline", "websearch_empty", "no_internet", "music_no_internet", "youtube_not_found", "task_empty", "task_not_found",
                "news_off", "news_offline", "news_empty", "sites_off", "contact_not_found", "contact_ambiguous",
                "bad_phone", "whatsapp_missing", "whatsapp_not_ready", "wa_no_message", "wa_no_contact", "wa_no_phone",
                "window_not_found", "window_none", "window_focus_failed", "typing_blocked", "typing_password",
@@ -401,6 +412,13 @@ def phrase(tool: str, res: dict, lang: str) -> str:
 
         if (said := expense_phrase(tool, res, lang)) is not None:
             return said
+    if tool.startswith("sound_"):
+        from ..sounds.phrases import sound_phrase
+
+        if (said := sound_phrase(tool, res, lang)) is not None:
+            return said
+    if tool == "internet_status" and res.get("status") == "ok":
+        return say("net_alone" if res["result"]["about"] == "alone" else f"net_{res['result']['internet']}", lang)
     if tool == "alerts_set" and res.get("status") == "ok":
         return say("alerts_on" if res["result"]["on"] else "alerts_off", lang)
     if tool == "shop_search":
@@ -446,6 +464,8 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         from ..tools.weather import describe
 
         return describe(r, lang)
+    if tool in ("youtube_play", "spotify_open") and r.get("mode") == "own":  # no internet
+        return say("own_music", lang, track=r.get("track", ""))
     if tool == "media_play":
         if r.get("source") == "youtube":
             return phrase("youtube_play", {**res, "result": r}, lang)
@@ -572,6 +592,10 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return p("timer", lang, dur=duration(r.get("minutes", 0), lang))
     if tool == "set_alarm":
         due = dt.datetime.fromtimestamp(r["due_at"])
+        if r.get("day_said") and lang != "te":
+            return p("alarm", lang, time=_spoken_when(due, lang))
+        if r.get("day_said"):
+            return p("alarm", lang, time=("రేపు " if (due.date() - dt.date.today()).days == 1 else te_date(due.date()) + " ") + te_at(due))
         return p("alarm", lang, time=te_at(due) if lang == "te" else due.strftime("%I:%M %p").lstrip("0"))
     if tool == "list_routines":
         return p("routines", lang, names=", ".join(x["name"] for x in r.get("routines", [])))
@@ -762,6 +786,8 @@ def news_phrase(r: dict, lang: str, limit: int = 5) -> str:
         else:
             parts.append(f"{i + 1}. {title}" + (f", from {it['source']}." if it.get("source") else "."))
     provider = _PROVIDER.get(lang, {}).get(r.get("provider", ""), r.get("provider", ""))
+    if r.get("saved_at"):  # no internet: the headlines of the last time
+        return f"{say('news_saved', lang, when=ago(r['saved_at'], lang))} {' '.join(parts)}"
     key = "news_topic" if r.get("topic") else "news"
     return p(key, lang, provider=provider, topic=r.get("topic", ""), items=" ".join(parts))
 

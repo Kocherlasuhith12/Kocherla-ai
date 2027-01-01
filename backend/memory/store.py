@@ -81,10 +81,13 @@ CREATE TABLE IF NOT EXISTS english_words (
     word TEXT PRIMARY KEY, shown_at REAL, asked INTEGER DEFAULT 0, correct INTEGER DEFAULT 0,
     again INTEGER DEFAULT 0, last_at REAL
 );
+-- backend/sounds: when the doorbell, a cooker's whistle or a wrong sound of the fan was heard; never the sound itself
+CREATE TABLE IF NOT EXISTS sounds_heard (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, at REAL);
 """
 
 
 MAX_EVENTS = 1000  # security events kept, the newest ones
+MAX_SOUNDS = 500  # times at which a sound was heard, the newest ones
 
 
 def _now() -> float:
@@ -492,6 +495,15 @@ class Store:
     def device_history(self, limit: int = 200) -> list[dict]:
         return self._q("SELECT * FROM device_history ORDER BY ts DESC, id DESC LIMIT ?", (limit,))
 
+    # -- Sound Sense (backend/sounds) ---------------------------------------------
+    def add_sound(self, kind: str, at: float) -> None:
+        self._x("INSERT INTO sounds_heard (kind, at) VALUES (?,?)", (kind, at))
+        self._x("DELETE FROM sounds_heard WHERE id <= (SELECT MAX(id) FROM sounds_heard) - ?", (MAX_SOUNDS,))
+
+    def list_sounds(self, since: float = 0.0, limit: int = MAX_SOUNDS) -> list[dict]:
+        """The newest first."""
+        return self._q("SELECT kind, at FROM sounds_heard WHERE at >= ? ORDER BY id DESC LIMIT ?", (since, limit))
+
     # -- privacy ------------------------------------------------------------------
     def export_all(self) -> dict:
         return {
@@ -503,6 +515,7 @@ class Store:
             "tasks": self.list_tasks(include_done=True),
             "english_words": list(self.english_words().values()),
             "expenses": self.list_expenses(),
+            "sounds_heard": self.list_sounds(),
             "contacts": self.list_contacts(),
             "audit_log": self.audit_entries(10_000),
             "security_events": self.events(MAX_EVENTS),
@@ -526,8 +539,10 @@ class Store:
     def erase_all(self) -> None:
         with self._lock:
             for t in ("messages", "conversations", "memories", "notes", "reminders", "tasks", "contacts", "audit_log",
-                      "security_events", "device_history", "english_words", "expenses"):
+                      "security_events", "device_history", "english_words", "expenses", "sounds_heard"):
                 self.db.execute(f"DELETE FROM {t}")  # noqa: S608 - fixed table names
+            # Sound Sense: what it learned about your doorbell and your laptop's fan; the last forecasts and headlines
+            self.db.execute("DELETE FROM settings WHERE key IN ('sound_doorbell', 'sound_fan', 'weather_saved', 'news_saved')")
             if "music_playlists" in self._tables():
                 # Music Hub: playlists and history go; the index of the user's own files is kept
                 # (it is rebuilt from the folders anyway), but favourites and play counts are cleared.

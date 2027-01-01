@@ -1,6 +1,7 @@
-"""What KOCHERLA says without being asked: "Battery at 15 percent, please plug in.", "Your reminder is in 5 minutes."
+"""What KOCHERLA says without being asked: "Battery at 15 percent, please plug in.", "Your reminder is in 5 minutes.",
+"The internet is gone. I keep working without it."
 
-The battery level comes from Windows, the reminders from the database. One window of this computer says it, at a quiet
+The battery level and the connection come from Windows, the reminders from the database. One window of this computer says it, at a quiet
 moment: not while the user talks, during a call on the phone, or in the middle of a quiz. "Turn off alerts", or the
 switch on the Reminders page, ends it."""
 from __future__ import annotations
@@ -10,6 +11,7 @@ import re
 import time
 
 from ..multilingual.detect import detect_language
+from ..network import NET
 from ..phone.notes import quiet_window
 from ..voice.templates import say
 
@@ -17,6 +19,8 @@ LOW, VERY_LOW = 15, 7  # percent; each is told once, until the charger was in
 SOON_S = 300  # this long before a reminder ...
 AHEAD_S = 600  # ... if it was set at least this long before its time
 TOO_LATE_S = 45  # with less than this left, the reminder itself is enough
+NET_AGAIN_S = 900  # a connection that comes and goes is told once in this time
+SAY_WITHIN_S = 120  # a reminder that could not be said for so long stays on the screen only
 LOOK_S, RETRY_S = 20.0, 2.0
 SETTING = "proactive_alerts"
 FULL = 101
@@ -26,11 +30,34 @@ def _level(percent: float) -> int:
     return VERY_LOW if percent <= VERY_LOW else LOW if percent <= LOW else FULL
 
 
+class DueReminders:
+    """An alarm, timer or reminder goes off: shown in every window at once, and said once on this computer, after
+    KOCHERLA's answer if it is in the middle of one. Each paired tablet or phone says it too."""
+
+    def __init__(self, services) -> None:
+        self.s = services
+        self.to_say: list[tuple[str, str, float]] = []
+
+    async def check(self) -> None:
+        for r in self.s.store.due_reminders():
+            lang = detect_language(r["text"]).language
+            text = say("reminder_due", lang, text=r["text"])
+            self.to_say.append((text, lang, time.monotonic() + SAY_WITHIN_S))
+            for x in list(self.s.sessions):
+                await x.speak_notification(text, lang, aloud=x.device is not None)
+        self.to_say = [x for x in self.to_say if time.monotonic() < x[2]]
+        if self.to_say and (sess := quiet_window(self.s.sessions, urgent=True)) is not None:
+            text, lang, _ = self.to_say.pop(0)  # another one is said at the next look
+            await sess.speak_notification(text, lang, shown=True)
+
+
 class Alerts:
     def __init__(self, services) -> None:
         self.s = services
         self.told = FULL  # the battery level told since it was last plugged in
         self.before = FULL  # what the last look said: one wrong reading, as after sleep, is not told
+        self.net_gone = self.net_before = False  # told that the internet is gone; what the last look said
+        self.net_at = -NET_AGAIN_S  # when that was told
 
     def _battery(self) -> float | None:
         """The percentage to tell now, if any."""
@@ -41,6 +68,18 @@ class Alerts:
         sure, self.before = level == self.before, level
         return now[0] if sure and level < self.told else None
 
+    def _internet(self) -> str | None:
+        """What to tell about the connection now, if anything. Nothing while KOCHERLA may use the internet for nothing."""
+        gone = NET.gone
+        sure, self.net_before = gone == self.net_before, gone
+        if not sure or gone == self.net_gone or gone and (time.monotonic() - self.net_at < NET_AGAIN_S or not self._goes_online()):
+            return None
+        return "net_gone" if gone else "net_back"
+
+    def _goes_online(self) -> bool:
+        t, music = self.s.tools, self.s.music
+        return bool(t.web_search_enabled or t.weather_enabled or t.news_enabled or music is not None and music.online_enabled)
+
     def _reminder(self) -> dict | None:
         now = time.time()
         return next((r for r in self.s.store.list_reminders() if r["kind"] == "reminder" and not r["warned"]
@@ -48,8 +87,8 @@ class Alerts:
 
     async def check(self) -> bool:
         """Say what is due. True: something may be waiting for a quiet moment, so look again soon."""
-        percent, r = self._battery(), self._reminder()
-        if percent is None and r is None or not self.s.store.get_setting(SETTING, True):
+        percent, net, r = self._battery(), self._internet(), self._reminder()
+        if percent is None and net is None and r is None or not self.s.store.get_setting(SETTING, True):
             return False
         phone = self.s.phone
         if phone is not None and phone.call_state() != "idle":
@@ -60,6 +99,9 @@ class Alerts:
         if percent is not None:
             lang = sess.notice_language()
             text = say("battery_very_low" if _level(percent) == VERY_LOW else "battery_low", lang, n=number(round(percent), lang))
+        elif net is not None:
+            lang = sess.notice_language()
+            text = say(net, lang)
         else:
             lang = detect_language(r["text"]).language
             minutes = max(1, round((r["due_at"] - time.time()) / 60))
@@ -67,6 +109,10 @@ class Alerts:
         if await sess.announce_notes(text, [(text, lang)], aloud=True, key="alert"):
             if percent is not None:
                 self.told = _level(percent)
+            elif net is not None:
+                self.net_gone = net == "net_gone"
+                if self.net_gone:
+                    self.net_at = time.monotonic()
             else:
                 self.s.store.reminder_warned(r["id"])
         return True

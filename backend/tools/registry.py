@@ -241,7 +241,7 @@ class ToolRegistry:
                  routable=False),
             Tool("set_reminder", "Create a local reminder after N minutes",
                  {"text": {"type": "string", "maxLength": 300},
-                  "minutes": {"type": "number", "minimum": 1, "maximum": 43200}},
+                  "minutes": {"type": "number", "minimum": 1, "maximum": 527040}},
                  self._reminder, category="productivity"),
             Tool("list_reminders", "List the reminders, alarms and timers that have not gone off yet", {},
                  lambda: {"reminders": [{"id": r["id"], "text": r["text"], "kind": r.get("kind") or "reminder",
@@ -309,7 +309,11 @@ class ToolRegistry:
         except LookupError:
             raise ToolError(f"Could not find a place called '{city}'.", "weather_not_found") from None
         except Exception as e:  # noqa: BLE001 - network errors
+            old = weather.from_saved(self.store.get_setting(weather.SAVED, {}), city, "tomorrow" if day == "tomorrow" else "today")
+            if old is not None:
+                return old  # says itself how old it is
             raise ToolError(f"Could not reach the weather service ({type(e).__name__}).", "weather_offline") from e
+        self.store.set_setting(weather.SAVED, weather.keep(self.store.get_setting(weather.SAVED, {}), city, w))
         self.store.set_setting("weather_city", city)  # "weather" with no city next time uses this one
         return w
 

@@ -14,8 +14,8 @@ preloadWakeSound()
 // The desktop overlay (#overlay), in its own transparent, always-on-top window at the top centre
 // of the screen. The desktop app sizes that window to whatever this page shows:
 //   hidden  - nothing (background listening off, nothing going on)
-//   notch   - a small pill hanging from the top edge while it listens for "Hey Kocherla"
-//             (it doubles as the "microphone is on" indicator)
+//   notch   - a small pill hanging from the top edge while it listens for "Hey Kocherla" or, with the
+//             main window out of the way, for the doorbell (it is the "microphone is on" indicator)
 //   open    - the card: what you said, the answer, and a box to type in
 // It listens for the wake phrase only while "Listen for Hey Kocherla in the background" is on and
 // the main KOCHERLA window is hidden or minimised. Holding Ctrl+Alt (watched by the desktop app)
@@ -45,6 +45,8 @@ export function Overlay() {
   const front = useRef(false) // the service knows that this window is the one to answer
   const told = useRef<boolean | null>(null) // what the service was last told: is the main window on the screen?
   const [background, setBackground] = useState(false)
+  const [room, setRoom] = useState(false) // Sound Sense listens, all the time
+  const [away, setAway] = useState(false) // the main window is hidden or minimised
   const [open, setOpen] = useState(!tauri)
   const [heard, setHeard] = useState('')
   const [reply, setReply] = useState('')
@@ -221,7 +223,7 @@ export function Overlay() {
   )
 
   useEffect(() => {
-    const c = new VoiceClient({ onEvent, onLevel: (v) => (level.current = v), onMicChange: setMicOn })
+    const c = new VoiceClient({ onEvent, onLevel: (v) => (level.current = v), onMicChange: setMicOn, hearsRoom: !!tauri, onRoomChange: setRoom })
     client.current = c
     c.connect().catch(() => {})
     if (!tauri) return () => c.close()
@@ -240,6 +242,7 @@ export function Overlay() {
           return
         }
         setBackground(cfg.background_wake)
+        setAway(mainVisible === false)
         await invoke('set_background', { on: cfg.background_wake })
         if (c.connected && told.current !== (mainVisible !== false)) {
           // new notifications of the phone are shown here, or in the main window when that is open
@@ -310,7 +313,8 @@ export function Overlay() {
     return { mood: s === 'thinking' ? 'thinking' : 'idle', level: 0 }
   }, [])
 
-  const mode: 'hidden' | 'notch' | 'open' = open ? 'open' : micOn && background ? 'notch' : 'hidden'
+  const forName = micOn && background
+  const mode: 'hidden' | 'notch' | 'open' = open ? 'open' : forName || (room && away) ? 'notch' : 'hidden'
 
   // Tell the desktop app how big the window must be (it centres it at the top of the screen).
   useLayoutEffect(() => {
@@ -369,7 +373,11 @@ export function Overlay() {
               expand()
               setTimeout(() => input.current?.focus(), 50)
             }}
-            title={awake ? 'KOCHERLA is awake. Say “take rest” when you don’t need it' : 'KOCHERLA is listening for “Hey Kocherla”'}
+            title={
+              awake
+                ? 'KOCHERLA is awake. Say “take rest” when you don’t need it'
+                : `KOCHERLA is listening for ${[forName && '“Hey Kocherla”', room && 'the doorbell and the cooker'].filter(Boolean).join(', ')}`
+            }
             className="ov-pill flex h-[38px] w-[200px] items-center justify-center gap-1.5 overflow-hidden rounded-b-2xl border border-t-0 border-line bg-canvas transition-transform duration-200 ease-out hover:scale-[1.04] active:scale-95"
           >
             <FireOrb size={38} orb={6.6} ring={12.2} sense={sense} />

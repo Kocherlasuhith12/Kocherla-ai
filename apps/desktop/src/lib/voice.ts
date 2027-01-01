@@ -31,9 +31,54 @@ class PcmCapture extends AudioWorkletProcessor {
 registerProcessor('pcm-capture', PcmCapture);
 `
 
+/**
+ * Sound Sense: the room as it is goes to /ws/sounds, for the doorbell, the cooker and the fan; the voice's own stream has
+ * its background taken out. `lost`: the microphone or the service went away.
+ */
+async function sendRoom(over: AbortSignal, lost: () => void, deviceId?: string): Promise<void> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      deviceId: deviceId ? { exact: deviceId } : undefined,
+      channelCount: 1,
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+    },
+  })
+  const ctx = new AudioContext({ sampleRate: 16000 })
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/sounds`)
+  const end = () => {
+    stream.getTracks().forEach((t) => t.stop())
+    void ctx.close()
+    ws.close()
+  }
+  if (over.aborted) return end()
+  over.addEventListener('abort', end)
+  ws.onclose = lost
+  stream.getTracks().forEach((t) => (t.onended = lost))
+  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))
+  await ctx.audioWorklet.addModule(url)
+  URL.revokeObjectURL(url)
+  if (over.aborted) return
+  const node = new AudioWorkletNode(ctx, 'pcm-capture')
+  const half = new Int16Array(16 * 512) // about half a second at a time
+  let n = 0
+  node.port.onmessage = (e) => {
+    half.set(new Int16Array(e.data.pcm), n)
+    n = (n + 512) % half.length
+    if (n === 0 && ws.readyState === WebSocket.OPEN) ws.send(half)
+  }
+  ctx.createMediaStreamSource(stream).connect(node)
+}
+
+/** KOCHERLA's desktop app, whose overlay window is always there; otherwise an ordinary browser. */
+export const inApp = '__TAURI_INTERNALS__' in window
+
 export interface VoiceOptions {
   inputDeviceId?: string
   outputDeviceId?: string
+  hearsRoom?: boolean // the window that listens for Sound Sense
+  onRoomChange?: (on: boolean) => void
   onEvent: (e: VoiceEvent) => void
   onLevel?: (rms: number) => void
   onMicChange?: (on: boolean) => void
@@ -52,6 +97,8 @@ export class VoiceClient {
   private holdUntil = 0 // performance.now(): no reply audio starts before this (the wake intro)
   private lastSeq = 0
   private pttHeld = false
+  private soundSense = false // it is on
+  private room: AbortController | null = null // the room's sound is being sent
   state: VoiceState = 'off'
   wakeEnabled = true
   private opts: VoiceOptions
@@ -107,6 +154,7 @@ export class VoiceClient {
     this.state = 'off'
     this.pttHeld = false
     this.stopPlayback()
+    this.followRoom()
     this.opts.onEvent({ type: 'disconnected' })
     this.scheduleReconnect()
   }
@@ -147,6 +195,28 @@ export class VoiceClient {
     src.connect(this.node)
     this.send({ type: 'mic', on: true })
     this.opts.onMicChange?.(true)
+  }
+
+  /** Sends the room's sound as long as Sound Sense is on, also while the voice's microphone is off. */
+  private followRoom() {
+    const want = !!this.opts.hearsRoom && this.soundSense && this.connected
+    if (want === !!this.room) return
+    this.opts.onRoomChange?.(want)
+    if (!want) {
+      const room = this.room!
+      this.room = null
+      room.abort()
+      return
+    }
+    const room = (this.room = new AbortController())
+    const lost = () => {
+      if (this.room !== room) return // ended on purpose
+      this.room = null
+      room.abort()
+      this.opts.onRoomChange?.(false)
+      setTimeout(() => this.followRoom(), 10000) // the microphone was unplugged, or the computer slept
+    }
+    sendRoom(room.signal, lost, this.opts.inputDeviceId).catch(lost)
   }
 
   /** Also ends "awake": without the microphone it cannot listen on. */
@@ -294,6 +364,10 @@ export class VoiceClient {
     const e = JSON.parse(m.data) as VoiceEvent
     if (e.type === 'state') this.state = e.state as VoiceState
     if (e.type === 'interrupted') this.stopPlayback()
+    if (e.type === 'sounds') {
+      this.soundSense = !!e.on
+      this.followRoom()
+    }
     this.opts.onEvent(e)
   }
 
@@ -312,6 +386,7 @@ export class VoiceClient {
       if (ws.readyState === WebSocket.CONNECTING) ws.onopen = () => ws.close()
       else ws.close()
     }
+    this.followRoom()
     void this.playCtx?.close()
     this.playCtx = null
     this.analyser = null

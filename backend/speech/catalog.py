@@ -9,6 +9,7 @@ Downloads are NEVER started automatically: they run only through
 * Whisper (CTranslate2) models: SHA-256 for LFS weights and git-blob SHA-1 for
   small files, as published by the Hugging Face tree API, verified after the
   transfer. A file that fails verification is deleted.
+* The sound model of Sound Sense: SHA-256 digests and the revision pinned in this file.
 """
 from __future__ import annotations
 
@@ -28,16 +29,17 @@ PIPER_REPO = "rhasspy/piper-voices"
 @dataclass(frozen=True)
 class SpeechModel:
     id: str
-    kind: str  # stt | tts
+    kind: str  # stt | tts | sound
     languages: tuple[str, ...]
     size_mb: int
     license: str
     redistributable: bool  # may it be bundled inside a commercial installer/APK?
     notes: str = ""
     repo: str = ""
-    files: tuple[tuple[str, int, str], ...] = ()  # (repo path, size, md5) for pinned files
+    files: tuple[tuple[str, int, str], ...] = ()  # (repo path, size, md5; sound: sha256) for pinned files
     install: str = "download"  # download | convert (built locally by a script, see notes)
     engine: str = ""  # tts only: "piper" (default) or "vits" (Coqui VITS exported to ONNX)
+    revision: str = "main"  # of the repo
 
 
 PIPER = [
@@ -111,7 +113,17 @@ VITS = [
                 "SYSPIN/vits_Telugu_Male", install="convert", engine="vits"),
 ]
 
-CATALOG: dict[str, SpeechModel] = {m.id: m for m in PIPER + VITS + WHISPER}
+SOUND = [
+    SpeechModel("ced-tiny", "sound", (), 6, "Apache-2.0 (mispeech/ced-tiny weights); the ONNX copy states no licence", False,
+                "Recognises everyday sounds. Used by Sound Sense for the doorbell and the pressure cooker. Trained on AudioSet. "
+                "The copy's licence must be reviewed before any redistribution.",
+                "k2-fsa/sherpa-onnx-ced-tiny-audio-tagging-2024-04-19",
+                (("model.int8.onnx", 6133417, "73aa22e783115f6a4ae169b36089907e07d0fd44795595eddea9c1bfc74cc945"),
+                 ("class_labels_indices.csv", 14675, "cdd1049833c4b86127c2773ac0d14a2754b6a6d0d1798002ed5c66e699708429")),
+                revision="efe3a5cfad74e56598d855d055006903adc00e38"),
+]
+
+CATALOG: dict[str, SpeechModel] = {m.id: m for m in PIPER + VITS + WHISPER + SOUND}
 
 
 def tts_engine(m: SpeechModel) -> str:
@@ -121,7 +133,7 @@ def tts_engine(m: SpeechModel) -> str:
 def model_dir(models_root: Path, m: SpeechModel) -> Path:
     if m.kind == "tts":
         return models_root / ("vits" if tts_engine(m) == "vits" else "piper") / m.id
-    return models_root / "whisper" / m.id
+    return models_root / ("sound" if m.kind == "sound" else "whisper") / m.id
 
 
 def is_installed(models_root: Path, m: SpeechModel) -> bool:
@@ -130,6 +142,8 @@ def is_installed(models_root: Path, m: SpeechModel) -> bool:
         return all((d / f).exists() for f in ("model.onnx", "tokenizer.json", ".verified"))
     if m.kind == "tts":
         return (d / f"{m.id}.onnx").exists() and (d / f"{m.id}.onnx.json").exists()
+    if m.kind == "sound":
+        return all((d / f).exists() for f in (*(p for p, _, _ in m.files), ".verified"))
     return (d / "model.bin").exists() and (d / ".verified").exists()
 
 
@@ -206,8 +220,9 @@ class DownloadManager:
     # -- internals ------------------------------------------------------------
     def _plan(self, m: SpeechModel, client: httpx.Client) -> list[tuple[str, str, int, str, str]]:
         """Return [(url, local_name, size, algo, expected_digest)]."""
-        if m.kind == "tts":
-            return [(f"{HF}/{m.repo}/resolve/main/{p}", Path(p).name, size, "md5", md5) for p, size, md5 in m.files]
+        if m.files:
+            algo = "sha256" if m.kind == "sound" else "md5"
+            return [(f"{HF}/{m.repo}/resolve/{m.revision}/{p}", Path(p).name, size, algo, d) for p, size, d in m.files]
         r = client.get(f"{HF}/api/models/{m.repo}/tree/main")
         r.raise_for_status()
         plan = []

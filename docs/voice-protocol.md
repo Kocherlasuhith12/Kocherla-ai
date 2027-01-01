@@ -39,7 +39,8 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 | `tool`, `confirm_required` | tool request/result; pending sensitive action |
 | `memory_saved` | a fact the user asked to remember |
 | `interrupted` | reason: `barge_in`, `user`, `ptt`, `text`, `call` (the phone stopped ringing, or the talk button was pressed, while the caller was being announced) |
-| `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `key: "alert"` (KOCHERLA speaks up by itself: low battery, 5 minutes before a reminder), `key: "phone_note"` (new notifications on the phone, one per line; read aloud unless the phone is silent; `reply: true` when one of them can be answered), `ignored: "no_reply"` (see below), `ignored: "ringing"` (see below), `ignored: "echo"` (the microphone heard KOCHERLA read a message) |
+| `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `key: "alert"` (KOCHERLA speaks up by itself: low battery, the internet is gone or back, a doorbell, 5 minutes before a reminder), `key: "phone_note"` (new notifications on the phone, one per line; read aloud unless the phone is silent; `reply: true` when one of them can be answered), `ignored: "no_reply"` (see below), `ignored: "ringing"` (see below), `ignored: "echo"` (the microphone heard KOCHERLA read a message) |
+| `sounds` | `{on}`: Sound Sense was turned on or off. Only to windows of this computer, which then open or close `/ws/sounds` (16 kHz PCM16 mono, half a second a message, from a second microphone stream without echo or noise removal). It is refused for paired devices and closes when Sound Sense is off |
 | `error` | `{where, message}` |
 
 ### Staying awake

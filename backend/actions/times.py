@@ -360,3 +360,86 @@ def time_left_over(rest: tuple[str, ...]) -> bool:
     """True when the words beside a time still hold a number or a time word: it was not all understood."""
     return any(t in _FRACTIONS or _unit(t) or t not in _ARTICLES and (_read(t) or re.fullmatch(r"[\d:.]+", t))
                for t in rest)
+
+
+# -- a moment: the day and the time ---------------------------------------------------------------------------------------
+
+_WEEK = ["monday|somavaram|somvar|somwar|సోమవారం|सोमवार", "tuesday|mangalavaram|mangalvar|mangalwar|మంగళవారం|मंगलवार", "wednesday|budhavaram|budhvar|budhwar|బుధవారం|बुधवार",
+         "thursday|guruvaram|guruvar|guruwar|గురువారం|गुरुवार|गुरूवार", "friday|shukravaram|sukravaram|shukravar|shukrawar|శుక్రవారం|शुक्रवार",
+         "saturday|shanivaram|sanivaram|shanivar|shaniwar|శనివారం|शनिवार", "sunday|aadivaram|adivaram|ravivar|itvar|ఆదివారం|रविवार|इतवार"]
+_MONTH = ["jan(?:uary)?|జనవరి|जनवरी", "feb(?:ruary)?|ఫిబ్రవరి|फ़?रवरी|फरवरी", "mar(?:ch)?|మార్చి|मार्च", "apr(?:il)?|ఏప్రిల్|अप्रैल", "may|మే|मई", "june?|జూన్|जून", "july?|జూలై|जुलाई",
+          "aug(?:ust)?|ఆగస్టు|अगस्त", "sept?(?:ember)?|సెప్టెంబర్|सितंबर", "oct(?:ober)?|అక్టోబర్|अक्टूबर", "nov(?:ember)?|నవంబర్|नवंबर", "dec(?:ember)?|డిసెంబర్|दिसंबर"]
+_B, _E = r"(?<![\w\u0900-\u0D7F])", r"(?![\w\u0900-\u0D7F]|'s)"  # whole words, and not "tomorrow's meeting"
+_ON = r"(?:(?:on|for|by|this|the|coming|next)\s+)*"
+_KI = r"(?:\s*(?:na|naadu|ko|ki|న|నాడు|को|కి))?"
+_DAY_SAID = [(re.compile(rf"{_B}{_ON}(?:{rx}){_KI}{_E}", re.I), ahead) for rx, ahead in (
+    (r"day after tomorrow|ellundi|ఎల్లుండి|parson|parso|परसों", 2), (r"tomorrow|repu|kal|రేపు|कल", 1), (r"today|ee\s?roju|eeroju|ఈ\s?రోజు|aaj|आज", 0))]
+_WEEKDAY = re.compile(rf"{_B}{_ON}(?:{'|'.join(f'(?P<d{i}>{x})' for i, x in enumerate(_WEEK))}){_KI}{_E}", re.I)
+_MONTHS = "|".join(f"(?P<m{i}>{x})" for i, x in enumerate(_MONTH))
+_DATE = [re.compile(rf"{_B}{_ON}(?P<n>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?:{_MONTHS}){_KI}{_E}", re.I),
+         re.compile(rf"{_B}{_ON}(?:{_MONTHS})\s+(?:the\s+)?(?P<n>\d{{1,2}})(?:st|nd|rd|th)?{_KI}(?!\s*(?:am|pm|:)){_E}", re.I)]
+_LEAD = {"at", "by", "around", "about", "exactly"}
+_LINK = {"in", "the", "this", "at", "on"}
+
+
+def _day_said(text: str, today: dt.date) -> tuple[dt.date, int, int, bool] | None:
+    """(date, start, end, a weekday) of "tomorrow", "on Monday", "5 January" ..."""
+    for rx, ahead in _DAY_SAID:
+        if m := rx.search(text):
+            return today + dt.timedelta(days=ahead), *m.span(), False
+    if m := _WEEKDAY.search(text):
+        i = next(i for i in range(7) if m[f"d{i}"])
+        return today + dt.timedelta(days=(i - today.weekday()) % 7), *m.span(), True
+    for rx in _DATE:
+        if m := rx.search(text):
+            month = next(i for i in range(12) if m[f"m{i}"]) + 1
+            for year in (today.year, today.year + 1):
+                try:
+                    day = dt.date(year, month, int(m["n"]))
+                except ValueError:
+                    continue
+                if day >= today:
+                    return day, *m.span(), False
+    return None
+
+
+def _clock_span(text: str) -> tuple[int, int, str, int, int] | None:
+    """(hour, minute, part of the day, start, end) of the surest time of day in ``text``, with "at" and "in the evening"."""
+    words, found = [m.span() for m in re.finditer(r"\S+", text)], []
+    for i in range(len(words)):
+        for j in range(min(len(words), i + 9), i, -1):
+            w = _words(text[words[i][0]:words[j - 1][1]])
+            k = 0
+            while k < len(w) and (w[k] in _LEAD or part_of_day_word(w[k])):
+                k += 1
+            got = _clock_at(w, k) if k < len(w) else None
+            if got is None or not got[3]:
+                continue
+            after = w[got[2]:]
+            if after and not part_of_day_word(after[-1]) or any(x not in _LINK and not part_of_day_word(x) for x in after):
+                continue  # words of the reminder itself stand there
+            clear = (w[0] in _LEAD) + bool(_part_of_day(w)) + (":" in w[k])
+            found.append((clear, -i, got[0], got[1], _part_of_day(w), words[i][0], words[j - 1][1]))
+            break
+    return max(found)[2:] if found else None
+
+
+def moment(text: str, now: dt.datetime | None = None) -> tuple[dt.datetime, list[tuple[int, int]], bool] | None:
+    """When "tomorrow at 9 am", "on Monday at half past six", "at 7 in the evening" is; where that stands in ``text``; and
+    whether a day was said. None without a time of day."""
+    now = now or dt.datetime.now()
+    # soon after midnight, "tomorrow morning" is this morning
+    today = (now - dt.timedelta(hours=4)).date()
+    day = _day_said(text, today)
+    rest = text if day is None else text[:day[1]] + " " * (day[2] - day[1]) + text[day[2]:]
+    clock = _clock_span(rest)
+    if clock is None:
+        return None
+    h, mi, part, start, end = clock
+    if not part:  # "tonight ... at nine", "in the evening remind me at six"
+        part = _part_of_day(_words(rest))
+    other = day is not None and day[0] != now.date()
+    at = dt.datetime.combine(day[0] if day else now.date(), dt.time(_to_24h(h, mi, part, other, now), mi))
+    if at <= now:
+        at += dt.timedelta(days=7 if day and day[3] else 1)
+    return at, [(start, end)] + ([day[1:3]] if day else []), day is not None

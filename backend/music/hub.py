@@ -26,6 +26,7 @@ from typing import Callable
 
 from ..actions.media import MediaActions, Track, _wait
 from ..memory.store import Store
+from ..network import NET
 from ..tools.registry import OfferInstead, ToolError
 from .downloads import DEFAULT_MAX_MB, DownloadError, Downloader
 from .library import MusicIndex, public
@@ -119,6 +120,11 @@ class MusicHub:
                 "verification": f"audio is playing ({self.player.position_s:.1f} s so far)" if ok
                 else (self.player.last_error or "no audio reached the output device")}
 
+    def play_own(self, query: str) -> dict | None:
+        """The user's own music only. None: nothing in it matches."""
+        tracks = self.index.search(query)
+        return {**self._verify_start(tracks), "source": "local", "offline": True} if tracks else None
+
     def play_request(self, query: str = "", shuffle: bool = False, favourites: bool = False, playlist: str = "",
                      language: str = "") -> dict:
         query = (query or "").strip()
@@ -149,6 +155,8 @@ class MusicHub:
         if not self.online_enabled:
             if self.index.count() == 0 and not query:
                 raise ToolError("No music files were found in your music folders.", "music_empty")
+            if query and not NET.reach("www.youtube.com"):
+                raise ToolError(f"'{query}' is not in your music, and there is no internet.", "music_no_internet")
             if query and self._youtube_allowed():
                 raise OfferInstead(f"'{query}' is not in your music. Play it on YouTube?", "music_offer_youtube_local",
                                    "youtube_play", {"query": query}, f"play {query} on YouTube")
@@ -156,6 +164,8 @@ class MusicHub:
         return self._online_play(query or {"te": "telugu songs", "hi": "hindi songs"}.get(language, "music"))
 
     def _online_play(self, query: str) -> dict:
+        if not NET.reach("archive.org"):
+            raise ToolError(f"'{query}' is not in your music, and there is no internet.", "music_no_internet")
         problems = []
         try:
             cands = [c for c in self.ia.search(query) if c.score >= MIN_ONLINE_SCORE]

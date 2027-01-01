@@ -190,11 +190,11 @@ def screen_lines(pieces: list[dict]) -> list[str]:
     return out
 
 
-def quiet_window(sessions):
+def quiet_window(sessions, urgent: bool = False):
     """The window of this computer that may speak by itself now: the overlay, unless the main window is on the screen.
-    None while the user talks to one of them."""
+    None while the user talks to one of them, or, unless it is ``urgent``, while KOCHERLA waits for an answer."""
     here = [x for x in sessions if not x.closed and x.device is None]
-    if not here or not all(x.is_free() and x.may_read_notes() for x in here):
+    if not here or not all(x.is_free() and (urgent or x.may_read_notes()) for x in here):
         return None
     overlay = next((x for x in here if x.overlay), None)
     if overlay is not None and not overlay.main_visible:

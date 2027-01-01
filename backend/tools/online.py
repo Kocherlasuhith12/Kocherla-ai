@@ -54,9 +54,9 @@ class OnlineError(RuntimeError):
 
 
 def _client() -> httpx.Client:
-    from ..inference.base import shared_ssl_context
+    from ..network import online_client
 
-    return httpx.Client(timeout=TIMEOUT_S, verify=shared_ssl_context(), headers=UA, follow_redirects=True)
+    return online_client(timeout=TIMEOUT_S, headers=UA, follow_redirects=True)
 
 
 def _clip(text: str, limit: int = MAX_TEXT) -> str:

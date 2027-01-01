@@ -6,10 +6,13 @@ import difflib
 import re
 import time
 
+from ..network import NET
 from ..tools.registry import Tool, ToolError, ToolRegistry
 from . import contacts, screen, desktop, system
 from .media import MediaActions
 from .routines import DEFAULT_ROUTINES, validate_routine
+
+NEWS_KEPT_S = 2 * 86400  # without internet, headlines up to this old are read, with their time
 
 MEDIA_ACTIONS = ["pause", "resume", "next", "previous", "stop"]
 _KEY_FOR = {"pause": "play_pause", "resume": "play_pause", "next": "next", "previous": "previous", "stop": "stop"}
@@ -133,9 +136,18 @@ class DeviceActions:
             raise ToolError(f"'{app}' is not in your approved applications", "app_disabled")
         return system.close_app(app)
 
+    def _without_internet(self, query: str = "") -> dict:
+        """What is left of "play X on YouTube" or "on Spotify": X from the user's own music, if it is there."""
+        own = self.hub.play_own(query) if self.hub is not None and query else None
+        if own is None:
+            raise ToolError("There is no internet connection right now.", "no_internet")
+        return {"query": query, "mode": "own", **own}
+
     def youtube_open(self, query: str = "") -> dict:
         if not self.reg.youtube_enabled:
             raise ToolError("Opening YouTube is turned off.", "youtube_off")
+        if not NET.reach("www.youtube.com"):
+            return self._without_internet()
         return {"query": query, **system.open_url(system.youtube_url(query))}
 
     def spotify_open(self, query: str = "") -> dict:
@@ -144,6 +156,8 @@ class DeviceActions:
         from .spotify import SpotifyError
 
         q, fallback = query.strip(), ""
+        if q and not NET.reach("api.spotify.com"):
+            return self._without_internet(q)
         sp = self.spotify
         if sp is not None and sp.connected and q:
             liked = bool(_LIKED.search(q))
@@ -191,6 +205,8 @@ class DeviceActions:
         # Same "open websites in my browser, only when asked" permission as YouTube and Spotify.
         if not self.reg.youtube_enabled:
             raise ToolError("Opening websites in your browser is turned off.", "sites_off")
+        if not NET.reach("mail.google.com"):
+            return self._without_internet()
         return system.open_gmail(browser)
 
     # -- contacts and WhatsApp ---------------------------------------------------------------
@@ -322,6 +338,8 @@ class DeviceActions:
         query = query.strip()
         if not query:
             raise ToolError("what should I play on YouTube?", "bad_args")
+        if not NET.reach("www.youtube.com"):
+            return self._without_internet(query)
         key = self.reg.youtube_api_key
         fallback = ""
         if key:
@@ -372,9 +390,16 @@ class DeviceActions:
             lang = "te" if re.search(r"[\u0C00-\u0C7F]", topic) else "hi" if re.search(r"[\u0900-\u097F]", topic) \
                 else "en"
         try:
-            return online.news_headlines(topic, lang, limit=5)
+            found = online.news_headlines(topic, lang, limit=5)
         except online.OnlineError as e:
+            old = self.reg.store.get_setting("news_saved", {}).get(lang)
+            if e.code == "news_offline" and not topic and old and time.time() - old["saved_at"] < NEWS_KEPT_S:
+                return old  # says itself how old it is
             raise ToolError(str(e), e.code) from None
+        if not topic:
+            saved = self.reg.store.get_setting("news_saved", {})
+            self.reg.store.set_setting("news_saved", {**saved, lang: {**found, "saved_at": time.time()}})
+        return found
 
     # -- tasks (local to-do list) -------------------------------------------------------------
     def task_add(self, text: str) -> dict:
@@ -432,17 +457,24 @@ class DeviceActions:
         return {"id": r["id"], "minutes": float(minutes), "label": label, "due_at": r["due_at"], "verified": saved,
                 "verification": "saved in the local reminder list" if saved else "the timer was not saved"}
 
-    def set_alarm(self, at: str, label: str = "") -> dict:
+    def set_alarm(self, at: str, label: str = "", date: str = "") -> dict:
         m = re.fullmatch(r"(\d{1,2}):(\d{2})", at.strip())
         if not m or int(m.group(1)) > 23 or int(m.group(2)) > 59:
             raise ToolError("time must be HH:MM in 24-hour form", "bad_args")
         now = dt.datetime.now()
         due = now.replace(hour=int(m.group(1)), minute=int(m.group(2)), second=0, microsecond=0)
-        if due <= now:
+        if date:  # a day was said
+            try:
+                due = dt.datetime.combine(dt.date.fromisoformat(date), due.time())
+            except ValueError:
+                raise ToolError("date must be YYYY-MM-DD", "bad_args") from None
+            if not now < due <= now + dt.timedelta(days=366):
+                raise ToolError("that time has passed, or is more than a year away", "bad_args")
+        elif due <= now:
             due += dt.timedelta(days=1)
         r = self.reg.store.add_reminder(label or "Alarm", due.timestamp(), kind="alarm")
         saved = any(x["id"] == r["id"] for x in self.reg.store.list_reminders())
-        return {"id": r["id"], "time": at, "label": label, "due_at": r["due_at"], "verified": saved,
+        return {"id": r["id"], "time": at, "label": label, "due_at": r["due_at"], "day_said": bool(date), "verified": saved,
                 "verification": "saved in the local reminder list" if saved else "the alarm was not saved"}
 
 

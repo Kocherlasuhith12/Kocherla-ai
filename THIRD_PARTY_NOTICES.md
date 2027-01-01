@@ -25,6 +25,7 @@ Licence details were checked on 2026-12-20.
 | Piper voice en_US-joe-medium | English male speech (optional) | `rhasspy/piper-voices`, OHF-Voice voice-datasets | CC0 | yes |
 | Piper voice en_US-norman-medium | English male speech (optional) | `rhasspy/piper-voices`, LibriVox recordings | Public domain | yes |
 | Silero VAD v6 | voice activity detection | `snakers4/silero-vad`, shipped inside faster-whisper | MIT | yes, with notice |
+| CED-tiny (`ced-tiny`, optional) | Sound Sense: doorbell and steam | `mispeech/ced-tiny` (trained on AudioSet), ONNX copy `k2-fsa/sherpa-onnx-ced-tiny-audio-tagging-2024-04-19`, one pinned revision | weights Apache-2.0; the ONNX copy states no licence | **no**: downloaded by the user, not bundled |
 | nomic-embed-text | RAG embeddings in Open WebUI | Nomic AI, via Ollama | Apache-2.0 | yes, with notice |
 
 **Attribution for the Telugu voices:** Piper voices "padmavathi" and "venkatesh", from the

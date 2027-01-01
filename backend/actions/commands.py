@@ -706,6 +706,10 @@ def parse_command(text: str, player_active: bool = False, player_paused: bool = 
         if m and n:
             return Intent("tool", "set_timer", {"minutes": round(n * _unit_minutes(m.group("u")), 3)})
     if re.search(ALARM_N, t, re.I) and not QUESTION.search(t):
+        from .times import moment
+
+        if (said := moment(t)) and said[2] and said[0].time().second == 0:  # "for tomorrow at 7"
+            return Intent("tool", "set_alarm", {"at": f"{said[0]:%H:%M}", "date": said[0].date().isoformat()})
         at = _alarm_time(t)
         if at:
             return Intent("tool", "set_alarm", {"at": at})

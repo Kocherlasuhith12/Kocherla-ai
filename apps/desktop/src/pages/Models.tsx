@@ -116,7 +116,9 @@ export function Models({ status, onChange }: { status: Status | null; onChange: 
                     <div>
                       <p className="font-medium">{m.id}</p>
                       <p className="text-xs text-muted">
-                        {m.kind === 'stt' ? L('Speech recognition') : L('Voice')} · {m.languages.join(', ')} · {m.size_mb} MB
+                        {[L(m.kind === 'stt' ? 'Speech recognition' : m.kind === 'sound' ? 'Everyday sounds' : 'Voice'), m.languages.join(', '), `${m.size_mb} MB`]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </p>
                     </div>
                     {m.installed ? (

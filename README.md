@@ -173,7 +173,9 @@ access**. It can:
 | ▶️ | play YouTube and Spotify (with your own free key or account), and open Gmail drafts |
 | 🌐 | answer from web search, news and weather (internet, off by default) |
 | ☀️ | give a daily briefing: a greeting, your tasks, the news and a new English word |
-| 🔔 | speak up by itself when the laptop's battery is low, and 5 minutes before a reminder (you can turn this off) |
+| 🔔 | speak up by itself when the laptop's battery is low, when the internet goes, and 5 minutes before a reminder (you can turn this off) |
+| 👂 | notice the doorbell, count the pressure cooker's whistles and watch the laptop's fan and heat (off by default, [details](docs/sound-sense.md)) |
+| 📴 | keep working without internet, with the last forecast and headlines, and say what it can't look up ([details](docs/offline.md)) |
 
 A reply says an action worked **only when the result was checked**. See [docs/actions.md](docs/actions.md).
 
@@ -365,6 +367,7 @@ backend/
   dictionary/        offline English dictionary
   learning/          word of the day, vocabulary quiz, pronunciation coach
   expenses/          spoken expenses, in rupees
+  sounds/            Sound Sense: doorbell, pressure cooker, the laptop's fan
   music/             Music Hub: local library, playlists, queue, media keys
   lan/               iPad and phone access: HTTPS listener, pairing, home certificate authority
   phone/             Android Companion: connection hub, phone commands, voice intents

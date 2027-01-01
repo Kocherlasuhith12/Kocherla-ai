@@ -43,7 +43,8 @@ Requests with a non-loopback `Host`, or a foreign `Origin`, get `403`.
 | PUT | `/api/tools/settings` | `{approved_folders?, enabled_apps?}` |
 | GET | `/api/tools/audit` | audit log |
 | GET | `/api/notes`, `/api/reminders` | local notes / reminders |
-| GET | `/api/alerts` | `{on}`: does KOCHERLA speak up by itself (low battery, 5 minutes before a reminder)? Changed with the tool `alerts_set` `{on}` |
+| GET | `/api/alerts` | `{on}`: does KOCHERLA speak up by itself (low battery, no internet, 5 minutes before a reminder)? Changed with the tool `alerts_set` `{on}` |
+| GET | `/api/sound-sense` | Sound Sense on this computer: on, listening, model installed, doorbell learned, whistles, fan, temperature, last heard. Changed with the tools `sound_…`. Not for paired devices |
 | GET/POST | `/api/tasks[?include_done=true]` | list / add `{text}`; `started_at` is set while a task is in progress |
 | PATCH/DELETE | `/api/tasks/{id}` | change `{text?, status?: "todo" \| "doing" \| "done"}` / delete |
 | GET | `/api/system` | live CPU/RAM/battery, engine memory, loaded models |

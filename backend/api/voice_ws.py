@@ -1,4 +1,4 @@
-"""WebSocket endpoint for the voice assistant."""
+"""WebSocket endpoints for the voice assistant, and for the room's sound (Sound Sense)."""
 from __future__ import annotations
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -29,3 +29,17 @@ async def voice(ws: WebSocket):
     finally:
         services.sessions.discard(session)
         await session.close()
+
+
+@router.websocket("/ws/sounds")
+async def sounds(ws: WebSocket):
+    """The microphone as it is, 16 kHz and 16 bit, from a page on this computer while Sound Sense is on (backend/sounds)."""
+    await ws.accept()
+    sense = ws.app.state.services.sounds
+    while sense.on:
+        msg = await ws.receive()
+        if msg["type"] == "websocket.disconnect":
+            return
+        if msg.get("bytes"):
+            await sense.feed(ws, msg["bytes"])
+    await ws.close()

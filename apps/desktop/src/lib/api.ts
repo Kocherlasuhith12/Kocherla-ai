@@ -76,7 +76,7 @@ export interface ModelInfo {
 
 export interface SpeechModel {
   id: string
-  kind: 'stt' | 'tts'
+  kind: 'stt' | 'tts' | 'sound'
   languages: string[]
   size_mb: number
   license: string
@@ -101,6 +101,8 @@ export interface Status {
     voices: { id: string; languages: string[]; license: string }[]
   }
   memory_enabled: boolean
+  /** the computer has an internet connection (Windows says so) */
+  internet?: boolean
   data_dir: string
 }
 
@@ -184,6 +186,9 @@ export interface ToolInfo {
   risk: string
   category: string
 }
+
+/** The page runs on the computer itself, not on a paired tablet or phone. */
+export const onThisPc = ['127.0.0.1', 'localhost'].includes(location.hostname)
 
 /** What the action engine returns for /api/tools/request and /api/tools/confirm. */
 export interface ToolResult {

@@ -71,6 +71,21 @@ _LOCAL = re.compile(r"\b(?:time|date|day is it|weather|temperature|rain|raining|
                     + _w("సమయం", "టైం", "టైమ్", "వాతావరణం", "వార్తలు", "समय", "मौसम", "ख़बर", "खबर", "ख़बरें", "खबरें"), re.I)
 
 
+# What is different tomorrow, or after the next election: the AI on this computer learned it long ago, if at all.
+_CHANGES = re.compile(
+    r"\b(?:rates?|prices?|costs?|scores?|results?|winners?|won|wins|elections?|latest|current|currently|recent|recently|today|tonight|tomorrow|now|news|headlines|"
+    r"weather|forecast|this (?:year|week|month|season)|stock|shares?|bitcoin|gold|silver|petrol|diesel|release date|released|box office|ipl|match|schedule|"
+    r"prime minister|chief minister|home minister|cm|pm|president|ceo|governor|mayor|captain|richest|20[2-9]\d|keemat|kimat|daam|dhara|khabar\w*|vaarthalu|varthalu)\b|"
+    + _w("ధర", "ధరలు", "రేటు", "రేట్", "ప్రస్తుత", "ప్రస్తుతం", "తాజా", "వార్తలు", "వాతావరణం", "ఈరోజు", "कीमत", "दाम", "दर", "रेट", "ताज़ा", "ताजा", "मौजूदा", "वर्तमान", "आज",
+         "जीता", "जीती", "नतीजे", "परिणाम", "स्कोर", "चुनाव", "प्रधानमंत्री", "मुख्यमंत्री", "राष्ट्रपति", "खबर", "खबरें", "मौसम")
+    + "|" + _stem("గెలిచ", "ఫలితా", "స్కోర్", "ఎన్నికల", "ముఖ్యమంత్రి", "ప్రధానమంత్రి", "రాష్ట్రపతి"), re.I)
+
+
+def changes_often(text: str) -> bool:
+    """A price, a score, the news, who holds an office: without the web it is not guessed."""
+    return bool(_CHANGES.search(text))
+
+
 def auto_search_query(text: str) -> str | None:
     """The search words for a question that needs current facts, or None."""
     t = text.strip()

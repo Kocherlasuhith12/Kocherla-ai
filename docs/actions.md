@@ -45,7 +45,7 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `brightness_set`, `brightness_change` | Screen brightness (built-in laptop screens; external monitors usually do not support it) | no | the new level is read back from Windows (WMI) |
 | `task_add`, `task_list`, `task_done` | Local to-do list, also shown on the **Tasks** page (add, tick off, edit, delete; numbers match "task 2 done") | no | saved in / read from the local database |
 | `task_remove` | Deletes a task | **yes** | removed from the local database |
-| `web_search` | Looks something up: Google through SerpApi (your key), then Brave Search (your key), then Wikipedia + DuckDuckGo Instant Answers. Internet, off by default | no | (data) |
+| `web_search` | Looks something up: Google through SerpApi (your key), then Brave Search (your key), then Wikipedia + DuckDuckGo Instant Answers. Without internet the local model answers and says so ([offline.md](offline.md)). Internet, off by default | no | (data) |
 | `news` | Reads the latest 5 headlines (top stories, or about a topic) in English, Telugu or Hindi, as published, with links in the chat. Google News RSS, or BBC News when Google cannot be reached. Internet, off by default | no | (data) |
 | `spotify_open` | Connected account: plays the song, artist, album, playlist or Liked Songs in the Spotify app. Not connected: opens Spotify search | no | Spotify reports that item playing (connected); Spotify or the browser is seen running (search) |
 | `shop_search` | "Order biryani on Swiggy", "blinkit lo milk kavali", "स्विगी से बिरयानी मंगाओ": opens Swiggy, Swiggy Instamart, Zomato, Blinkit or Zepto on a search for it. A named restaurant goes first ("biryani from Paradise" searches "Paradise biryani"). Used on the paired phone when it is connected, otherwise in your browser; "on my phone" / "on my laptop" choose. Zomato has no public search link, so it opens Zomato and you type the dish. **It never adds to a cart, orders or pays**: you do that in the app, and its checkout opens your UPI app (PhonePe or another) for your fingerprint or UPI PIN. Full details: [android-companion.md](android-companion.md#food-and-groceries) | no | phone: with Usage access, the store's app (or the browser) is seen in front; the search results themselves cannot be checked. Browser: the default browser is seen running |
@@ -55,7 +55,7 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `contact_save` | Saves a name and phone number on this device (also the **Contacts** page) | only when it would change a saved number | saved in the local database |
 | `set_timer`, `set_alarm` | Timers and alarms, announced by voice when due | no | saved in the local reminder list |
 | `run_routine` | Runs a routine | **yes** if any step needs it, asked once | each step is verified on its own |
-| `get_weather` | Live weather (internet, off by default) | no | (data) |
+| `get_weather` | Live weather (internet, off by default); without internet the last forecast, with its time | no | (data) |
 | `window_focus` | Brings an open app's window to the front ("switch to Chrome") | no | it is read back as the front window |
 | `window_action` | Minimise, maximise, restore, or snap to the left / right half of the screen. No app named = the window you were using (the front one, or the one behind KOCHERLA) | no | Windows reports it minimised / maximised / restored, or its position is read back |
 | `show_desktop` | Minimises every window (like Win+D), or brings them back | no | the windows are read back as minimised (or back) |
@@ -76,6 +76,11 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `word_of_day` | "Word of the day", "teach me a new word": an English word with its meaning and an example, from the offline dictionary. Rules only | no | (data) |
 | `word_progress` | "What's my quiz score", "which words did I get wrong". Rules only | no | (read-only) |
 | `alerts_set` | "Turn off alerts", "turn on alerts": whether KOCHERLA speaks up by itself. Rules only | no | the saved setting |
+| `internet_status` | "Is the internet working?", "can you work without the internet?" ([offline.md](offline.md)). Rules only | no | (data) |
+| `sound_sense` | Turns Sound Sense on or off ([sound-sense.md](sound-sense.md)). On only from this computer. Rules only, like all `sound_…` | no | it listens, or has stopped |
+| `sound_model_download` | Downloads the sound model (6 MB) | **yes** | both files have the right SHA-256 |
+| `sound_doorbell`, `sound_whistles`, `sound_heard` | Learn or forget your doorbell; count whistles; what was heard today | no | (data) |
+| `sound_fan` | Listens to the laptop's fan, learns it again, or tells the temperature | no | (data) |
 
 All schemas are available in the OpenAI / MCP function format at `GET /api/actions`.
 

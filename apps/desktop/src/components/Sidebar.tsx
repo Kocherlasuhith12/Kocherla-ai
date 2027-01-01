@@ -9,6 +9,7 @@ export function Sidebar({
   searchTalks,
   counts,
   notes,
+  listening,
   loading,
   place,
   online,
@@ -20,6 +21,7 @@ export function Sidebar({
   searchTalks: (text: string) => void
   counts: Partial<Record<Page, number>>
   notes: { text: string; page?: Page }[] // what needs attention; none: everything is ready
+  listening: boolean // the microphone is on for Sound Sense
   loading: boolean
   place: string
   online: string // the features that use the internet, for whoever wants to know; '': none, or not known yet
@@ -161,6 +163,18 @@ export function Sidebar({
                   <span className="size-2 shrink-0 rounded-full bg-fg" />
                   {L('Everything is ready')}
                 </p>
+              )}
+              {listening && (
+                <button
+                  className="ring-focus flex items-center gap-1.5 rounded text-left text-[13px] font-normal leading-snug text-muted underline-offset-2 hover:underline"
+                  title={L('The microphone is on for the doorbell and the cooker. Press to change it.')}
+                  onClick={() => pick('reminders')}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="-ml-[3px] shrink-0">
+                    <path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3" />
+                  </svg>
+                  {L('Sound Sense is listening')}
+                </button>
               )}
             </div>
           </div>

@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from ..actions import attachments
 from ..inference.base import InferenceError
 from ..multilingual.detect import detect_language
+from ..network import NET
 from ..services import Services
 from ..speech.catalog import CATALOG, catalog_status
 from ..speech.stt.whisper_stt import STTUnavailable, load_audio_file
@@ -39,7 +40,7 @@ async def status(request: Request):
         "speech": {"stt_model": s.settings.stt_model, "stt_installed": s.stt.available(s.settings.stt_model),
                    "wake_model_installed": s.stt.available(s.settings.wake_stt_model),
                    "stt_loaded": s.stt.loaded(), "voices": s.tts.installed_voices()},
-        "memory_enabled": s.memory_enabled,
+        "memory_enabled": s.memory_enabled, "internet": not NET.gone,
         "data_dir": str(s.settings.data_dir),
     }
 
@@ -142,6 +143,7 @@ async def speech_delete(request: Request, model_id: str, confirm: bool = False):
     s = svc(request)
     s.stt.unload_all()
     s.tts.unload_all()
+    s.sounds.rest()
     return {"deleted": s.downloads.delete(model_id)}
 
 
@@ -785,6 +787,12 @@ async def alerts(request: Request):
     return {"on": bool(svc(request).store.get_setting("proactive_alerts", True))}
 
 
+@router.get("/sound-sense")
+async def sound_sense(request: Request):
+    """What Sound Sense is doing and what it heard last. Changed with the tools sound_* (backend/sounds/tools.py)."""
+    return svc(request).sounds.status()
+
+
 @router.get("/reminders")
 async def reminders(request: Request):
     return svc(request).store.list_reminders(include_fired=True)
@@ -834,5 +842,6 @@ async def erase(request: Request, confirm: str = ""):
     if confirm != "ERASE":
         raise HTTPException(400, "send ?confirm=ERASE to delete all local conversations, memories, notes and logs")
     svc(request).store.erase_all()
+    svc(request).sounds.erased()
     svc(request).security.forget_events()
     return {"erased": True}

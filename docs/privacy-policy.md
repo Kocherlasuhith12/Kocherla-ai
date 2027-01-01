@@ -17,6 +17,8 @@ leave your computer.
 | Expenses you tell it | on your computer | Yes, until you delete them |
 | English words: which ones it told or asked you, and whether you were right | on your computer | Yes. What you say in the quiz or the pronunciation exercise is kept as text in the conversation history, never as sound |
 | Battery level and the time of your reminders, for its alerts | on your computer | **No** |
+| Sounds in the room, for Sound Sense (off by default) | in memory on your computer, the last ten seconds | **No sound.** Kept are the times at which the doorbell or the cooker was heard (the last 500), a fingerprint of your doorbell, and three numbers for each look at the laptop's fan |
+| The last weather forecast (five cities) and headlines, for when there is no internet | on your computer | Yes, until you erase your data |
 | Actions performed (open app, move file, …) | on your computer | Yes, in the local audit log |
 | Security events: refused connections (home-network address, kind of device), pairing history | on your computer | Yes, the last 1,000 events |
 | Names of programs that used the camera or microphone | on your computer, from Windows' own list | Only if you turn this on (Security page, off by default) |
@@ -36,12 +38,14 @@ All of this is stored in `%LOCALAPPDATA%\KocherlaAI\data` on your computer.
   text on your computer, may be answered, and is kept in your conversations, until you say "take rest"
   or turn the microphone off. It waits for its name again while the computer plays sound and during
   a phone call.
+- **Sound Sense**, if you turn it on, keeps the microphone open as long as KOCHERLA is open. Sounds are compared on your
+  computer and discarded; speech in them is not turned into text. "Sound Sense is listening" stands in the menu meanwhile.
 - **No sharing or sale** of any data.
 
 ## When the internet is used
 
 The internet is used only when **you** start a download:
-- speech models from Hugging Face;
+- speech models, and the sound model of Sound Sense, from Hugging Face;
 - LLMs through Ollama.
 
 These requests contain only the name of the file being downloaded. Downloads are checked

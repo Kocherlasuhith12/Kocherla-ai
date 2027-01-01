@@ -96,6 +96,10 @@ def explicit_language_request(text: str) -> str | None:
     return None
 
 
+# Romanised Hindi words (थे, मैं) that English has too. Alone they say nothing: "search the web for the best phone".
+ALSO_ENGLISH = {"the", "main"}
+
+
 def detect_language(text: str, previous: str | None = None) -> LanguageResult:
     counts = _script_counts(text)
     explicit = explicit_language_request(text)
@@ -109,6 +113,8 @@ def detect_language(text: str, previous: str | None = None) -> LanguageResult:
 
     te_score = sum(suffix_score(w, TE_WORDS, TE_SUFFIXES) for w in words)
     hi_score = sum(suffix_score(w, HI_WORDS, HI_SUFFIXES) for w in words)
+    if hi_score == sum(HI_WORDS[w] for w in words if w in ALSO_ENGLISH):
+        hi_score = 0
     en_score = sum(1 for w in words if w in EN_WORDS)
     scores = {**counts, "te_lex": te_score, "hi_lex": hi_score, "en_lex": en_score}
 

@@ -202,7 +202,7 @@ function useWeather(clock: Date, answering: boolean) {
       if (r.status === 'needs_confirmation') {
         asked.current = r.action_id ?? null
         setState('ask')
-      } else if (r.status === 'ok' && r.result) {
+      } else if (r.status === 'ok' && r.result && !('saved_at' in r.result)) { // not the saved forecast: this line is the weather now
         lastWeather = { at: Date.now() / 1000, w: r.result as unknown as WeatherNow }
         setSeen(lastWeather)
         setState('ready')

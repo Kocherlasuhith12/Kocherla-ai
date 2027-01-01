@@ -176,15 +176,32 @@ You choose the apps KOCHERLA may open and close in Tools & Permissions.
 | "what are my notes" | Reads your notes |
 | "remember that my sister lives in Pune" | Remembers it for later answers |
 
-For reminders, say how long from now ("in 20 minutes"). Some clock times are misheard: "tomorrow at
-9 am" is set for today, and "six thirty" as 6:00.
+A reminder needs a time: "in 20 minutes", "at half past seven", "tomorrow at 9 am", "on Monday at 10 am" or "on 5 January at
+4 pm". Alarms take a day too: "set an alarm for tomorrow at 7 am".
 
-KOCHERLA also speaks up by itself: 5 minutes before a reminder, and when the laptop's battery is at 15 and at 7
-percent.
+KOCHERLA also speaks up by itself: 5 minutes before a reminder, when the laptop's battery is at 15 and at 7
+percent, and when the internet goes or comes back.
 
 | Say | What happens |
 |---|---|
 | "turn off alerts", "turn on alerts" | Ends that, or starts it again. Also a switch on the Reminders & Alarms page |
+
+## Sounds at home
+
+Off until you turn it on. KOCHERLA then listens as long as it is open; nothing is recorded. See [sound-sense.md](sound-sense.md).
+
+| Say | What happens |
+|---|---|
+| "turn on sound sense", "turn off sound sense" | It listens for the doorbell, the pressure cooker and the laptop's fan, or stops. The first time it **asks** before it downloads its 6 MB model |
+| "learn my doorbell" | Ring it twice; then it knows yours |
+| "forget my doorbell" | Forgets it |
+| "did the doorbell ring?" | Today's times |
+| "tell me after 3 whistles" | Counts the cooker's whistles and tells you at the third |
+| "how many whistles?", "count the whistles" | The number so far; starts again at zero |
+| "check the laptop's fan" | Listens to it for ten quiet seconds (experimental) |
+| "how hot is the laptop?" | The laptop's temperature |
+
+Also "డోర్‌బెల్ మోగిందా?", "మూడు విజిల్స్ తర్వాత చెప్పు", "दरवाज़े की घंटी बजी क्या?".
 
 ## Expenses
 
@@ -202,6 +219,13 @@ In rupees, and only on this computer. Also in Telugu and Hindi: "పెట్ర
 | "delete the last expense", "remove the lunch expense" | Deletes it. **Asks first** |
 
 ## Information
+
+Without internet KOCHERLA keeps working, and says what it can't look up: see [offline.md](offline.md).
+
+| Say | What happens |
+|---|---|
+| "is the internet working?" | Yes, no, or "sign in to this network first" |
+| "can you work without the internet?" | What works without it, and what does not |
 
 Weather, news and web search use the internet. They are off until you turn them on in Tools &
 Permissions.

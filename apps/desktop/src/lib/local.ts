@@ -3,12 +3,12 @@ import { api, ApiError, CHANGED } from './api'
 
 /**
  * KOCHERLA's own data for a page: read again every `ms`, when the window is looked at, and right after
- * this page changed something. `denied`: a paired device without the permission for it.
+ * this page changed something. `denied`: a paired device without the permission for it (or no `path`).
  */
 export function useLocal<T>(path: string, ms: number) {
   const [data, setData] = useState<T | null>(null)
   const [err, setErr] = useState<string | null>(null)
-  const [denied, setDenied] = useState(false)
+  const [denied, setDenied] = useState(!path)
   const newest = useRef(0) // an answer that arrives after a newer one is dropped
 
   const load = useCallback(async () => {

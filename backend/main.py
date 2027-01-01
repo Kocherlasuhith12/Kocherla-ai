@@ -24,15 +24,13 @@ from .api import music as music_api
 from .api import lan_api, openai_api, phone_api, rest, security_api, spotify_api, tool_server, voice_ws
 from .config import get_settings
 from .lan.server import LanServer
-from .monitoring.alerts import Alerts
-from .multilingual.detect import detect_language
+from .monitoring.alerts import Alerts, DueReminders
 from .phone.announce import CallAnnouncer
-from .phone.notes import NoteReader
+from .phone.notes import NoteReader, quiet_window
 from .security.guard import LocalGuard
 from .security.phrases import event_text
 from .services import build_services
 from .voice.session import voice_instructions
-from .voice.templates import say
 
 log = logging.getLogger("kocherla")
 if not log.handlers:
@@ -62,14 +60,11 @@ NO_CACHE = {"Cache-Control": "no-cache"}
 
 async def _reminder_loop(app: FastAPI) -> None:
     s = app.state.services
+    due = DueReminders(s)
     while True:
         await asyncio.sleep(2)  # timers need to fire close to on time
         try:
-            for r in s.store.due_reminders():
-                lang = detect_language(r["text"]).language
-                text = say("reminder_due", lang, text=r["text"])
-                for sess in list(s.sessions):
-                    await sess.speak_notification(text, lang)
+            await due.check()
         except Exception as e:  # noqa: BLE001
             s.monitor.record_error("reminders", str(e))
 
@@ -148,9 +143,10 @@ async def _security_loop(app: FastAPI) -> None:
 def _speak_alerts(services, loop: asyncio.AbstractEventLoop) -> None:
     """Security alerts are said aloud too, on this computer, once the owner turns that on."""
     async def tell(text: str) -> None:
+        one = quiet_window(services.sessions, urgent=True)  # shown in every window, said in one
         for sess in list(services.sessions):
             if sess.device is None:
-                await sess.speak_notification(text, "en")
+                await sess.speak_notification(text, "en", aloud=sess is one)
 
     def on_alert(event: dict) -> None:  # called from any thread
         if services.security.policies()["speak_alerts"]:
@@ -191,6 +187,7 @@ async def lifespan(app: FastAPI):
     if services.phone is not None:  # "Amma is calling your phone"
         services.phone.on_call = CallAnnouncer(services).on_call
         services.phone.on_note = NoteReader(services).on_note  # "New notification. Ravi on WhatsApp: ..."
+    services.sounds.bind(services, services.security.loop)
     tasks = [asyncio.create_task(_reminder_loop(app)), asyncio.create_task(_idle_unload_loop(app)),
              asyncio.create_task(_security_loop(app))]
     app.state.llama = None
@@ -234,6 +231,7 @@ async def lifespan(app: FastAPI):
     if not os.environ.get("PYTEST_CURRENT_TEST"):
         tasks.append(asyncio.create_task(_lan_follow_loop(app)))
         tasks.append(asyncio.create_task(Alerts(services).run()))  # "Battery at 15 percent", "Your reminder is in 5 minutes"
+        tasks.append(asyncio.create_task(services.sounds.run()))  # the laptop's temperature, and questions that run out
     yield
     await app.state.lan.stop()
     if cpp is not None:

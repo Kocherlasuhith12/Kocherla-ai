@@ -73,10 +73,12 @@ def parse_intent(text: str) -> Intent | None:
     from ..actions.shopping import shop_intent
     from ..expenses import expense_intent
     from ..monitoring.alerts import alert_intent
+    from ..network import network_intent
     from ..phone.intents import phone_intent
+    from ..sounds.tools import sound_intent
 
     # "spent 300 on Swiggy", "how much did I spend this week": before the store's own commands
-    if it := expense_intent(text) or alert_intent(text):
+    if it := expense_intent(text) or alert_intent(text) or sound_intent(text) or network_intent(text):
         return it
     # "order biryani on swiggy": a store's search, before "search X" becomes a web search
     if not t.lower().startswith("type ") and (it := shop_intent(text)):

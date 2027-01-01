@@ -208,12 +208,16 @@ in the overlay or the main window:
   says it aloud, and every other page shows an alert with a short chime. KOCHERLA must be
   open in the browser for this: it cannot wake a sleeping computer.
 - **Speak up by itself**, at the top of that page: KOCHERLA says *"Battery at 15 percent, please plug in"* (and once more at 7
-  percent), and *"Your reminder is in 5 minutes"* for a reminder you set at least 10 minutes ahead. It waits until you
-  have finished talking. Turn it off there, or say *"turn off alerts"*.
+  percent), and *"Your reminder is in 5 minutes"* for a reminder you set at least 10 minutes ahead. It also says when the
+  internet is gone or back, if you use something that needs it. It waits until you have finished talking. Turn it off there, or say *"turn off alerts"*.
+- **Sound Sense**, on the same page: KOCHERLA listens for the doorbell, the pressure cooker's whistles and the laptop's fan, and
+  warns when the laptop gets too hot. It is off until you turn it on, and then listens as long as KOCHERLA is open: "Sound
+  Sense is listening" stands at the bottom of the menu. Nothing is recorded. **Teach it your doorbell** (ring it twice): without
+  that it misses about two of three. The fan is experimental. See [sound-sense.md](sound-sense.md).
 - **Notes** shows the notes saved by *"take a note: …"* and lets you write, edit, search and
   delete them (**Ctrl+S** saves). Notes, reminders, alarms and timers by voice work in
   English, Telugu and Hindi, in the script or romanised. A reminder needs a time ("in 10
-  minutes", "at 6 pm"): without one, nothing is set and the assistant answers in conversation.
+  minutes", "at 6 pm", "tomorrow at 9 am", "on Monday at 10"): without one, nothing is set and the assistant answers in conversation.
 - **Routines** lists Good Morning, Good Night, Coding Mode, Study Mode and Entertainment
   Mode. You can switch each on or off, run it now, edit its phrases and steps, create your
   own, or reset to the built-in ones. Edits are checked when you save. **Run now** runs the

@@ -5,7 +5,7 @@ import type { EmailDraft } from '../components/EmailCard'
 import { api, CHANGED, type AttachedFile, type ModelInfo, type Status } from './api'
 import { playWakeChime, preloadWakeSound } from './chime'
 import { useT } from './i18n'
-import { VoiceClient, type VoiceEvent, type VoiceState } from './voice'
+import { inApp, VoiceClient, type VoiceEvent, type VoiceState } from './voice'
 
 // Load the user's own wake sound (if any) before the first "Hey Kocherla".
 preloadWakeSound()
@@ -186,7 +186,8 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
   )
 
   useEffect(() => {
-    const c = new VoiceClient({ onEvent, onLevel: (v) => showLevel.current && setLevel(v), onMicChange: setMicOn })
+    // Sound Sense listens in the overlay's window, which is always there; in a browser it listens here
+    const c = new VoiceClient({ onEvent, onLevel: (v) => showLevel.current && setLevel(v), onMicChange: setMicOn, hearsRoom: !inApp })
     client.current = c
     api.get<ModelInfo[]>('/api/models').then((ms) => setModels(ms.filter((m) => !m.id.includes('embed')))).catch(() => {})
     return () => c.close()

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { api, type Reminder, type Status, type Task } from './lib/api'
+import { api, onThisPc, type Reminder, type Status, type Task } from './lib/api'
 import { useAssistant } from './lib/assistant'
 import { LOOK_KEY, savedLook, type GlassLevel } from './lib/glass'
 import { CHOICE_KEY, choiceFor, inForce, moved, nextChange, partNow, savedChoice, settingOf, themeOf, type Choice, type DayPart } from './lib/daytime'
@@ -118,6 +118,8 @@ export default function App() {
   const music = useLocal<NonNullable<Parameters<typeof onlineParts>[1]>>('/api/music/settings', 60000)
   const spotify = useLocal<NonNullable<Parameters<typeof onlineParts>[2]>>('/api/spotify/status', 60000)
 
+  const sense = useLocal<{ hearing: boolean }>(onThisPc ? '/api/sound-sense' : '', 5000)
+
   // The menu shows what needs attention.
   const alerts = security?.unseen.length ?? 0
   const notes: { text: string; page?: Page }[] = []
@@ -125,6 +127,7 @@ export default function App() {
   else if (status) {
     if (!engineUp) notes.push({ text: L('Inference engine offline'), page: 'engines' })
     if (!status.speech.stt_installed) notes.push({ text: L('Speech model missing'), page: 'models' })
+    if (status.internet === false) notes.push({ text: L('No internet. KOCHERLA keeps working.') })
   }
   if (security?.stopped) notes.push({ text: L('Automation is stopped'), page: 'security' })
   else if (alerts) notes.push({ text: L('New security alerts: {n}', { n: alerts }), page: 'security' })
@@ -144,6 +147,7 @@ export default function App() {
         }}
         counts={counts}
         notes={notes}
+        listening={!offline && !!sense.data?.hearing}
         loading={!status && !offline}
         place={placeText(securityHere)}
         online={securityHere ? (onlineParts(tools.data, music.data, spotify.data) ?? []).map((x) => L(x)).join(', ') : ''}

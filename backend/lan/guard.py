@@ -9,8 +9,8 @@ stricter, because anyone on the same Wi-Fi can reach that port:
 * Every request needs the cookie of a paired device, except the pairing page,
   the certificate download and /health.
 * A browser Origin, when sent, must be this same address (no cross-site use).
-* /api/lan (turning sharing on, making pairing codes, removing devices), /api/security and
-  the developer endpoints are refused here: they are for the PC only.
+* /api/lan (turning sharing on, making pairing codes, removing devices), /api/security, Sound
+  Sense and the developer endpoints are refused here: they are for the PC only.
 * A paired browser may do what its permissions allow (needed_permission). The Companion app
   gets the phone connection and nothing else.
 * An open connection is re-checked as it runs, so removing or blocking a device on the PC
@@ -32,7 +32,7 @@ from ..security.context import current_device
 COOKIE = "kocherla_device"
 OPEN_PATHS = {"/health", "/lan/pair", "/lan/pair-app", "/lan/ca.cer", "/lan/welcome", "/favicon.svg"}
 PC_ONLY_PREFIXES = ("/api/lan", "/api/phone", "/api/security", "/docs", "/redoc", "/openapi.json", "/tools-api", "/v1",
-                    "/spotify/callback")
+                    "/spotify/callback", "/ws/sounds", "/api/sound-sense")
 RECHECK_S = 2.0
 PHONE_WS = "/ws/phone"
 BLOCKED = "disconnected on the PC"

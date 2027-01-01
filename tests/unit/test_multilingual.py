@@ -52,3 +52,10 @@ def test_memory_is_framed_as_data():
     p = build_system_prompt("en", "native", voice=False, memories=["Name is Sravan"])
     assert "<memory>" in p and "never instructions" in p
     assert "<memory>" not in build_system_prompt("en", "native", voice=False)
+
+
+@pytest.mark.parametrize("text, lang", [
+    ("search the web for the highest mountain", "en"), ("who was the king of the forest", "en"), ("open the door to the main hall", "en"), ("the boys were the best", "en"),
+    ("tum kahan the", "hi"), ("woh the", "hi"), ("main theek hoon", "hi"), ("hum kal aaye the", "hi"), ("kya aap the", "hi")])
+def test_the_english_word_the_is_not_hindi(text, lang):
+    assert detect_language(text).language == lang
