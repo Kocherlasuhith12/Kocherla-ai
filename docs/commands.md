@@ -186,6 +186,38 @@ Permissions.
 | "what's the news today", "cricket news" | News headlines |
 | "search the web for Chandrayaan 3" | Web search |
 
+## English dictionary (offline)
+
+Install it once with `python scripts/download_dictionary.py` (about 17 MB to download). It has about
+450,000 English words and 120,000 meanings, from Open English WordNet. Answers are in English. A word it
+does not have, such as an acronym or slang, is answered by the AI model as before.
+
+| Say | What happens |
+|---|---|
+| "what does serendipity mean", "define resilience", "meaning of ubiquitous" | The meaning, with an example |
+| "serendipity ante enti", "resilience ka matlab kya hai", "serendipity అంటే ఏమిటి" | The same, asked in Telugu or Hindi |
+| "synonyms for happy", "another word for big" | Words that mean the same |
+| "opposite of hot" | The opposite word |
+| "spell necessary", "how do you spell rhythm" | Spells it letter by letter, or the closest real word |
+| "is irregardless a word" | Yes or no, with "did you mean" |
+
+## Greetings and small talk
+
+When all you say is a greeting, KOCHERLA answers at once, in your language, without waiting for the AI
+model. Anything more, like "hi, open Notepad", is a command as usual.
+
+| Say | What happens |
+|---|---|
+| "hi", "hello", "namaste", "namaskaram" | A greeting back, sometimes for the time of day |
+| "how are you", "what's up", "ela unnav", "kaise ho" | It says how it is and asks back |
+| "thank you", "shukriya", "ధన్యవాదాలు" | "You're welcome!" |
+| "bye", "see you later", "phir milenge" | A goodbye. It stays awake: say "take rest" for that |
+| "I'm back", "good job", "sorry", "who are you", "nice to meet you" | A short reply |
+| "happy new year", "happy Diwali", "Eid Mubarak", "సంక్రాంతి శుభాకాంక్షలు" | Wishes you back |
+
+On New Year's Day, Republic Day, Independence Day and Christmas, the first greeting of the day
+also wishes you.
+
 ## Routines
 
 | Say | What happens |

@@ -5,7 +5,9 @@ Order:
    security commands: "stop all automations", "disconnect this device" (backend/security/intents.py).
 1. Core intents (backend/voice/intents.py): stop, yes/no, remember, notes, reminders, time,
    weather, calculator, open app.
-2. Routine triggers ("good morning", "coding mode on", "స్టడీ మోడ్ ఆన్ చేయి").
+2. Routine triggers ("good morning", "coding mode on", "స్టడీ మోడ్ ఆన్ చేయి"). Then small talk: an utterance
+   that is only greetings ("hi", "how are you", "thank you", "bye", "happy Diwali") gets a fixed reply
+   (backend/voice/greetings.py).
 3. Device command rules (backend/actions/commands.py).
 4. Multi-step commands joined by "and / then / aur / ఆ తర్వాత": every part must match a rule.
 5. Optional local-LLM classifier, for short command-like texts that no rule matched. It uses the
@@ -24,6 +26,7 @@ import httpx
 
 from ..phone.intents import active_call_intent, call_command, phone_intent, ringing_intent
 from ..security.intents import security_intent
+from ..voice.greetings import small_talk_intent
 from ..voice.intents import Intent, parse_intent
 from .commands import QUESTION, parse_command
 from .routines import match_routine
@@ -110,6 +113,8 @@ def route_rules(text: str, ctx: RouteContext) -> Intent | None:
         r = match_routine(text, ctx.routines)
         if r is not None:
             return Intent("tool", "run_routine", {"routine": r["id"]})
+        if talk := small_talk_intent(text):
+            return talk  # "hi", "thank you", "bye": answered at once, without the local model
         it = parse_command(text, ctx.player_active, ctx.player_paused)
     multi = _multi(text, ctx)
     # Prefer the multi-step reading when it includes a non-search step:

@@ -50,7 +50,7 @@ from ..phone.notes import notes_answer, screen_answer
 from ..speech.tts.piper_tts import TTSUnavailable, script_language, trim_silence
 from ..speech.vad import FRAME, SR, EndpointConfig, Endpointer, StreamingVAD, pcm16_to_float
 from ..speech.wakeword import WAKE_PROMPT, match_wake
-from .greetings import greeting
+from .greetings import greeting, small_talk_reply
 from .hearing import clean_transcript, ends_joined, fix_mishearings, is_noise_phrase, looks_unfinished
 from .app_commands import quit_command, rest_command
 from .echo import is_echo
@@ -1079,6 +1079,9 @@ class VoiceSession:
         if wa and time.monotonic() < wa["until"] and (intent is None or how == "llm"):
             intent, how = Intent("tool", "whatsapp_send", {"contact": wa["contact"], "message": text}), "wa_followup"
         turn.metrics["router"] = how
+        if intent is not None and intent.kind == "smalltalk":
+            await self._reply_fixed(small_talk_reply(intent.args["kind"], lang, intent.args.get("x", "")), lang, turn, text)
+            return True
         if how == "llm" and self.s.llm_router:
             turn.metrics["router_s"] = self.s.llm_router.last.get("latency_s")
             try:
@@ -1172,6 +1175,8 @@ class VoiceSession:
             # English, or no result in the user's script: the local model summarises in the reply language
             await self._llm_reply(asked, lang, getattr(self, "style", "native"), turn, search=res["result"])
             return True
+        if intent.tool == "word_lookup" and res["status"] == "ok":
+            lang = "en"  # the dictionary's meanings are English text: an English voice reads them
         await self._reply_fixed(self._tool_phrase(intent.tool, res, lang), lang, turn, text)
         return True
 

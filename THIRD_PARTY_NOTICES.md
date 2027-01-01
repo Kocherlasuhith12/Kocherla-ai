@@ -40,6 +40,17 @@ added on 2026-12-29 as an optional male voice, converted the same way as the fem
 evaluation-only Python environment (`coqui-tts` MPL-2.0, `torch` BSD-3-Clause, `transformers`
 Apache-2.0) is not a runtime dependency.
 
+## Dictionary data (downloaded by the user, not bundled)
+
+| Data | Used for | Source | Licence | Redistribution |
+|---|---|---|---|---|
+| Open English WordNet 2024 | word meanings, examples, synonyms, opposites | github.com/globalwordnet/english-wordnet, release `2024-edition` (SHA-256 pinned in `backend/dictionary/build.py`) | CC BY 4.0 | yes, **with attribution** |
+| english-words `words_alpha.txt` | the full English word list ("is X a word?", spelling) | github.com/dwyl/english-words, commit `20f5cc9` | Unlicense (public domain) | yes |
+
+**Attribution for the dictionary:** word meanings from Open English WordNet (2024 edition), by John P.
+McCrae and the Open English WordNet contributors, based on Princeton WordNet 3.0. Licensed under CC BY 4.0.
+KOCHERLA converts it to a local SQLite file and does not change the meanings.
+
 ## Online services (optional, off by default)
 
 | Service | Used for | Terms |

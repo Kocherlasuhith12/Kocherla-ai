@@ -112,6 +112,11 @@ def parse_intent(text: str) -> Intent | None:
     # a WhatsApp message can contain any words ("... is the shop open?", "what time is it"): first
     if it := whatsapp_intent(text):
         return it
+    from ..dictionary import word_intent
+
+    # "what does serendipity mean", "spell necessary", "synonyms for happy": the offline English dictionary
+    if not t.lower().startswith("type ") and (it := word_intent(t)):
+        return it
     if m := CALC.match(t):
         expr = m.group("expr").replace("x", "*")
         if re.search(r"\d\s*[-+*/×÷^%]\s*\d", expr):

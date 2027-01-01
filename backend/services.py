@@ -156,6 +156,9 @@ def build_services(settings: Settings) -> Services:
     phone = PhoneHub(store)
     register_phone_actions(tools, phone)
     register_shop_actions(tools, phone)
+    from .dictionary import register_dictionary_actions
+
+    register_dictionary_actions(tools, settings.data_dir)  # offline English dictionary, once downloaded
     from .tools import online
 
     music = MusicHub(store, media, index, lambda: online._client(), download_default,

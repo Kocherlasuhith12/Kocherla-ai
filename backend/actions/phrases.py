@@ -388,6 +388,10 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         from ..phone.phrases import phone_phrase
 
         return phone_phrase(tool, res, lang)
+    if tool == "word_lookup" and res.get("status") == "ok":
+        from ..dictionary import word_phrase
+
+        return word_phrase(res, lang)
     if tool == "shop_search":
         from .shopping import shop_phrase
 
