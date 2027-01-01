@@ -26,8 +26,13 @@ All of this is stored in `%LOCALAPPDATA%\KocherlaAI\data` on your computer.
   fallback to a cloud AI service.
 - **No account, analytics, telemetry or advertising.**
 - **No background listening.** The microphone is used only after you press *Start assistant*,
-  and a "Microphone on" indicator is shown the whole time. Until the wake phrase is heard,
-  short sounds are checked locally and then discarded.
+  and a "Microphone on" indicator is shown the whole time, or while "Listen for Hey Kocherla in the
+  background" is on (off by default; the pill at the top of the screen shows it). Until the wake
+  phrase is heard, short sounds are checked locally and then discarded.
+- **After you call it by name**, KOCHERLA stays awake. What is said near the microphone is then turned into
+  text on your computer, may be answered, and is kept in your conversations, until you say "take rest"
+  or turn the microphone off. It waits for its name again while the computer plays sound and during
+  a phone call.
 - **No sharing or sale** of any data.
 
 ## When the internet is used
@@ -106,7 +111,16 @@ phone sends its battery, network and screen state, the names of its installed ap
 of each command. If you allow "Say who is calling" in the app (Android calls this permission "Call
 logs"), it also sends the number of a call that is ringing. Your computer keeps that number in memory
 only while the phone rings, and does not write it to the audit log. The app does not read your call
-history, contacts, messages or what is on the phone's screen. A number you ask KOCHERLA to call or
+history or contacts.
+
+Two more things happen only if you allow them in Android's settings. **Notifications:** the phone sends new ones
+while reading them aloud is on, and those in its notification shade when you ask. **The phone's screen:** it
+sends the text of the open app, once, when you ask. One-time codes it recognises are blanked out on the phone, and password
+fields are skipped. Your computer shows and speaks these texts and does not save them; the audit log holds
+only how many there were, and the AI model never gets them. They are not read out on paired devices. Anyone near your
+computer can hear or see them: say "stop reading my notifications" to end that.
+
+A number you ask KOCHERLA to call or
 dial is recorded in the local audit log.
 
 **Live weather (optional, off by default).** If you turn on "Live weather" in Tools &

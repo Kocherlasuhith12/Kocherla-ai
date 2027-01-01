@@ -266,6 +266,10 @@ T: dict[str, dict[str, str]] = {
                  "hi": "ठीक है, अब से हिंदी में बात करेंगे।"},
     "app_quit": {"en": "Goodbye! Closing KOCHERLA.", "te": "సరే, బై! KOCHERLA ని మూసేస్తున్నాను.",
                  "hi": "ठीक है, अलविदा! KOCHERLA बंद हो रहा है।"},
+    # without the name: the microphone may still hear it, and would wake it again
+    "rest": {"en": "Okay, I'll rest now. Call me when you need me.",
+             "te": "సరే, విశ్రాంతి తీసుకుంటాను. అవసరమైతే నన్ను పిలవండి.",
+             "hi": "ठीक है, अब आराम। ज़रूरत हो तो मुझे बुला लीजिए।"},
     "lang_auto": {"en": "Okay, I'll follow the language you speak.",
                   "te": "సరే, మీరు ఏ భాషలో మాట్లాడితే ఆ భాషలోనే మాట్లాడతాను.",
                   "hi": "ठीक है, आप जिस भाषा में बोलेंगे, उसी में बात करेंगे।"},

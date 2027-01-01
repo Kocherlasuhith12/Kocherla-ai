@@ -57,8 +57,8 @@ APIs and no account.** Your conversations and memories stay on the machine.
 
 ### 🎙️ Talk to it
 Say ***"Hey Kocherla"***, or hold <kbd>Space</kbd>, then speak. It listens, thinks and answers
-aloud in the language you used. Talk over it to interrupt. After it answers, it keeps listening
-for a follow-up for **8 seconds**.
+aloud in the language you used. Talk over it to interrupt. Called by name, it **stays awake**: keep
+talking without the name until you say ***"take rest"***.
 
 </td>
 <td width="50%" valign="top">
@@ -115,7 +115,7 @@ devices you pair can connect, and it is **off by default**. See [docs/ipad.md](d
 
 ### 🤖 Control your Android phone <sub>(experimental)</sub>
 With the **KOCHERLA Companion** app, say *"unlock my phone"*, *"open YouTube on my phone"*,
-*"call Amma"*, *"answer the call"*, *"turn on the flashlight"* or *"order biryani on Swiggy"*, in any
+*"call Amma"*, *"what are my notifications?"*, *"turn on the flashlight"* or *"order biryani on Swiggy"*, in any
 of the three languages.
 [More below ↓](#android-companion)
 
@@ -192,6 +192,9 @@ See [docs/music-hub.md](docs/music-hub.md).
 - *"Pause the music on my phone"*, *"turn on the flashlight"*, *"set an alarm for 6:30 am on my
   phone"* and *"set a 10 minute timer on my phone"* work too (checked on one real phone; answering
   calls and saying who is calling have not been yet).
+- New notifications are read to you as they come, if you allow it on the phone. *"What are the recent
+  notifications?"* and *"what's on my mobile screen?"* read them, or the open app's text, when you ask. One-time codes
+  are hidden, and nothing that is read is saved (checked on one real phone with a sample message).
 - Calls always ask first (*"Shall I call Amma on your phone?"*), and go only to a contact saved in
   KOCHERLA or a number you say. The app does not read your phone's contacts or call history.
 - *"Order biryani on Swiggy"*, *"blinkit lo milk kavali"* or *"zepto se doodh mangao"* opens

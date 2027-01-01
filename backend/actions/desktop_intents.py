@@ -100,7 +100,6 @@ RESTART = [_rx(rf"(?:restart|reboot)\s+{PC}{_LATER}"), _rx(rf"reboot{_LATER}"),
            _rx(rf"{PC}{_ACC}(?:restart|reboot|రీస్టార్ట్)\s*{_TE_DO}"),
            _rx(rf"{PC}{_ACC}(?:restart|reboot|रीस्टार्ट|री-स्टार्ट)\s*{_HI_DO}")]
 SLEEP = [_rx(rf"(?:put\s+)?{PC}\s+(?:to\s+|in\s+|into\s+)?sleep(?:\s+mode)?"), _rx(rf"sleep\s+{PC}"),
-         _rx(r"(?:turn on\s+)?sleep mode(?:\s+on)?"),
          _rx(rf"{PC}{_ACC}(?:sleep|స్లీప్)\s*(?:mode\s*|మోడ్\s*)?(?:lo\s+|లో\s+)?(?:pettu|పెట్టు|{_TE_DO})"),
          _rx(rf"{PC}{_ACC}(?:sleep|स्लीप)\s*(?:mode\s*|मोड\s*)?(?:me\s+|mein\s+|में\s+)?(?:daalo|डालो|{_HI_DO})")]
 _POWER_N = r"(?:shut\s*down|restart|reboot|sleep|షట్‌?\s*డౌన్|రీస్టార్ట్|స్లీప్|शट\s*डाउन|रीस्टार्ट|स्लीप)"

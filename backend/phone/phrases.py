@@ -10,6 +10,56 @@ P = {
     "phone_needs_update": ("Update the KOCHERLA Companion app on your phone, then try again.",
                            "మీ ఫోన్‌లో KOCHERLA Companion యాప్‌ని అప్‌డేట్ చేసి మళ్ళీ ప్రయత్నించండి.",
                            "फ़ोन पर KOCHERLA Companion ऐप अपडेट करके फिर कोशिश करें।"),
+    # notifications and the screen (notes.py)
+    "phone_needs_notifications": ("First allow 'Read notifications' in the KOCHERLA Companion app on your phone.",
+                                  "ముందు మీ ఫోన్‌లో KOCHERLA Companion యాప్‌లో 'Read notifications' అనుమతి ఇవ్వండి.",
+                                  "पहले फ़ोन पर KOCHERLA Companion ऐप में 'Read notifications' की अनुमति दें।"),
+    "phone_needs_screen": ("First allow 'Read the screen when you ask' in the KOCHERLA Companion app on your phone.",
+                           "ముందు మీ ఫోన్‌లో KOCHERLA Companion యాప్‌లో 'Read the screen when you ask' అనుమతి ఇవ్వండి.",
+                           "पहले फ़ोन पर KOCHERLA Companion ऐप में 'Read the screen when you ask' की अनुमति दें।"),
+    "notes_on": ("I'll read your phone's notifications to you as they come.",
+                 "మీ ఫోన్‌కి నోటిఫికేషన్లు వచ్చినప్పుడు చదివి వినిపిస్తాను.",
+                 "आपके फ़ोन पर सूचनाएँ आते ही पढ़कर सुनाऊँगा।"),
+    "notes_off": ("I won't read new notifications any more. You can still ask me what they are.",
+                  "ఇకపై కొత్త నోటిఫికేషన్లు చదవను. కావాలంటే ఏమున్నాయో అడగండి.",
+                  "अब नई सूचनाएँ नहीं पढ़ूँगा। आप फिर भी पूछ सकते हैं कि क्या आया है।"),
+    "note_new": ("New notification.", "కొత్త నోటిఫికేషన్ వచ్చింది.", "नई सूचना आई है।"),
+    "notes_new": ("{n} new notifications.", "{n} కొత్త నోటిఫికేషన్లు వచ్చాయి.", "{n} नई सूचनाएँ आई हैं।"),
+    "note_latest": ("Your latest notification.", "మీకు వచ్చిన చివరి నోటిఫికేషన్.", "आपकी सबसे नई सूचना।"),
+    "notes_one": ("You have one notification.", "మీకు ఒక నోటిఫికేషన్ ఉంది.", "आपके पास एक सूचना है।"),
+    "notes_count": ("You have {n} notifications.", "మీకు {n} నోటిఫికేషన్లు ఉన్నాయి.", "आपके पास {n} सूचनाएँ हैं।"),
+    "notes_none": ("There are no notifications on your phone.", "మీ ఫోన్‌లో నోటిఫికేషన్లు ఏమీ లేవు.",
+                   "आपके फ़ोन पर कोई सूचना नहीं है।"),
+    "notes_none_app": ("There are no notifications from {app} on your phone.", "మీ ఫోన్‌లో {app} నుండి నోటిఫికేషన్లు ఏమీ లేవు.",
+                       "आपके फ़ोन पर {app} की कोई सूचना नहीं है।"),
+    "notes_none_messages": ("There are no new messages in your phone's notifications.",
+                            "మీ ఫోన్ నోటిఫికేషన్లలో కొత్త మెసేజ్‌లు ఏమీ లేవు.",
+                            "आपके फ़ोन की सूचनाओं में कोई नया मैसेज नहीं है।"),
+    "notes_more": ("And {n} older ones.", "ఇంకా {n} పాతవి ఉన్నాయి.", "और {n} पुरानी हैं।"),
+    "note_from": ("{name} on {app}", "{app}లో {name}", "{app} पर {name}"),
+    "messages_last": ("{n} messages. The last one:", "{n} మెసేజ్‌లు. చివరిది:", "{n} मैसेज। आख़िरी:"),
+    "hidden_code": ("a hidden code", "దాచిన కోడ్", "छिपा हुआ कोड"),
+    "a_link": ("a link", "ఒక లింక్", "एक लिंक"),
+    "an_emoji": ("an emoji", "ఒక ఎమోజీ", "एक इमोजी"),
+    "ago_now": ("just now", "ఇప్పుడే", "अभी"),
+    "ago_minutes_one": ("one minute ago", "ఒక నిమిషం క్రితం", "एक मिनट पहले"),
+    "ago_minutes": ("{n} minutes ago", "{n} నిమిషాల క్రితం", "{n} मिनट पहले"),
+    "ago_hours_one": ("one hour ago", "ఒక గంట క్రితం", "एक घंटा पहले"),
+    "ago_hours": ("{n} hours ago", "{n} గంటల క్రితం", "{n} घंटे पहले"),
+    "ago_days_one": ("yesterday", "నిన్న", "कल"),
+    "ago_days": ("{n} days ago", "{n} రోజుల క్రితం", "{n} दिन पहले"),
+    "screen_app": ("Your phone shows {app}.", "మీ ఫోన్‌లో {app} తెరిచి ఉంది.", "आपके फ़ोन पर {app} खुला है।"),
+    "screen_says": ("This is on your phone's screen.", "మీ ఫోన్ స్క్రీన్‌పై ఇది ఉంది.", "आपके फ़ोन की स्क्रीन पर यह है।"),
+    "screen_home": ("Your phone is on its home screen.", "మీ ఫోన్ హోమ్ స్క్రీన్‌పై ఉంది.", "आपका फ़ोन होम स्क्रीन पर है।"),
+    "screen_locked": ("Your phone is locked, so I can't read its screen. Unlock it, then ask again.",
+                      "మీ ఫోన్ లాక్‌లో ఉంది, అందుకే స్క్రీన్ చదవలేను. అన్‌లాక్ చేసి మళ్ళీ అడగండి.",
+                      "आपका फ़ोन लॉक है, इसलिए स्क्रीन नहीं पढ़ सकता। अनलॉक करके फिर पूछिए।"),
+    "screen_off": ("Your phone's screen is off.", "మీ ఫోన్ స్క్రీన్ ఆఫ్‌లో ఉంది.", "आपके फ़ोन की स्क्रीन बंद है।"),
+    "screen_empty": ("I can't find any text on its screen. It may be a picture, a game or a video.",
+                     "స్క్రీన్‌పై చదవడానికి టెక్స్ట్ ఏమీ కనిపించలేదు. అది ఫోటో, గేమ్ లేదా వీడియో కావచ్చు.",
+                     "स्क्रीन पर पढ़ने लायक टेक्स्ट नहीं मिला। शायद वह फ़ोटो, गेम या वीडियो है।"),
+    "screen_more": ("There are {n} more words on the screen.", "స్క్రీన్‌పై ఇంకా {n} పదాలు ఉన్నాయి.",
+                    "स्क्रीन पर {n} शब्द और हैं।"),
     # a ringing call: worded without "he" or "she"
     "ring_name": ("{name} is calling your phone.", "మీ ఫోన్‌కి {name} నుండి కాల్ వస్తోంది.",
                   "आपके फ़ोन पर {name} की कॉल आ रही है।"),
@@ -253,6 +303,13 @@ def _p(key: str, lang: str, **kw) -> str:
     return P[key][_I.get(lang, 0)].format(**kw)
 
 
+def text(key: str, lang: str, **kw) -> str:
+    """One of the texts above; a number is written out for the Telugu voice."""
+    if lang == "te" and isinstance(kw.get("n"), int):
+        kw["n"] = te_number(kw["n"])
+    return _p(key, lang, **kw)
+
+
 def spoken_number(number: str, lang: str) -> str:
     """"+919876543210" -> "9 8 7 6 5, 4 3 2 1 0": digit by digit, without India's country code."""
     d = re.sub(r"\D", "", number)
@@ -300,6 +357,16 @@ def phone_phrase(tool: str, res: dict, lang: str) -> str:
             return _p(code, lang)
         return _p("phone_error", lang, error=res.get("error", ""))
     r = res.get("result") or {}
+    if tool == "phone_notifications":  # in routines and multi-step commands; a voice turn reads them itself
+        from .notes import notes_answer
+
+        return notes_answer(r, lang)[0]
+    if tool == "phone_screen":
+        from .notes import screen_answer
+
+        return screen_answer(r, lang)[0]
+    if tool == "phone_read_notifications":
+        return _p("notes_on" if r.get("on") else "notes_off", lang)
     if tool == "phone_unlock":
         return _p(r.get("state") if r.get("state") in P else "unlock_unknown", lang)
     if tool == "phone_wake":

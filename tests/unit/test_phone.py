@@ -424,6 +424,10 @@ class FakePhone:
                 "locked": self.locked, "model": "SM-A515F", "android": "13", "can_lock": True, "can_side_lock": True, "can_wake": True,
                 "can_call": self.can_call, **({} if self.old else {"can_see_caller": self.sees_caller})}
 
+    def more(self, cmd: str, args: dict) -> dict:
+        """What a newer app answers (test_phone_notes.py); {"code": ...} for an error."""
+        return {}
+
     def set_call(self, state: str | None, **about) -> None:
         """The phone starts to ring ("ringing", number=..., hidden=..., quiet=...), is answered, or it is over."""
         self.call = state
@@ -504,7 +508,10 @@ class FakePhone:
                     else:
                         res = {"state": "not_in_front"}
                 else:
-                    res = {}
+                    res = self.more(cmd, m.get("args") or {})
+                    if "code" in res:
+                        self.ws.send(json.dumps({"type": "result", "id": m["id"], "ok": False, "error": res["code"], **res}))
+                        continue
                 self.ws.send(json.dumps({"type": "result", "id": m["id"], "ok": True, "result": {**res, "info": self.info()}}))
         except ConnectionClosed as e:
             self.closed_code = e.rcvd.code if e.rcvd else None

@@ -51,6 +51,7 @@ let picked = '' // the model chosen here, kept while the window is open
  */
 export function useAssistant({ onPage, status, onStatusChange }: { onPage: boolean; status: Status | null; onStatusChange: () => void }) {
   const [state, setState] = useState<VoiceState>('off')
+  const [awake, setAwake] = useState(false) // called by name: it listens on until "take rest"
   const [connected, setConnected] = useState(false)
   const [level, setLevel] = useState(0)
   const [micOn, setMicOn] = useState(false)
@@ -102,6 +103,7 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
           if (now === 'idle' && was.current !== 'idle' && oneQuestion.current) micOff()
           was.current = now
           setState(now)
+          setAwake(!!e.awake)
           break
         }
         case 'transcript':
@@ -150,6 +152,10 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
           push({ role: 'system', text: Lr.current('Saved to memory: {text}', { text: (e.memory as { text: string }).text }) })
           break
         case 'notice':
+          if (e.key === 'phone_note') {
+            push({ role: 'assistant', text: e.message as string, done: true }) // new notifications on the phone
+            break
+          }
           setNotices((n) => [...n.slice(-4), e.message as string])
           break
         case 'interrupted':
@@ -162,6 +168,7 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
           if (oneQuestion.current) micOff()
           was.current = 'off'
           setState('off')
+          setAwake(false)
           setConnected(false)
           setConnLost(true)
           setPending(null)
@@ -268,7 +275,7 @@ export function useAssistant({ onPage, status, onStatusChange }: { onPage: boole
   const view: VoiceState = micOn || state === 'thinking' || state === 'speaking' ? state : 'off'
 
   return {
-    client, state, view, connected, connLost, micOn, level, lines, notices, pending, error,
+    client, state, view, awake, connected, connLost, micOn, level, lines, notices, pending, error,
     // models that read their reasoning aloud are not offered for voice
     models: models.filter((m) => !status?.voice_excluded_models?.includes(m.id)),
     model, setModel, wake, setWake, language, setLanguage, speed, setSpeed,

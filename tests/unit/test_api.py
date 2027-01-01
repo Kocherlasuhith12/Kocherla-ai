@@ -75,7 +75,7 @@ def test_voice_ws_handshake_and_text_turn_without_models(app_client):
     with app_client.websocket_connect("/ws/voice", headers={"host": "127.0.0.1:8765"}) as ws:
         ready = ws.receive_json()
         assert ready["type"] == "ready" and ready["stt_installed"] is False
-        assert ws.receive_json() == {"type": "state", "state": "idle", "wake": True}
+        assert ws.receive_json() == {"type": "state", "state": "idle", "wake": True, "awake": False}
         ws.send_json({"type": "text", "text": "What is 12 * 12?"})
         events = []
         while True:

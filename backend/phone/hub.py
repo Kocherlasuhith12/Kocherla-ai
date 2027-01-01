@@ -15,6 +15,8 @@ Protocol (JSON text frames):
                {"type": "call", "state": "ringing|active|idle", ...}   (the phone rings, a call starts or ends;
                    while ringing: "number", or "hidden": true for a private caller, only if the user allowed
                    "Say who is calling" on the phone; "quiet": true on vibrate, silent or Do Not Disturb)
+               {"type": "notification", "note": {...}, "quiet": false}   (a new notification, only after the PC
+                   sent "notify" on, and only if the user allowed "Read notifications" on the phone; see clean_note)
                {"type": "result", "id": "...", "ok": true, "result": {...}}
                {"type": "result", "id": "...", "ok": false, "code": "...", "error": "..."}
   PC -> phone  {"type": "cmd", "id": "...", "cmd": "wake", "args": {}}
@@ -24,7 +26,8 @@ which succeeds without a PIN only when Smart Lock (a trusted device) or face rec
 it. No PIN or password is ever sent, stored or typed by KOCHERLA.
 
 Who is calling is kept in memory only while the phone rings: it is not in the command history, the
-audit log or the status the Mobile page shows.
+audit log or the status the Mobile page shows. Notifications and the text of the phone's screen are passed on to
+be read out (notes.py) and kept nowhere here.
 """
 from __future__ import annotations
 
@@ -71,6 +74,10 @@ COMMANDS: dict[str, dict] = {
     "set_alarm": {"hour": range(0, 24), "minute": range(0, 60)},
     "set_timer": {"seconds": range(1, 24 * 3600 + 1)},
     "show_clock": {"tab": CLOCK_TAB_RX},
+    # from Companion 0.7.0
+    "notify": {"state": TORCH_RX},
+    "notifications": {},
+    "read_screen": {},
 }
 # arguments that may be left out; "level" / "delta" are a pair of which exactly one is given
 OPTIONAL = {"volume": {"level", "delta"}, "brightness": {"level", "delta"}, "dial": {"number"}, "shop": {"query"}}
@@ -80,10 +87,13 @@ UNLOCK_TIMEOUT_S = 20.0
 HISTORY = 50
 MAX_APPS = 500
 SETTING_ENABLED = "phone_control_enabled"
+SETTING_NOTES = "phone_read_notifications"  # read new notifications out as they come; on unless turned off
+HIDDEN = "••••"  # stands where a one-time code was; the phone blanks it out (Notes.kt)
 INFO_KEYS = {"model": str, "manufacturer": str, "android": str, "sdk": int, "battery": int, "charging": bool,
              "network": str, "wifi": bool, "screen_on": bool, "locked": bool, "secure": bool,
              "can_lock": bool, "can_side_lock": bool, "can_wake": bool, "can_see_apps": bool, "can_call": bool,
-             "can_see_caller": bool, "can_brightness": bool, "app_version": str}
+             "can_see_caller": bool, "can_brightness": bool, "can_read_notifications": bool, "can_read_screen": bool,
+             "app_version": str}
 CALL_STATES = ("ringing", "active", "idle")
 CALLER_RX = re.compile(r"^\+?\d{3,15}\Z")
 
@@ -144,6 +154,34 @@ def clean_call(m: dict) -> dict | None:
     return out
 
 
+def _line(v, n: int) -> str:
+    """One line somebody else wrote: also without the characters that change the direction of text."""
+    return re.sub(r"[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]", "", _text(v, n)).strip() if isinstance(v, str) else ""
+
+
+def clean_note(raw) -> dict | None:
+    """One notification, trimmed: {"app", "package", "title", "lines", "message" (a chat), "at" (ms), "key"}."""
+    if not isinstance(raw, dict):
+        return None
+    lines = raw.get("lines")
+    lines = [x for x in (_line(v, 600) for v in (lines[:6] if isinstance(lines, list) else [])) if x]
+    title, pkg, at = _line(raw.get("title"), 200), _line(raw.get("package"), 150), raw.get("at")
+    if not (title or lines):
+        return None
+    return {"app": _line(raw.get("app"), 60) or pkg.rsplit(".", 1)[-1] or "app", "package": pkg, "title": title, "lines": lines,
+            "message": raw.get("message") is True, "key": _line(raw.get("key"), 20),
+            "at": at if isinstance(at, int) and not isinstance(at, bool) else 0}
+
+
+def clean_screen(raw: dict) -> dict:
+    """The text of the app on the phone's screen: {"state", "app", "pieces": [{"t": text, "c": is it a control}]}."""
+    state = raw.get("state") if raw.get("state") in ("ok", "home", "locked", "off", "empty") else "empty"
+    pieces = raw.get("pieces") if isinstance(raw.get("pieces"), list) else []
+    pieces = [{"t": t, "c": p.get("c") is True} for p in pieces[:600] if isinstance(p, dict) and (t := _line(p.get("t"), 600))]
+    return {"state": "empty" if state == "ok" and not pieces else state, "app": _line(raw.get("app"), 60),
+            "pieces": pieces if state == "ok" else [], "cut": raw.get("cut") is True}
+
+
 def check_command(cmd: str, args: dict | None) -> dict:
     spec = COMMANDS.get(cmd)
     if spec is None:
@@ -177,6 +215,7 @@ class PhoneConn:
         self.pending: dict[str, asyncio.Future] = {}
         self.app_version = ""
         self.call: dict = {"state": "idle"}  # see clean_call; "waiting": it rings while another call is on
+        self.notes_on = False  # the phone was asked to pass new notifications on
 
 
 class PhoneHub:
@@ -187,6 +226,7 @@ class PhoneHub:
         self.last_seen: dict[str, dict] = {}  # device id -> last info, kept after a disconnect
         # called in the event loop when the phone starts to ring, a call starts, or it is over (announce.py)
         self.on_call: Callable[[PhoneConn], None] | None = None
+        self.on_note: Callable[[PhoneConn, dict], None] | None = None  # a new notification (notes.py)
 
     # -- settings -------------------------------------------------------------------
     @property
@@ -195,6 +235,31 @@ class PhoneHub:
 
     def set_enabled(self, on: bool) -> None:
         self.store.set_setting(SETTING_ENABLED, bool(on))
+
+    @property
+    def reads_notes(self) -> bool:
+        return bool(self.store.get_setting(SETTING_NOTES, True))
+
+    def set_reads_notes(self, on: bool) -> None:
+        self.store.set_setting(SETTING_NOTES, bool(on))
+        for conn in list(self.conns.values()):
+            self._sync_notes(conn)
+
+    def _sync_notes(self, conn: PhoneConn) -> None:
+        """Ask the phone to pass new notifications on, or to stop: it sends none that nobody reads."""
+        want = self.reads_notes and conn.info.get("can_read_notifications") is True
+        if want == conn.notes_on or conn.loop is None:
+            return
+        conn.notes_on = want
+
+        async def ask() -> None:
+            try:
+                await self.call("notify", {"state": "on" if want else "off"}, device_id=conn.device["id"])
+            except PhoneError as e:  # asked again when the phone next says something about itself
+                conn.notes_on = not want
+                log.info("the phone did not take 'notify': %s", e.code)
+
+        asyncio.run_coroutine_threadsafe(ask(), conn.loop)
 
     # -- the phone's connection -----------------------------------------------------
     async def serve(self, ws, device: dict) -> None:
@@ -240,11 +305,15 @@ class PhoneHub:
             conn.info.update(clean_info(m.get("info")))
             if kind == "hello":
                 conn.app_version = _text(m.get("app_version", ""), 20)
+            self._sync_notes(conn)
         elif kind == "apps":
             conn.apps = clean_apps(m.get("apps"))
         elif kind == "call":
             if (call := clean_call(m)) is not None:
                 self._call_changed(conn, call)
+        elif kind == "notification":
+            if conn.notes_on and self.on_note is not None and (note := clean_note(m.get("note"))) is not None:
+                self.on_note(conn, {**note, "quiet": m.get("quiet") is True})
         elif kind == "result":
             f = conn.pending.pop(str(m.get("id", "")), None)
             if f is None or f.done():
@@ -379,7 +448,7 @@ class PhoneHub:
             if d not in self.conns:
                 phones.append({"id": d, "name": v["name"], "connected": False, "since": v["at"], "info": v["info"],
                                "apps": 0, "app_version": ""})
-        return {"enabled": self.enabled, "phones": phones, "history": list(self.history)}
+        return {"enabled": self.enabled, "phones": phones, "history": list(self.history), "reads_notes": self.reads_notes}
 
     def apps(self) -> list[dict]:
         try:

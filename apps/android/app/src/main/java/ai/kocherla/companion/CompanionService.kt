@@ -30,7 +30,8 @@ import java.util.concurrent.Executors
  * Keeps one encrypted WebSocket open to KOCHERLA on the PC (wss://<PC>/ws/phone), reconnecting
  * with a growing delay when the Wi-Fi or the PC goes away. Shows a notification while it runs,
  * as Android requires. Commands from the PC run one at a time on a worker thread. When the phone rings
- * or a call starts or ends, the PC is told (CallTracker.kt), if the user allowed it.
+ * or a call starts or ends, the PC is told (CallTracker.kt), if the user allowed it. New notifications are
+ * passed on (NotifyService.kt) only if the user allowed that, and only while the PC asks for them.
  */
 class CompanionService : Service() {
     companion object {
@@ -38,6 +39,10 @@ class CompanionService : Service() {
         const val NOTE_ID = 1
         @Volatile var state: String = "Not connected"
         @Volatile var connected = false
+        /** Where new notifications go; null while the PC has not asked for them ("notify" command). */
+        @Volatile var onNote: ((JSONObject) -> Unit)? = null
+        /** The user turned reading notifications or the screen on or off: the PC is told. */
+        @Volatile var onAccessChanged: (() -> Unit)? = null
 
         private fun sp(ctx: Context) = ctx.getSharedPreferences("kocherla_state", Context.MODE_PRIVATE)
 
@@ -115,6 +120,8 @@ class CompanionService : Service() {
         registerReceiver(events, f)
         // Android sends it only if the user allowed "Phone calls"; the number, only with "Say who is calling"
         registerReceiver(calls, IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED))
+        onAccessChanged = { main.post { if (!stopped) sendStatus(Commands.info(this)) } }
+        NotifyService.reconnect(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -125,6 +132,8 @@ class CompanionService : Service() {
 
     override fun onDestroy() {
         stopped = true
+        onNote = null
+        onAccessChanged = null
         main.removeCallbacksAndMessages(null)
         ws?.close(1000, "stopped on the phone")
         ws = null
@@ -157,6 +166,7 @@ class CompanionService : Service() {
     private fun setState(text: String, isConnected: Boolean) {
         state = text
         connected = isConnected
+        if (!isConnected) onNote = null
         main.post { if (!stopped) startInForeground(text) }
     }
 
@@ -223,7 +233,16 @@ class CompanionService : Service() {
         to.send(j.toString())
     }
 
-    /** On vibrate, silent or Do Not Disturb the PC does not say aloud who is calling either. */
+    /** The PC asked for new notifications as they come ([on]), or asked to stop. Off again after every disconnect. */
+    private fun passNotes(to: WebSocket, on: Boolean) {
+        onNote = if (!on) null else { note ->
+            if (connected && ws === to) {
+                to.send(JSONObject().put("type", "notification").put("note", note).put("quiet", ringsQuietly()).toString())
+            }
+        }
+    }
+
+    /** On vibrate, silent or Do Not Disturb the PC does not say aloud who is calling or what came either. */
     private fun ringsQuietly(): Boolean {
         val dnd = getSystemService(NotificationManager::class.java).currentInterruptionFilter
         return getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL ||
@@ -255,6 +274,7 @@ class CompanionService : Service() {
             worker.execute {
                 val reply = JSONObject().put("type", "result").put("id", id)
                 try {
+                    if (cmd == "notify") passNotes(webSocket, Commands.notifyOn(this@CompanionService, args.optString("state")))
                     reply.put("ok", true).put("result", Commands.run(this@CompanionService, cmd, args))
                 } catch (e: CmdError) {
                     reply.put("ok", false).put("code", e.code).put("error", e.message ?: "")

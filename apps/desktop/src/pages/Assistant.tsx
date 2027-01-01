@@ -34,7 +34,7 @@ const EXAMPLE: Record<UiLang, string> = { en: '“Hey Kocherla, what time is it?
 
 /** Talking by voice. Typing is on Home and older conversations on their own page; here is the last question and answer. */
 export function Assistant({ title, talk, uiLang, status, theme }: { title: string; talk: Talk; uiLang: UiLang; status: Status | null; theme: Theme }) {
-  const { client, state, view, level, micOn, lines, notices, error, connLost, wake, setWake, language, setLanguage, speed, setSpeed } = talk
+  const { client, state, view, awake, level, micOn, lines, notices, error, connLost, wake, setWake, language, setLanguage, speed, setSpeed } = talk
   const [voice, setVoice] = useState<VoiceState_ | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const pttDown = useRef(false)
@@ -108,8 +108,10 @@ export function Assistant({ title, talk, uiLang, status, theme }: { title: strin
 
   const speechMissing = status && !status.speech.stt_installed
 
+  const resting = awake && micOn && state === 'listening' ? L('Say “take rest” when you don’t need me') : '' // how to end it
   const hint =
-    state === 'speaking'
+    resting ||
+    (state === 'speaking'
       ? L('Talk or press Stop to interrupt')
       : micOn && state === 'listening'
         ? L('Go ahead, I’m listening')
@@ -117,7 +119,7 @@ export function Assistant({ title, talk, uiLang, status, theme }: { title: strin
           ? L('Or hold Space to talk')
           : micOn
             ? L('Hold Space to talk')
-            : L('Your voice stays on this device')
+            : L('Your voice stays on this device'))
 
   return (
     <>
@@ -137,7 +139,7 @@ export function Assistant({ title, talk, uiLang, status, theme }: { title: strin
 
         <div className="relative -mt-2 text-center" aria-live="polite">
           <p className="indic font-display text-2xl font-light tracking-tight text-fg sm:text-[28px]">{label}</p>
-          {!turn.length && <p className="mt-1.5 text-sm text-subtle">{hint}</p>}
+          {(!turn.length || resting) && <p className="mt-1.5 text-sm text-subtle">{hint}</p>}
           {micOn && (
             <p className="mt-3 inline-flex items-center gap-2 rounded-full border border-kumkum/25 bg-kumkum/[0.07] px-3 py-1 text-xs text-kumkum">
               <span className="relative flex size-1.5">

@@ -75,11 +75,14 @@ sequenceDiagram
         P-->>S: audio
         S-->>B: KAUD frame (played gap-free)
     end
-    B-->>S: playback_done ⇒ follow-up listening (8 s, no wake phrase)
+    B-->>S: playback_done ⇒ listening without the wake phrase (until “take rest”, or 8 s if not called by name)
     Note over B,S: User speech while speaking ⇒ barge-in: cancel LLM + TTS, listen
 ```
 
-States: `idle → listening → thinking → speaking → listening (follow-up) → idle`.
+States: `idle → listening → thinking → speaking → listening → idle`. Called by name, a session is
+`awake`: it stays in `listening` until "take rest" (`rest_command` in `backend/voice/app_commands.py`),
+and is `idle` in between only while the computer plays sound, the user is on a phone call or the other
+window answers (`_stays_awake` in `backend/voice/session.py`). Of the main window and the overlay, one is awake at a time.
 
 ## 3. Key design decisions
 

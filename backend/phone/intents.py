@@ -3,7 +3,7 @@
 Every command names the phone ("phone", "mobile", ఫోన్, మొబైల్, फ़ोन, मोबाइल), so "lock the screen"
 still locks the PC and "open Instagram" still opens it on the PC. Calls and the flashlight are the
 exception: only the phone has them, so "call Amma", "answer the call" and "turn on the torch" need
-no phone word. While a call rings, "answer", "cut it" and "who is it" are enough (ringing_intent), and
+no phone word. Nor do notifications ("what are my notifications?"), unless the laptop is named. While a call rings, "answer", "cut it" and "who is it" are enough (ringing_intent), and
 while one is on, "cut it" (active_call_intent); then call_command knows how such words are misheard.
 Patterns match the whole utterance, so talk about phones ("my phone fell yesterday") stays
 conversation.
@@ -118,6 +118,104 @@ DIALER = [_rx(rf"{OPEN_W}\s+(?:the\s+|my\s+)?{DIALER_N}(?:\s+(?:on|in)\s+{PH})?"
           _rx(rf"(?:{PH}[\s\u200c]*(?:lo|లో)\s+)?{DIALER_N}\s*(?:ni|ను|ని)?\s+{OPEN_TE}"),
           _rx(rf"(?:{PH}\s*(?:par|pe|में|पर|पे)\s+)?{DIALER_N}\s+(?:kholo|खोलो|open\s+karo|ओपन\s+करो)")]
 DIAL = [_rx(rf"dial\s+(?P<num>\+?\d[\d\s\-]{{1,20}}\d){_FROM_PH}")]
+
+# -- notifications and the screen ------------------------------------------------------------
+NOTE_N = (r"(?:notifications?|notification'?s|notify?cations?|నోటిఫికేషన్(?:స్|లు|ల)?|నోటిఫికేషన్లు|"
+          r"नोटिफ़?िकेशन(?:्स|स)?|नोटिफिकेशन(?:्स|स)?|सूचना(?:एँ|एं|ए|ओं)?)")
+_MSG_N = r"(?:messages|texts|sms(?:es)?|మెసేజ్‌?(?:లు|ెస్)|మెసేజెస్|मैसेजेस|मैसेजेज़?)"
+_MSG_ONE = r"(?:message|text|sms|మెసేజ్|मैसेज)"
+_ASKS = re.compile(
+    r"^(?:(?:so|and|ok|okay|now)\s+)*(?:what|which|whats|any|do\s+i|did\s+i|have\s+i|are\s+there|is\s+there|read|tell|show|check|see|"
+    r"give|say|list|who)\b|(?:చదువు|చదివి|చెప్పు|ఏంటి|ఏమిటి|ఏమున్నాయి|ఉన్నాయా|వచ్చాయా|వచ్చిందా|వచ్చాయి|చూపించు|chaduvu|chadivi|cheppu|enti|emiti|unnaya|"
+    r"vachaya|vacchaya|vachinda|पढ़|सुना|बता|दिखा|क्या|आया|आई|आए|हैं|padho|padhkar|sunao|batao|dikhao|kya|aaya|aaye|aayi|hai|hain)", re.I)
+_NOT_ASKED = re.compile(r"^(?:how|why|when|where|can\s+i|should\s+i|i\s|explain)|\bwhat(?:'s|\s+is|\s+are)\s+(?:an?\s+|push\s+)*notifications?\W*$|"
+                        r"\b(?:send|write|type|reply|compose|clear|delete|dismiss|remove|settings?)\b", re.I)
+_ON_PC = re.compile(r"\b(?:laptop|computer|pc|windows|desktop)\b|ల్యాప్‌?టాప్|కంప్యూటర్|लैपटॉप|कंप्यूटर", re.I)
+_WHEN_THEY_COME = re.compile(r"\b(?:when(?:ever)?|as|if|every\s+time|each\s+time)\s+(?:they|it|i|a|one|new|the|my|notifications?)\b|\balways\b|"
+                             r"\b(?:automatically|by\s+yourself)\b|\b(?:every|each)\s+(?:new\s+)?notification\b|వచ్చినప్పుడు|వస్తే|vachinappudu|aate\s+hi|आते\s+ही|आने\s+पर", re.I)
+_READS = r"(?:read(?:ing)?|announc(?:e|ing)|tell(?:ing)?|say(?:ing)?|speak(?:ing)?)"
+_NOTES_OFF = re.compile(rf"\b(?:stop|quit)\s+{_READS}\b|\b(?:don'?t|do\s+not|never|no\s+need\s+to)\s+{_READS}\b|\b(?:turn|switch)\s+off\b|\b(?:mute|disable|stop)\s+"
+                        rf"(?:(?:the|my|all|phone)\s+)*{NOTE_N}|{NOTE_N}\s+(?:reading\s+)?off[\s.!?]*$|చదవకు|చదవొద్దు|చదవద్దు|chadavaku|chadavoddu|మత|"
+                        r"(?:mat|मत|ना)\s+(?:padho|padhna|sunao|batao|पढ़|सुना|बता)|(?:band|बंद)\s+(?:karo|kar\s+do|करो|कर\s+दो)", re.I)
+_NOTES_ON = re.compile(rf"\b(?:start|keep|begin)\s+{_READS}\b|\b(?:turn|switch)\s+on\b|\b(?:enable|announce)\b|{NOTE_N}\s+(?:reading\s+)?on[\s.!?]*$", re.I)
+_LATEST_ONE = re.compile(rf"^(?!what\s+are|any).*\b(?:last|latest|newest)\s+(?:\S+\s+)?(?:notification|message|text)\b(?!['’]?s)|(?:చివరి|last)\s+నోటిఫికేషన్(?!స్|లు)", re.I)
+_NO_APP = {"my", "the", "new", "recent", "latest", "last", "newest", "any", "all", "phone", "mobile", "unread", "some", "are", "is", "me", "more", "other",
+           "today's", "todays", "today", "of", "on", "from", "what", "which", "read", "out", "for", "get", "got", "and", "there", "have", "i", "do", "did",
+           "check", "show", "see", "tell", "say", "list", "give", "these", "those", "this", "that", "notification", "notifications", "s", "aloud",
+           "now", "it", "them", "app", "text", "every", "each", "who", "has", "message", "messages", "texts", "anyone", "anybody", "someone", "somebody", "your", "you", "can", "please", "kocherla"}
+_FROM_APP = re.compile(r"\b(?:from|on|in|of)\s+(?:the\s+|my\s+)?(?P<app>[^\W\d_][\w'’.]*(?:\s+[^\W\d_][\w'’.]*)?)\s*(?:app\b\s*)?[?.!]*$", re.I)
+_APP_NOTES = re.compile(rf"(?P<app>[^\W\d_][\w'’.\u200c]*)\s+(?:{NOTE_N}|{_MSG_N}|{_MSG_ONE})(?!\w)", re.I)
+
+
+def _note_app(t: str) -> str:
+    """"WhatsApp notifications", "notifications from Instagram": the app that is meant, if one is named."""
+    rest = PHONE_WORDS.sub(" ", t)
+    for rx in (_FROM_APP, _APP_NOTES):
+        for m in rx.finditer(rest):
+            app = " ".join(w for w in m.group("app").split() if w.lower() not in _NO_APP)
+            if app and not re.fullmatch(rf"{NOTE_N}|{_MSG_N}|{_TAIL_W}", app, re.I):
+                return spoken_app(re.sub(r"['’]s$", "", app))
+    return ""
+
+
+_TAIL_W = r"(?:please|now|today|yesterday|naa|na|నా|నాకు|kotha|కొత్త|mere|meri|मेरे|मेरी|मुझे|नए|नई|कोई)"
+
+
+def _note_intent(t: str) -> Intent | None:
+    """"What are my notifications?", "read my WhatsApp messages", "stop reading my notifications"."""
+    about_notes = re.search(NOTE_N, t, re.I)
+    if _ON_PC.search(t) or len(t.split()) > 16:
+        return None
+    core = re.sub(_HEAD, "", t, flags=re.I)
+    if about_notes:
+        if re.match(r"(?:how|why|what\s+happens|can\s+i|should\s+i)\b", core, re.I):
+            return None
+        if _NOTES_OFF.search(core):
+            return Intent("tool", "phone_read_notifications", {"on": False})
+        if _NOTES_ON.search(core) or _WHEN_THEY_COME.search(core) and re.search(_READS, core, re.I):
+            return Intent("tool", "phone_read_notifications", {"on": True})
+    if _NOT_ASKED.search(core):
+        return None
+    args: dict = {}
+    if about_notes:
+        bare = re.sub(NOTE_N, " ", PHONE_WORDS.sub(" ", core), flags=re.I)
+        if not _ASKS.search(core) and [w for w in re.findall(r"[^\W_]+", bare) if w.lower() not in _NO_APP and not _app_word(w)]:
+            return None  # "I like notifications": talk
+    elif re.search(r"\bwho\s+(?:has\s+|have\s+)?(?:messaged|texted)\s+me\b|^(?:has|have|did)\s+any\s?(?:one|body)\s+(?:messaged?|text(?:ed)?)\s+me\b", core, re.I):
+        args["only"] = "messages"
+    elif (re.search(rf"(?<!\w){_MSG_N}(?!\w)", core, re.I) or re.search(rf"\b(?:new|unread|last|latest|recent)\s+(?:\w+\s+)?{_MSG_ONE}\b", core, re.I)) \
+            and _ASKS.search(core) and not re.match(r"(?:what|which|who|show|tell)\b.*\b(?:should|can|could|about|mean|to|means)\b", core, re.I):
+        args["only"] = "messages"
+    else:
+        return None
+    if app := _note_app(core):
+        args["app"] = app
+    if _LATEST_ONE.search(core):
+        args["one"] = True
+    return Intent("tool", "phone_notifications", args)
+
+
+def _app_word(w: str) -> bool:
+    return spoken_app(w) != w or w.lower() in SPOKEN_APPS or w.lower() in {"instagram", "sms", "twitter", "snapchat", "swiggy", "zomato", "phonepe", "paytm"}
+
+
+_WHATS = r"(?:(?:tell\s+me|say|read|show\s+me|check|see|describe|explain|summari[sz]e)\s+(?:me\s+|out\s+)?)?what(?:'s|’s|s|\s+is)\s+(?:there\s+|showing\s+|open\s+|written\s+|displayed\s+|currently\s+|now\s+)?(?:on|in)"
+_NOW = r"(?:\s+(?:right\s+now|now|at\s+the\s+moment|aloud|out|for\s+me|to\s+me))*"
+_LOOK = r"(?:read|describe|explain|summari[sz]e|check|see|tell\s+me|look\s+at)(?:\s+(?:out|me|about))?"
+PHONE_SCREEN = [
+    _rx(rf"{_WHATS}\s+{PH_POSS}(?:\s+{SCREEN_W})?{_NOW}"),
+    _rx(rf"{_WHATS}\s+(?:my\s+|the\s+)?{SCREEN_W}\s+(?:on|in|of)\s+{PH_POSS}(?:\s+{SCREEN_W})?{_NOW}"),
+    _rx(rf"(?:on|in)\s+{PH},?\s+what(?:'s|’s|s|\s+is)\s+on\s+(?:my\s+|the\s+)?{SCREEN_W}{_NOW}"),
+    _rx(rf"{_LOOK}\s+{PH_POSS}\s+{SCREEN_W}{_NOW}"),
+    _rx(rf"{_LOOK}\s+(?:my\s+|the\s+)?{SCREEN_W}\s+(?:on|in|of|from)\s+{PH_POSS}{_NOW}"),
+    _rx(rf"what\s+(?:does|do)\s+{PH_POSS}(?:\s+{SCREEN_W})?\s+(?:say|show){_NOW}"),
+    _rx(rf"what(?:'s|’s|\s+is|\s+does)\s+{PH_POSS}(?:\s+{SCREEN_W})?\s+(?:showing|saying|show|say){_NOW}"),
+    _rx(rf"(?:what|which)\s+app\s+is\s+(?:open|running|showing)\s+(?:on|in)\s+{PH}{_NOW}"),
+    _rx(rf"(?:naa\s+|na\s+|నా\s+)?{PH}[\s\u200c]*(?:(?:lo|లో)\s*)?(?:{SCREEN_W}[\s\u200c]*(?:(?:lo|meeda|mida|pai|లో|మీద|పై)\s*)?)(?:unnadi\s+|ఉన్నది\s+)?"
+        r"(?:em\s*(?:undi|undhi)|emundi|enti|chaduvu|chadivi\s+(?:vinipinchu|cheppu)|ఏం\s*ఉంది|ఏముంది|ఏంటి|ఏమిటి|చదువు|చదివి\s*(?:వినిపించు|చెప్పు))"),
+    _rx(rf"(?:mere\s+|मेरे\s+)?{PH}\s*(?:(?:ki|ke|par|pe|की|के|पर|पे)\s+)?{SCREEN_W}\s*(?:(?:par|pe|me|mein|पर|पे|में|को)\s*)?"
+        r"(?:kya\s+(?:hai|likha\s+hai)|padho|padhkar\s+sunao|क्या\s+(?:है|लिखा\s+है|दिख\s+रहा\s+है)|पढ़ो|पढ़कर\s+सुनाओ|पढ़\s+के\s+सुनाओ)"),
+]
 
 # -- a ringing call -------------------------------------------------------------------------
 _CALL_N = r"(?:call|phone|కాల్|ఫోన్|ఫోను|कॉल|फ़ोन|फोन)"
@@ -467,8 +565,12 @@ def phone_intent(text: str) -> Intent | None:
         return it
     if it := _flash_intent(t):
         return it
+    if it := _note_intent(t):
+        return it
     if not PHONE_WORDS.search(t):
         return None
+    if any(rx.match(t) for rx in PHONE_SCREEN):
+        return Intent("tool", "phone_screen")
     for rules, tool in ((UNLOCK, "phone_unlock"), (LOCK, "phone_lock"), (WAKE, "phone_wake"),
                         (BATTERY, "phone_status"), (STATUS, "phone_status"), (APPS_LIST, "phone_list_apps")):
         if any(rx.match(t) for rx in rules):

@@ -1,7 +1,7 @@
 # All commands
 
-What you can say to KOCHERLA AI, in one place. Say "Hey Kocherla" first, or type the command on
-Home. These are the English forms; most also work in Telugu and Hindi (examples in
+What you can say to KOCHERLA AI, in one place. Say "Hey Kocherla" once: it then stays awake until you
+say "take rest". Or type the command on Home. These are the English forms; most also work in Telugu and Hindi (examples in
 [actions.md](actions.md#example-commands), [android-companion.md](android-companion.md#what-you-can-say)
 and [music-hub.md](music-hub.md#voice-commands)).
 
@@ -43,6 +43,21 @@ Companion app.
 | "set an alarm for 6:30 am on my phone" | Alarm in the phone's clock, within the next 24 hours |
 | "set a 10 minute timer on my phone" | Timer in the phone's clock |
 | "show the alarms on my phone" | Opens the phone's alarms |
+
+## Phone: notifications and screen
+
+Needs Companion 0.7.0, with "Read notifications" and "Read the screen when you ask" allowed in it. New notifications are
+then read out by themselves. Only on this computer.
+
+| Say | What happens |
+|---|---|
+| "what are my notifications?", "what are the recent notifications" | Reads up to 5, newest first |
+| "what is my latest notification?" | Reads the newest |
+| "read my messages", "who messaged me?" | Only chats and SMS |
+| "read my WhatsApp notifications", "read notifications from Amma" | Only from that app or person |
+| "stop reading my notifications" | New ones are not read out any more. You can still ask |
+| "read my notifications when they come" | Reads new ones out again |
+| "what's on my phone's screen?", "what's on my mobile screen?", "read my phone screen" | Reads the text of the app that is open on the phone |
 
 ## Food and groceries
 
@@ -95,7 +110,7 @@ connected. KOCHERLA never adds to the cart, orders or pays: you do that in the a
 | "open Bluetooth settings", "open Wi-Fi settings" | Opens that Settings page |
 | "lock my laptop" | Locks the laptop |
 | "shut down my laptop", "restart my laptop in 10 minutes" | **Asks first** |
-| "put my laptop to sleep" | **Asks first** |
+| "put my laptop to sleep" | **Asks first**. Name the laptop: "sleep mode" alone means KOCHERLA |
 | "cancel shutdown" | Cancels it |
 
 ## Laptop: apps and windows
@@ -203,7 +218,8 @@ English only for now. More in [security.md](security.md).
 | Say | What happens |
 |---|---|
 | "yes", "no" | Answers when KOCHERLA asks first |
-| "stop" | Stops it talking |
+| "stop" | Stops it talking. It stays awake |
+| "take rest", "okay, now you can rest", "you can sleep", "sleep mode activate" | It stops listening until you say "Hey Kocherla" again |
 | "speak in English", "speak in Telugu", "speak in Hindi" | Changes the language |
 | "auto language" | Follows the language you speak |
 | "close Kocherla" | Closes the app |

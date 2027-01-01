@@ -41,11 +41,13 @@ class CmdError(val code: String, message: String) : Exception(message)
 
 /**
  * The fixed list of things the PC may ask for. Anything else is refused. None of them read
- * messages, contacts or the call log, type text or touch the lock screen's PIN: "unlock" asks
+ * contacts or the call log, type text or touch the lock screen's PIN: "unlock" asks
  * Android to dismiss the lock screen, which it does only when Smart Lock or face recognition allows.
  * "call" dials only the number the PC sends, after the user said yes on the PC. "shop" opens a store
  * from the fixed list in Shop.kt on a search; it never orders or pays. (Who is calling comes from
  * Android's own broadcast while the phone rings, only with the user's permission: CallTracker.kt.)
+ * "notify" and "notifications" need "Read notifications" (NotifyService.kt), and "read_screen" needs "Read the
+ * screen when you ask" (ScreenService.kt); the user turns each on, and off again, in Android's Settings.
  */
 object Commands {
     private val PACKAGE = Regex("^[A-Za-z][\\w]*(\\.[A-Za-z_][\\w]*)+$")
@@ -70,7 +72,53 @@ object Commands {
         "set_timer" -> setTimer(ctx, args)
         "show_clock" -> showClock(ctx, args.optString("tab"))
         "shop" -> shop(ctx, args.optString("store"), args.optString("query"))
+        "notify" -> JSONObject().put("on", notifyOn(ctx, args.optString("state")))
+        "notifications" -> notifications(ctx)
+        "read_screen" -> readScreen(ctx)
         else -> throw CmdError("bad_command", "unknown command")
+    }
+
+    private fun needNotes(ctx: Context) {
+        if (!NotifyService.allowed(ctx)) throw CmdError("needs_notifications", "'Read notifications' is not allowed")
+    }
+
+    /** Should new notifications be passed on as they come? CompanionService does it. */
+    fun notifyOn(ctx: Context, state: String): Boolean {
+        if (state != "on" && state != "off") throw CmdError("bad_command", "on or off")
+        if (state == "on") needNotes(ctx)
+        return state == "on"
+    }
+
+    /** What is in the notification shade now, newest first. */
+    private fun notifications(ctx: Context): JSONObject {
+        needNotes(ctx)
+        NotifyService.reconnect(ctx)
+        waitFor(3000) { NotifyService.current() != null }
+        val notes = NotifyService.current() ?: throw CmdError("failed", "Android has not connected the notification reader")
+        return JSONObject().put("notes", notes).put("now", System.currentTimeMillis())
+    }
+
+    /** The text of the app on the screen: "ok", "home" (the home screen), "locked", "off" or "empty". */
+    private fun readScreen(ctx: Context): JSONObject {
+        if (!ScreenService.available) throw CmdError("needs_screen", "'Read the screen when you ask' is not allowed")
+        if (!screenOn(ctx)) return JSONObject().put("state", "off")
+        if (ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return JSONObject().put("state", "locked")
+        var screen = ScreenService.read()
+        val end = System.currentTimeMillis() + 1500
+        while (screen?.pieces.isNullOrEmpty() && System.currentTimeMillis() < end) { // an app that is just opening
+            Thread.sleep(200)
+            screen = ScreenService.read() ?: screen
+        }
+        if (screen == null) return JSONObject().put("state", "empty")
+        val label = runCatching {
+            ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(screen.packageName, 0)).toString()
+        }.getOrDefault("")
+        val j = JSONObject().put("app", label).put("package", screen.packageName)
+        if (screen.packageName == Foreground.launcher(ctx)) return j.put("state", "home")
+        val safe = Notes.hideCodes(screen.pieces.joinToString("\n") { it.text }).split("\n")
+        val out = JSONArray()
+        screen.pieces.forEachIndexed { i, p -> out.put(JSONObject().put("t", safe[i]).put("c", p.control)) }
+        return j.put("state", if (screen.pieces.isEmpty()) "empty" else "ok").put("pieces", out).put("cut", screen.cut)
     }
 
     private val NUMBER = Regex("^\\+?\\d{3,15}$")
@@ -133,6 +181,7 @@ object Commands {
             .put("can_wake", Settings.canDrawOverlays(ctx)).put("can_see_apps", Foreground.allowed(ctx))
             .put("can_call", canCall(ctx)).put("can_see_caller", canSeeCaller(ctx))
             .put("can_brightness", Settings.System.canWrite(ctx))
+            .put("can_read_notifications", NotifyService.allowed(ctx)).put("can_read_screen", ScreenService.available)
             .put("model", Build.MODEL).put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT)
             .put("app_version", BuildConfig.VERSION_NAME)

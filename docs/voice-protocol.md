@@ -10,6 +10,9 @@ same state machine natively (no socket).
 | binary | little-endian **int16 PCM, mono, 16 kHz**; any length (server re-frames to 512 samples) |
 | `{"type":"config", ...}` | any of: `wake_enabled`, `language` (auto/en/te/hi), `provider`, `model`, `speed` (0.5–2), `barge_in`, `barge_in_threshold`, `barge_in_ms`, `follow_up_s`, `stt_model`, `wake_model`, `save_history`, `max_tokens` |
 | `{"type":"ptt_start"}` / `{"type":"ptt_end"}` | push-to-talk; bypasses wake phrase and VAD end-pointing |
+| `{"type":"mic","on":true,"front":false}` | the page opened or closed its microphone. `on: false` also ends `awake`. `front`: this window is the one to answer (the overlay, while the main window is out of the way). If another window of this computer is awake, it goes on in the window that sends `on: true` |
+| `{"type":"hand_over"}` | the overlay, when the main window is back on the screen: it goes on there if that window's microphone is on |
+| `{"type":"overlay","main_visible":false}` | the overlay says that it is the overlay, and whether the main window is on the screen: new notifications of the phone are shown in the one that you see |
 | `{"type":"listen"}` | open the listening window now, as after "Hey Kocherla" (the microphone button on Home); a reply that is being spoken stops. It closes after `follow_up_s` seconds without speech. Takes `file` like `text` |
 | `{"type":"text","text":"...","file":{"name":"...","text":"...","cut":false}}` | typed input; reply is still spoken. `file` is optional: what `POST /api/attachments` returned. The question is then about that file, so it is not read as a command and not searched on the web |
 | `{"type":"interrupt"}` | stop generation and playback |
@@ -26,7 +29,7 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 |---|---|
 | binary `KAUD` + uint32 seq + uint32 sample_rate + int16 PCM | one synthesized sentence, or part of one; play in order, gap-free |
 | `ready` | config, installed STT/wake models, voices, memory flag |
-| `state` | `idle` / `listening` / `thinking` / `speaking` |
+| `state` | `idle` / `listening` / `thinking` / `speaking`. `awake`: called by name, it listens on until "take rest" (see below) |
 | `vad` | `{speaking: bool}` user speech start/end |
 | `wake_check`, `wake` | wake-phrase attempt (heard text, score) / detection |
 | `stt` | transcript details incl. model used, language candidates, processing time, RTF |
@@ -36,8 +39,16 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 | `tool`, `confirm_required` | tool request/result; pending sensitive action |
 | `memory_saved` | a fact the user asked to remember |
 | `interrupted` | reason: `barge_in`, `user`, `ptt`, `text`, `call` (the phone stopped ringing, or the talk button was pressed, while the caller was being announced) |
-| `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `ignored: "ringing"` (see below) |
+| `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `key: "phone_note"` (new notifications on the phone, one per line; read aloud unless the phone is silent), `ignored: "ringing"` (see below), `ignored: "echo"` (the microphone heard KOCHERLA read a message) |
 | `error` | `{where, message}` |
+
+### Staying awake
+
+Woken by its name, a session is `awake`, and `listening` does not close after `follow_up_s`. It ends with
+"take rest" (and the like), with `mic` off, or with `wake_enabled` off. `listen` (the microphone button on Home),
+push-to-talk and typed text do not make it awake. `state` is `idle` with `awake: true` while something is in the way: the computer
+plays sound, a phone call is on, or the other window is answering. The name is needed then, and it
+goes back to `listening` by itself afterwards. A yes or no counts for 120 seconds after the question.
 
 ### While the paired phone rings
 

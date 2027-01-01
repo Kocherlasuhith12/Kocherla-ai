@@ -4,4 +4,7 @@
     <string name="admin_description">Lets KOCHERLA lock this phone\'s screen when you ask. It cannot read, wipe or change anything.</string>
     <string name="lock_service_label">KOCHERLA Companion: lock like the side key</string>
     <string name="lock_service_description">Its only use: when you say \"lock my phone\" to KOCHERLA, it locks the screen the same way as pressing the side key, so Extend Unlock keeps working. It does not read the screen, see what you type, tap or type anything.</string>
+    <string name="notify_service_label">KOCHERLA Companion: read notifications</string>
+    <string name="screen_service_label">KOCHERLA Companion: read the screen when you ask</string>
+    <string name="screen_service_description">When you ask KOCHERLA \"what\'s on my phone\'s screen?\", it reads the text of the app on the screen once and sends it to your own PC over your home Wi-Fi. It does nothing at other times, stores nothing, skips password fields, and never taps or types. Some banking apps do not open while a service like this is on; turn it off here for those.</string>
 </resources>

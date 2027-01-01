@@ -26,6 +26,7 @@ from .config import get_settings
 from .lan.server import LanServer
 from .multilingual.detect import detect_language
 from .phone.announce import CallAnnouncer
+from .phone.notes import NoteReader
 from .security.guard import LocalGuard
 from .security.phrases import event_text
 from .services import build_services
@@ -188,6 +189,7 @@ async def lifespan(app: FastAPI):
         desktop.HALT.set()  # stopped before the restart: stays stopped until the owner resumes it
     if services.phone is not None:  # "Amma is calling your phone"
         services.phone.on_call = CallAnnouncer(services).on_call
+        services.phone.on_note = NoteReader(services).on_note  # "New notification. Ravi on WhatsApp: ..."
     tasks = [asyncio.create_task(_reminder_loop(app)), asyncio.create_task(_idle_unload_loop(app)),
              asyncio.create_task(_security_loop(app))]
     app.state.llama = None

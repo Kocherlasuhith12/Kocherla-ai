@@ -19,6 +19,8 @@ interface PhoneInfo {
   can_wake?: boolean
   can_call?: boolean
   can_brightness?: boolean
+  can_read_notifications?: boolean
+  can_read_screen?: boolean
 }
 interface Phone {
   id: string
@@ -43,6 +45,7 @@ interface PhoneStatus {
   phones: Phone[]
   history: HistoryItem[]
   apps: { label: string; package: string }[]
+  reads_notes?: boolean
 }
 interface LanDevice {
   id: string
@@ -184,6 +187,13 @@ export function MobilePage() {
                   {L('Modify system settings (brightness)')}
                   {!info.can_brightness && ` — ${L('allow it in the Companion app')}`}
                 </li>
+                {(['can_read_notifications', 'can_read_screen'] as const).map((k) => (
+                  <li key={k} className={info[k] ? 'text-teal' : 'text-saffron'}>
+                    {info[k] ? '✓ ' : '• '}
+                    {k === 'can_read_notifications' ? L('Read notifications (new ones aloud, and when you ask)') : L('Read the phone’s screen (only when you ask)')}
+                    {!info[k] && ` — ${info[k] === undefined ? L('needs Companion 0.7.0 or newer on the phone') : L('allow it in the Companion app')}`}
+                  </li>
+                ))}
                 <li className={info.can_side_lock ? 'text-teal' : 'text-saffron'}>
                   {info.can_side_lock ? '✓ ' : '• '}
                   {L('Lock like the side key')}
@@ -195,6 +205,23 @@ export function MobilePage() {
                     }`}
                 </li>
               </ul>
+            )}
+            {phone.connected && info.can_read_notifications && (
+              <div>
+                <button
+                  role="switch"
+                  aria-checked={!!st.reads_notes}
+                  disabled={busy}
+                  onClick={() => void command('phone_read_notifications', { on: !st.reads_notes })}
+                  className="flex min-h-11 items-center gap-2.5 rounded-full text-sm text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
+                >
+                  <span className="switch" />
+                  {L('Read new notifications aloud')}
+                </button>
+                <p className="indic text-xs text-muted">
+                  {L('On this computer only. When the phone is on vibrate, silent or Do Not Disturb they are shown, not spoken. One-time codes are hidden, and nothing that is read is saved.')}
+                </p>
+              </div>
             )}
             {msg && <p className="text-sm text-teal">{msg}</p>}
           </div>

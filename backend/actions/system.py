@@ -78,6 +78,41 @@ def get_volume() -> dict:
         return {"level": int(round(ev.GetMasterVolumeLevelScalar() * 100)), "muted": bool(ev.GetMute())}
 
 
+def workstation_locked() -> bool:
+    """Is this computer's lock screen up? False when Windows does not say."""
+    if not IS_WINDOWS:
+        return False
+    import ctypes
+
+    buf, n = ctypes.c_void_p(), ctypes.c_ulong()
+    wts = ctypes.windll.wtsapi32
+    wts.WTSQuerySessionInformationW.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p),
+                                                ctypes.POINTER(ctypes.c_ulong)]
+    wts.WTSFreeMemory.argtypes = [ctypes.c_void_p]
+    # this session's WTSINFOEX: the level, then (8 bytes in) id, state and SessionFlags: 0 locked, 1 unlocked
+    if not wts.WTSQuerySessionInformationW(None, 0xFFFFFFFF, 25, ctypes.byref(buf), ctypes.byref(n)) or not buf:
+        return False
+    try:
+        return n.value >= 20 and ctypes.cast(buf.value + 16, ctypes.POINTER(ctypes.c_long))[0] == 0
+    finally:
+        wts.WTSFreeMemory(buf)
+
+
+def output_peak() -> float:
+    """How loud the sound is that this computer is playing right now, 0..1 (any program; 0 when muted)."""
+    if not IS_WINDOWS:
+        return 0.0
+    from comtypes import CLSCTX_ALL
+    from pycaw.pycaw import AudioUtilities, IAudioMeterInformation
+
+    with _com():
+        speakers = AudioUtilities.GetSpeakers()
+        if speakers.EndpointVolume.GetMute():
+            return 0.0
+        meter = speakers._dev.Activate(IAudioMeterInformation._iid_, CLSCTX_ALL, None)
+        return float(meter.QueryInterface(IAudioMeterInformation).GetPeakValue())
+
+
 def set_volume(level: int) -> dict:
     level = max(0, min(100, int(level)))
     if not IS_WINDOWS:

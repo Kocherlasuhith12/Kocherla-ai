@@ -87,6 +87,7 @@ export class VoiceClient {
         ws.onmessage = (m) => this.onMessage(m)
         ws.onclose = () => this.onDrop(ws)
         this.state = 'idle' // a new server session starts idle
+        if (this.micOn) this.send({ type: 'mic', on: true })
         this.opts.onEvent({ type: 'connected' })
         resolve()
       }
@@ -144,10 +145,13 @@ export class VoiceClient {
       if (this.shouldStream()) this.ws?.send(e.data.pcm)
     }
     src.connect(this.node)
+    this.send({ type: 'mic', on: true })
     this.opts.onMicChange?.(true)
   }
 
+  /** Also ends "awake": without the microphone it cannot listen on. */
   stopMic(): void {
+    if (this.stream) this.send({ type: 'mic', on: false })
     this.node?.disconnect()
     this.node = null
     this.stream?.getTracks().forEach((t) => t.stop())

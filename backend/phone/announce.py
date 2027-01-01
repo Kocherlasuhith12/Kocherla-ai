@@ -27,10 +27,13 @@ class CallAnnouncer:
     def __init__(self, services) -> None:
         self.s = services
         self.task: asyncio.Task | None = None
+        self.hush: asyncio.Task | None = None
 
     def on_call(self, conn: PhoneConn) -> None:
         """PhoneHub.on_call: the phone rings, a call starts, or it is over. Runs in the event loop."""
         call = conn.call
+        if call["state"] != "idle":  # no message is read out into a call
+            self.hush = asyncio.create_task(self._hush())
         if call["state"] == "ringing":
             if not (call.get("quiet") or call.get("waiting")) and self.s.store.get_setting(SETTING_ANNOUNCE, True):
                 self._start(self._announce(conn))
@@ -63,6 +66,9 @@ class CallAnnouncer:
                 await asyncio.sleep(POLL_S)
         except Exception as e:  # noqa: BLE001 - the phone rings all the same
             self.s.monitor.record_error("phone_call", type(e).__name__)  # the message could name the caller
+
+    async def _hush(self) -> None:
+        await asyncio.gather(*(x.stop_reading() for x in list(self.s.sessions)), return_exceptions=True)
 
     async def _over(self, active: bool) -> None:
         await asyncio.gather(*(x.call_over(active) for x in list(self.s.sessions)), return_exceptions=True)

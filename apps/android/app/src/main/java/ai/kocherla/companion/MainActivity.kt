@@ -72,9 +72,9 @@ class MainActivity : Activity() {
         root.addView(text("KOCHERLA Companion", 24f, Color.WHITE, bold = true))
         root.addView(text("Lets KOCHERLA on your PC wake, unlock (with Smart Lock or your face), lock and open " +
             "apps, change the volume and brightness, make, answer or decline calls, say who is calling, play or " +
-            "pause music, use the flashlight, set alarms and timers, and open Swiggy, Zomato, Blinkit or Zepto on a " +
-            "search on this phone over your home Wi-Fi. You order and pay in the app yourself. KOCHERLA never stores " +
-            "or types your PIN.", 14f, muted))
+            "pause music, use the flashlight, set alarms and timers, open Swiggy, Zomato, Blinkit or Zepto on a " +
+            "search, and read this phone's notifications and screen to you, over your home Wi-Fi. Each needs the " +
+            "permission below. You order and pay in the app yourself. KOCHERLA never stores or types your PIN.", 14f, muted))
         status = text("", 16f, Color.WHITE, bold = true).also { it.setPadding(0, dp(18), 0, dp(2)) }
         pcLine = text("", 13f, muted)
         root.addView(status)
@@ -121,7 +121,8 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("Pair with this PC?")
             .setMessage("KOCHERLA at ${link.host}:${link.port} will be able to wake, lock and open apps on this phone, use its " +
-                "music, flashlight and clock, answer or decline calls, and make calls after asking you. " +
+                "music, flashlight and clock, answer or decline calls, and make calls after asking you. If you allow it " +
+                "in Android's settings, it also reads this phone's notifications, and its screen when you ask. " +
                 "Only do this with your own PC.")
             .setPositiveButton("Pair") { _, _ -> doPair(link) }
             .setNegativeButton("Cancel", null)
@@ -220,13 +221,25 @@ class MainActivity : Activity() {
             "calling?\". Android calls this permission \"Call logs\", but the app uses only the number of the call that " +
             "is ringing and sends it only to your PC; it never reads your call history. Names come from the Contacts " +
             "page on your PC.", Commands.canSeeCaller(this)) { ask(CALLER_PERMS, 5) }
+        perm("Read notifications", "KOCHERLA on your PC reads new notifications aloud as they come, and answers \"what " +
+            "are my notifications?\". They go only to your PC and are not saved. One-time codes (OTP) are blanked out on " +
+            "this phone first. Say \"stop reading my notifications\" to keep them quiet, or turn it off here for good. " +
+            "If the switch is greyed out: App info → ⋮ → Allow restricted settings.", NotifyService.allowed(this)) {
+            openNotificationAccess()
+        }
+        perm("Read the screen when you ask", "For \"what's on my phone's screen?\": reads the text of the open app once and " +
+            "sends it only to your PC. It skips password fields and does nothing at other times. Settings → Accessibility → " +
+            "Installed apps → \"KOCHERLA Companion: read the screen when you ask\" → On. Some banking and payment apps do " +
+            "not open while this is on; turn it off for those.", ScreenService.available) {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
         perm("Modify system settings (brightness)", "Lets \"phone brightness 40\" change the screen brightness. " +
             "Settings → Modify system settings → KOCHERLA Companion → On.", Settings.System.canWrite(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
         }
         if (Build.VERSION.SDK_INT >= 28) {
             perm("Lock like the side key (recommended)", "So \"lock my phone\" keeps Extend Unlock working. Settings → " +
-                "Accessibility → Installed apps → KOCHERLA Companion → On. Android warns strongly, but this service can " +
+                "Accessibility → Installed apps → \"KOCHERLA Companion: lock like the side key\" → On. Android warns strongly, but this service can " +
                 "only lock the screen: it does not read the screen or type. If the switch is greyed out: App info → ⋮ → " +
                 "Allow restricted settings.", LockService.available) {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -246,6 +259,14 @@ class MainActivity : Activity() {
             "your PC. Settings → Lock screen → Smart Lock → Trusted devices.", null) {
             startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
         }
+    }
+
+    private fun openNotificationAccess() {
+        val all = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        if (Build.VERSION.SDK_INT < 30) return startActivity(all)
+        val own = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, NotifyService.component(this).flattenToString())
+        runCatching { startActivity(own) }.onFailure { startActivity(all) }
     }
 
     private fun refresh() {

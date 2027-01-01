@@ -62,7 +62,7 @@ once.
 | What you see | What it means |
 |---|---|
 | “Say ‘Hey Kocherla’” | Waiting for the wake phrase. Nothing is sent anywhere and nothing is recorded. |
-| **Listening…** | It is hearing you. A red *Microphone on* badge is shown whenever the mic is active. |
+| **Listening…** | It is hearing you. A red *Microphone on* badge is shown whenever the mic is active. “Say ‘take rest’ when you don’t need me” under it means that it stays awake. |
 | **Thinking…** | Your speech is being transcribed and answered on this computer. |
 | **Speaking** | It is answering. **Just start talking to interrupt it.** |
 
@@ -82,8 +82,19 @@ on the **Conversations** page.
   listen is unsure, KOCHERLA listens once more with its more accurate model before deciding.
 - **Push-to-talk.** Hold **Space**, or the mic button, while you speak. This is useful in noisy
   rooms or if the wake phrase is missed.
-- **Follow-up.** After an answer, it listens for 8 seconds for a follow-up without the wake
-  phrase.
+- **It stays awake.** Called by name, KOCHERLA goes on listening after each answer, also when you are
+  quiet for a long time, so you don't say the name again. To end it, say *"take rest"*, *"okay, now you can rest"*,
+  *"you can sleep"* or *"sleep mode activate"*. It says that it rests and then waits for *"Hey Kocherla"*.
+  Turning the microphone off ends it too. **Stop** ends only the answer.
+  - While it is awake, it cannot tell whether you are talking to it or to somebody else in the room. It may answer
+    other talk, and what it heard is kept in **Conversations** like any question. Say *"take rest"* before you
+    talk to others.
+  - It waits for its name while this computer plays music or a video, and while you are on a phone call
+    on the paired phone. A few seconds after that is over, it listens on by itself. A TV or radio in the
+    room is not noticed.
+  - *"Sleep mode"* means KOCHERLA. For the computer, name it: *"put my laptop to sleep"*.
+- **Follow-up after the talk button.** If you did not call it by name (push-to-talk, or the microphone
+  button on Home), it listens for 8 seconds after an answer.
 - **Typing.** Use the box on **Home**. It is the same conversation, and the answers are shown and
   spoken there, too.
 - **Turn off.** Press *Turn off microphone*. The microphone is never used in the background
@@ -106,15 +117,20 @@ Kocherla" in the background**. It is off by default. While it is on:
   listens, thinks or speaks.
 - Saying *"Hey Kocherla"* drops the pill down into a card: what you said in a bubble, the
   answer under it, and a box to type in (press Enter or the round arrow to send). A light runs
-  round the box while KOCHERLA is thinking. The card folds back up 8 seconds after the conversation
-  goes quiet. Press **Esc** or the stop button to fold it at once. The orb at the top
+  round the box while KOCHERLA is thinking. Once it is quiet, the card folds back up: after 16 seconds
+  while KOCHERLA is awake (the pill goes on listening, without the name), otherwise after 8. Press **Esc** or the stop button to fold it at once. The orb at the top
   left opens the full KOCHERLA window.
+- **New notifications of your phone** drop down in the card and are read aloud, if you allow that in the Companion app
+  on the phone. Press **Esc** or the stop button to cut one short; *"stop reading my notifications"* turns it off. Ask
+  *"what are the recent notifications?"* or *"what's on my mobile screen?"* at any time. See
+  [android-companion.md](android-companion.md#notifications).
 - **Hold Ctrl+Alt to speak**, then let go. This works whenever the desktop app is running,
   even with background listening off. The microphone is open only while you hold the keys and
   for the follow-up after the answer. Ctrl+Alt shortcuts that use another key (and AltGr
   letters) do not start it.
-- While the main window is open on screen, the overlay does not listen. Use the main window's
-  microphone button instead, so the two never listen at once.
+- While the main window is open on screen, the overlay does not listen for its name. Use the main window's
+  microphone button instead. If KOCHERLA is awake when you open the main window, it goes on there when that
+  microphone is on, and otherwise in the pill. Only one of the two answers.
 
 ### Languages
 

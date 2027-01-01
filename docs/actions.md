@@ -276,7 +276,9 @@ The full Music Hub (library, playlists, queue, online and downloads) is describe
   list, not the Music Hub index.)
 * "music volume 40" changes only the music; "volume konchem tagginchu" changes the Windows volume.
 * While music plays, KOCHERLA's answers are not interrupted by the microphone, and with the wake
-  word on there is no follow-up listening window, so lyrics are not taken as commands.
+  word on it waits for its name before each command, so lyrics are not taken as commands. If it was
+  awake, it listens on by itself when the music is over. Sound from other programs (a video in the
+  browser) counts as well: once a second, Windows' own level meter says how loud the output is. No sound is recorded for it.
 * Online music and downloads are off by default (Music → Settings).
 * A song with no free, legal copy (most film songs) is never downloaded: KOCHERLA asks
   "play it on YouTube?" and opens the browser only after yes.
@@ -355,6 +357,9 @@ Android phone over the home Wi-Fi. Full guide: [android-companion.md](android-co
 | `phone_alarm` | "Set an alarm for 6:30 am on my phone": a one-time alarm within 24 hours, in the phone's clock app. Other days are refused | no | Android reports the phone's next alarm at that time; with an earlier alarm first, the reply says it could not check |
 | `phone_timer` | "Set a 10 minute timer on my phone", in the phone's clock app | no | not verified: Android does not report timers, and the reply says it asked |
 | `phone_clock` | "Show the alarms on my phone"; also "turn off my phone alarm", because KOCHERLA cannot change the phone's alarms and opens them for you | no | with Usage access: the clock is seen in front |
+| `phone_notifications` | "What are my notifications?", "read my WhatsApp messages", "what is my latest notification?": what is in the phone's notification shade. Needs Read notifications. Only on this computer; rules only, and not in routines | no | (read-only; only a count is written to the audit log) |
+| `phone_read_notifications` | "Stop reading my notifications", "read my notifications when they come": whether new ones are read out. Rules only, and a switch on the Mobile page | no | the saved setting |
+| `phone_screen` | "What's on my phone's screen?": the text of the open app, read once. Needs Read the screen when you ask. Only on this computer; rules only, and not in routines | no | text was read; a locked phone, the home screen or a picture is said so (only a count is written to the audit log) |
 
 The phone accepts only this fixed list, with validated arguments.
 

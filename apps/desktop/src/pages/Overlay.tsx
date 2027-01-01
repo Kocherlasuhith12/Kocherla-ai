@@ -19,13 +19,16 @@ preloadWakeSound()
 //   open    - the card: what you said, the answer, and a box to type in
 // It listens for the wake phrase only while "Listen for Hey Kocherla in the background" is on and
 // the main KOCHERLA window is hidden or minimised. Holding Ctrl+Alt (watched by the desktop app)
-// is push-to-talk at any time. In an ordinary browser tab it shows the card and never opens the mic.
+// is push-to-talk at any time. Called by name it stays awake until "take rest": the card folds up when
+// it is quiet, the pill goes on listening, also after the main window was opened (unless that one can). In an ordinary browser tab it shows the card and never opens the mic.
 
 type Invoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>
 const tauri = (window as unknown as { __TAURI_INTERNALS__?: { invoke: Invoke } }).__TAURI_INTERNALS__
 const invoke: Invoke = (cmd, args) => (tauri ? tauri.invoke(cmd, args) : Promise.resolve(null))
 
 const HIDE_AFTER_MS = 8000
+const HIDE_NOTE_MS = 12000 // a notification that is only shown
+const HIDE_AWAKE_MS = 16000 // as long as before: 8 s to answer back, then 8 s more
 const POLL_MS = 3000
 
 declare global {
@@ -37,6 +40,10 @@ declare global {
 export function Overlay() {
   const [state, setState] = useState<VoiceState>('off')
   const [micOn, setMicOn] = useState(false)
+  const [awake, setAwake] = useState(false)
+  const awakeRef = useRef(false)
+  const front = useRef(false) // the service knows that this window is the one to answer
+  const told = useRef<boolean | null>(null) // what the service was last told: is the main window on the screen?
   const [background, setBackground] = useState(false)
   const [open, setOpen] = useState(!tauri)
   const [heard, setHeard] = useState('')
@@ -95,14 +102,14 @@ export function Overlay() {
     closeTimer.current = setTimeout(done, 280)
   }, [])
 
-  const scheduleHide = useCallback(() => {
+  const scheduleHide = useCallback((after = HIDE_AFTER_MS) => {
     cancelHide()
     hideTimer.current = setTimeout(() => {
       // keep it open while the user is typing in it, or has a draft to check
       if (document.activeElement === input.current && input.current?.value) return
       if (draftRef.current) return
       collapse()
-    }, HIDE_AFTER_MS)
+    }, after)
   }, [collapse])
 
   // The wake intro's animation: a light sweep and a burst, timed to the sound's length; the orb
@@ -130,11 +137,20 @@ export function Overlay() {
         case 'state': {
           const s = e.state as VoiceState
           setState(s)
+          awakeRef.current = !!e.awake
+          setAwake(!!e.awake)
           if (s === 'idle') {
             if (openRef.current) scheduleHide()
+          } else if (s === 'listening' && e.awake) {
+            if (openRef.current) scheduleHide(HIDE_AWAKE_MS)
           } else if (s !== 'off') cancelHide()
           break
         }
+        case 'vad': // not while they are speaking
+          if (!awakeRef.current || !openRef.current) break
+          if (e.speaking) cancelHide()
+          else scheduleHide(HIDE_AWAKE_MS)
+          break
         case 'wake': {
           // Only open the card: what it shows (an email draft above all) stays until a new
           // request replaces it, so a stray wake (a TV, a word that sounds alike) wipes nothing.
@@ -162,6 +178,15 @@ export function Overlay() {
         case 'assistant_delta':
           setReply((r) => r + (e.text as string))
           break
+        case 'notice':
+          // New notifications on the phone: read out, or only shown when the phone is silent. An email draft stays.
+          if (e.key !== 'phone_note' || draftRef.current) break
+          setHeard('')
+          setReply(e.message as string)
+          setConfirm(null)
+          expand()
+          scheduleHide(HIDE_NOTE_MS) // not while it is being read out: see 'state'
+          break
         case 'email_draft':
           setDraft({ to: e.to as string, name: e.name as string, subject: e.subject as string, body: e.body as string })
           expand()
@@ -176,10 +201,14 @@ export function Overlay() {
         }
         case 'connected':
           setState('idle')
+          front.current = false
+          told.current = null
           client.current?.configure({ wake_enabled: true, wake_sound: true })
           break
         case 'disconnected':
           setState('off')
+          awakeRef.current = false
+          setAwake(false)
           break
       }
     },
@@ -207,13 +236,20 @@ export function Overlay() {
         }
         setBackground(cfg.background_wake)
         await invoke('set_background', { on: cfg.background_wake })
+        if (c.connected && told.current !== (mainVisible !== false)) {
+          // new notifications of the phone are shown here, or in the main window when that is open
+          told.current = mainVisible !== false
+          c.send({ type: 'overlay', main_visible: told.current })
+        }
         const want = cfg.background_wake && mainVisible === false
         if (want && !c.micOn) {
           await c.startMic()
           c.configure({ wake_enabled: true, wake_sound: true })
-        } else if (!want && c.micOn && !openRef.current && !ptt.current.want) {
-          c.stopMic()
         }
+        if (want && !front.current) c.send({ type: 'mic', on: true, front: true })
+        else if (!want && (front.current || awakeRef.current) && !ptt.current.want) c.send({ type: 'hand_over' })
+        if (want || !ptt.current.want) front.current = want
+        if (!want && c.micOn && !openRef.current && !ptt.current.want && !(awakeRef.current && cfg.background_wake)) c.stopMic()
       } catch {
         // backend restarting or microphone unavailable: try again on the next tick
       }
@@ -328,7 +364,7 @@ export function Overlay() {
               expand()
               setTimeout(() => input.current?.focus(), 50)
             }}
-            title="KOCHERLA is listening for “Hey Kocherla”"
+            title={awake ? 'KOCHERLA is awake. Say “take rest” when you don’t need it' : 'KOCHERLA is listening for “Hey Kocherla”'}
             className="ov-pill flex h-[38px] w-[200px] items-center justify-center gap-1.5 overflow-hidden rounded-b-2xl border border-t-0 border-line bg-canvas transition-transform duration-200 ease-out hover:scale-[1.04] active:scale-95"
           >
             <FireOrb size={38} orb={6.6} ring={12.2} sense={sense} />

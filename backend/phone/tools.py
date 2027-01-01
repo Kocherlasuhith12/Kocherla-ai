@@ -6,7 +6,8 @@ import re
 
 from ..actions import contacts
 from ..tools.registry import Tool, ToolError, ToolRegistry
-from .hub import UNLOCK_TIMEOUT_S, PhoneError, PhoneHub
+from ..security.context import current_device
+from .hub import UNLOCK_TIMEOUT_S, PhoneError, PhoneHub, clean_note, clean_screen
 
 SETTING_ANNOUNCE = "phone_announce_calls"  # say who is calling when the phone rings; on unless turned off
 
@@ -77,6 +78,12 @@ def caller_of(call: dict, saved: list[dict]) -> dict:
     c = next((x for x in saved if key and x.get("phone") == key), None)
     return {"number": number, "hidden": call.get("hidden") is True, "name": c["name"] if c else "",
             "names": contacts.names_of(c) if c else []}
+
+
+def _pc_only() -> None:
+    """Private messages are read out on the owner's computer, not on every tablet that is paired with it."""
+    if current_device.get() is not None:
+        raise ToolError("That can only be done on your computer.", "sec_pc_only")
 
 
 def _level_args(level: int | None, delta: int | None) -> dict:
@@ -314,6 +321,57 @@ class PhoneActions:
                 "the phone opened its clock; without Usage access it cannot check the screen")
         return {"tab": tab, "change": change, "state": state, "verified": ok, "verification": note}
 
+    def _asks_new_app(self, flag: str) -> None:
+        try:
+            info = self.hub.phone().info
+        except PhoneError as e:
+            raise ToolError(str(e), e.code) from None
+        if flag not in info:
+            raise ToolError("the Companion app on the phone is too old for this", "phone_needs_update")
+
+    def notifications(self, app: str = "", only: str = "", one: bool = False) -> dict:
+        """What is in the phone's notification shade, newest first. ``app``: only from this app, or this person."""
+        _pc_only()
+        self._asks_new_app("can_read_notifications")
+        r = _run(self.hub, "notifications")
+        raw, now = r.get("notes"), r.get("now")
+        notes = [n for n in (clean_note(x) for x in (raw[:40] if isinstance(raw, list) else [])) if n]
+        for n in notes:
+            n["age_s"] = max(0, (now - n["at"]) / 1000) if isinstance(now, int) and n["at"] else 0
+        if only == "messages":
+            notes = [n for n in notes if n["message"]]
+        name = app.strip()
+        if name:
+            key = re.sub(r"[^\w]+", "", name.lower())
+            plain = lambda s: re.sub(r"[^\w]+", "", s.lower())  # noqa: E731
+            hit = [n for n in notes if key and key in plain(n["app"])]
+            if hit:
+                name = hit[0]["app"]
+            else:  # "any message from Amma?": who it is from
+                hit = [n for n in notes if key and (key in plain(n["title"]) or any(key in plain(x.split(":")[0]) for x in n["lines"] if ":" in x))]
+            notes = hit
+        return {"notes": notes, "count": len(notes), "app": name, "only": only, "one": one}
+
+    def read_notifications(self, on: bool = True) -> dict:
+        _pc_only()
+        if on:
+            self._asks_new_app("can_read_notifications")
+            if not self.hub.phone().info["can_read_notifications"]:
+                self.hub.set_reads_notes(True)
+                raise ToolError("'Read notifications' is not allowed in the Companion app", "phone_needs_notifications")
+        self.hub.set_reads_notes(on)
+        saved = self.hub.reads_notes is bool(on)
+        return {"on": bool(on), "verified": saved,
+                "verification": "saved in KOCHERLA's settings" if saved else "the setting was not saved"}
+
+    def screen(self) -> dict:
+        """The text of the app on the phone's screen, read once."""
+        _pc_only()
+        self._asks_new_app("can_read_screen")
+        r = clean_screen(_run(self.hub, "read_screen"))
+        return {**r, "verified": r["state"] == "ok", "verification":
+                f"read {len(r['pieces'])} pieces of text" if r["state"] == "ok" else f"nothing read ({r['state']})"}
+
     def list_apps(self) -> dict:
         r = _run(self.hub, "list_apps")
         return {"apps": [a["label"] for a in self.hub.phone().apps], "count": len(r.get("apps") or [])}
@@ -380,6 +438,16 @@ def register_phone_actions(reg: ToolRegistry, hub: PhoneHub) -> PhoneActions:
         Tool("phone_clock", "Open the list of alarms or timers in the clock app of the user's paired Android phone",
              {"tab": {"type": "string", "enum": ["alarms", "timers"]}, "change": {"type": "boolean"}}, a.clock,
              verifies=True, category="phone"),
+        # what other people wrote: only by a rule or a button, and never in the audit log
+        Tool("phone_notifications", "Read the notifications on the user's paired Android phone",
+             {"app": {"type": "string", "maxLength": 40}, "only": {"type": "string", "enum": ["", "messages"]},
+              "one": {"type": "boolean"}}, a.notifications, category="phone", routable=False,
+             audit_result=lambda r: f"read {r.get('count', 0)} notifications (not written to the log)"),
+        Tool("phone_read_notifications", "Read new notifications of the user's phone out as they come, or stop that",
+             {"on": {"type": "boolean"}}, a.read_notifications, verifies=True, category="phone", routable=False),
+        Tool("phone_screen", "Read the text on the screen of the user's paired Android phone", {}, a.screen,
+             verifies=True, category="phone", routable=False,
+             audit_result=lambda r: f"{r.get('state')}: {len(r.get('pieces', []))} pieces of text (not written to the log)"),
         Tool("phone_list_apps", "List the apps installed on the user's paired Android phone", {}, a.list_apps,
              category="phone", routable=False),
     ):

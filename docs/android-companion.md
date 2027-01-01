@@ -1,6 +1,6 @@
 # KOCHERLA Companion (Android)
 
-**Status: phase 1 and the small additions of phase 4, experimental.** Tested with a simulated phone over the real encrypted
+**Status: phase 1, the small additions of phase 4, and reading notifications and the screen (0.7.0), experimental.** Tested with a simulated phone over the real encrypted
 connection (`tests/unit/test_phone.py`), and on one real phone (Samsung Galaxy A53 5G, Android 15,
 2026-12-31), with the PC on the phone's own hotspot:
 - pairing, wake, open app, battery and the admin lock worked;
@@ -13,6 +13,11 @@ connection (`tests/unit/test_phone.py`), and on one real phone (Samsung Galaxy A
 Not yet tested on the phone: closing apps (0.3.0), volume, brightness, the dialer, calls and
 declining calls (0.4.0), answering calls and saying who is calling (0.6.0), and a locked phone that
 needs the PIN (0.6.0 keeps its PIN screen open; before, that screen could close at once).
+
+Reading notifications and the screen (0.7.0) was checked on the same phone on 2027-01-01: a sample message posted on
+it was read aloud after about 3 seconds, and the list of notifications and the text of the open app arrived. Not
+yet tested there: messages from real chat apps, vibrate and silent, and how banking apps react to the
+screen-reading switch.
 
 Store searches (0.5.0, and Zepto in 0.5.1) were checked on the same phone on 2026-12-31 (see
 "Food and groceries"). Not yet tested there: Zomato, a locked phone, a phone without the store's
@@ -46,9 +51,13 @@ app (`apps/android`, Kotlin, about 3 MB).
 | "set a 10 minute timer on my phone", "फ़ोन पर दस मिनट का टाइमर लगाओ" | A timer in the phone's own clock app |
 | "show the alarms on my phone", "turn off my phone alarm" | Opens the alarms (or timers) on the phone, where you change them |
 | "order biryani on Swiggy", "blinkit lo milk kavali", "स्विगी से बिरयानी मंगाओ" | Opens the store's app on a search for it. You add to the cart and pay yourself (see "Food and groceries") |
+| "what are my notifications?", "what are the recent notifications", "read my WhatsApp messages", "any message from Amma?", "నా నోటిఫికేషన్లు చదువు", "मेरी नोटिफिकेशन पढ़ो" | Shows and reads up to 5, newest first (see "Notifications") |
+| "what is my latest notification?" | Only the newest |
+| "stop reading my notifications", "read my notifications when they come" | Turns reading new ones aloud off or on. It is on once you allow it on the phone |
+| "what's on my phone's screen?", "what's on my screen on mobile", "నా ఫోన్ స్క్రీన్ మీద ఏముంది", "मेरे फ़ोन की स्क्रीन पर क्या है" | Reads the text of the app that is open on the phone (see "The phone's screen") |
 
 Answering calls, saying who is calling, music, the flashlight, alarms and timers need Companion
-**0.6.0**. With an older app, KOCHERLA asks you to update it, and does not say who is calling.
+**0.6.0**; notifications and the screen need **0.7.0**. With an older app, KOCHERLA asks you to update it, and does not say who is calling.
 
 The **Mobile Companion** page on the PC shows:
 - the phone, with battery, network and screen state;
@@ -59,8 +68,7 @@ The **Mobile Companion** page on the PC shows:
 
 Every command is also written to the audit log (Tools & Permissions).
 
-Coming in later phases: notifications and replies (phase 2), reading the screen and multi-step
-commands (phase 3).
+Coming later: answering messages from a notification, and multi-step commands on the phone.
 
 ## How unlocking works (and what it does not do)
 
@@ -159,6 +167,39 @@ ringing or on, and answer or end calls).
   memory while the phone rings; it is not in the command history or the audit log. If you ask "who
   is calling?", the answer is kept in the voice history like any other answer, unless you turned
   that off.
+
+### Notifications
+
+- **New notifications are read aloud as they come**, after "New notification, sir." They appear in the card at the
+  top of the screen, or in the main window while that is open. Several that come together are read
+  together. Afterwards KOCHERLA is as it was: awake, or waiting for its name.
+- **On vibrate, silent or Do Not Disturb they are only shown.** A muted chat, or an app whose notifications are
+  silent on the phone, is not read out. You can still ask for it.
+- **It waits for a quiet moment:** not while you speak or KOCHERLA answers, while it waits for your yes or no, during a
+  call, or while this computer is locked. After two minutes without one, it leaves them for when you ask. If
+  the phone rings while it reads, it stops.
+- **When you ask**, it reads what is in the phone's notification shade. What you have swiped away is gone.
+- **One-time codes (OTP) are blanked out on the phone** before anything is sent: shown as "••••", said as
+  "a hidden code". They are recognised by words such as "OTP", "code" or "password" near a number, so an unusual
+  wording can slip through.
+- **Left out:** running ones (music, downloads, calls), system ones, and those an app marks as secret.
+- **Only on this computer.** A paired iPad cannot ask for them or hear them.
+- **Nothing it reads is saved.** In Conversations stands only that it read from your phone; the audit log
+  has a count. The texts are never given to the AI model. A command in somebody's message is not carried out,
+  also when the microphone hears KOCHERLA read it.
+- It does not answer, open or remove a notification.
+
+### The phone's screen
+
+- **Only when you ask.** It reads the text of the open app once: "Your phone shows WhatsApp, sir. …", up to
+  120 words aloud; the card shows more.
+- It reads text that Android offers to screen readers. Text inside pictures, videos and games is not
+  found, and it does not describe pictures.
+- Password fields are skipped, codes are blanked out as in notifications, and a locked phone or its home screen is
+  not read.
+- It never taps, types or scrolls. Like notifications, it works only on this computer, and nothing is saved.
+- **Some banking and payment apps do not open, or warn you, while this is on.** It is its own switch, so you
+  can turn it off and keep the side-key lock.
 
 ### Music and videos
 
@@ -314,6 +355,8 @@ pretend to be your PC.
 | Say who is calling | Optional: the caller's number while the phone rings. Android calls it "Call logs"; the call history is never read |
 | Modify system settings | Optional: "phone brightness 40". Settings → Modify system settings → KOCHERLA Companion → On |
 | Lock like the side key (accessibility) | "Lock my phone" without making the next unlock need the PIN. Lock only; see "Locking" |
+| Read notifications | Optional: Android's "Notification access", for reading new notifications and answering "what are my notifications?". The PC asks for new ones only while reading aloud is on |
+| Read the screen when you ask (accessibility) | Optional: "what's on my phone's screen?". A second service, apart from the lock; see "The phone's screen" |
 | Lock the screen (device admin) | Fallback for "lock my phone". This is its only admin power: no wiping, no reading |
 | Battery: Unrestricted | App info → Battery → **Unrestricted**, so the phone does not put the app to sleep |
 | Extend Unlock | Pair the PC over Bluetooth first. Then Settings → Lock screen and AOD → Extend Unlock → Trusted devices → add your PC (older phones: Smart Lock) |
@@ -348,9 +391,8 @@ A53 5G, Android 15.
   background.
 - **Face recognition** on these phones uses the ordinary front camera, so a photo can sometimes
   fool it. It is convenient, but weaker than a PIN.
-- The side-key lock (an accessibility service) needs **"Allow restricted settings"**, because the
-  app is sideloaded: App info → ⋮ → **Allow restricted settings**. So will phase 2 (notifications)
-  and phase 3 (screen reading).
+- The side-key lock, reading the screen (both accessibility services) and reading notifications need **"Allow
+  restricted settings"**, because the app is sideloaded: App info → ⋮ → **Allow restricted settings**.
 
 ## Security
 
@@ -371,10 +413,12 @@ A53 5G, Android 15.
   - `set_alarm`, with an hour and a minute, and `set_timer`, with 1 to 86,400 seconds;
   - `shop`, with a store from a fixed list (Swiggy, Instamart, Zomato, Blinkit, Zepto) and at
     most 80 characters of search words. The app builds the link itself.
+  - `notify` (on, off: pass new notifications on), `notifications` and `read_screen`, without anything else to set.
   - Nothing the phone sends is run: app names and device details are trimmed text, and a caller's
     number is digits only.
-- **Never chosen by the AI model:** answering calls, saying who is calling, and turning that on or
-  off work only by the fixed voice rules.
+- **Never chosen by the AI model:** answering calls, saying who is calling, reading notifications or the
+  screen, and turning these on or off work only by the fixed voice rules (or the button on the Mobile page). A routine
+  cannot hold the reading ones.
 - **Stopping it:**
   - **Emergency disconnect** on the PC cuts the phone off at once and turns phone control off.
   - **Disconnect** on the Security page, or "disconnect my phone", keeps the phone out but paired.
@@ -428,11 +472,14 @@ Libraries (both Apache-2.0):
     - browser devices refused;
   - while the phone rings: only call commands without the wake phrase, silence when the phone is
     silent, and nothing taken from your talk on the phone (`test_phone_ringing.py`).
+  - notifications and the screen: what is shown, said and left out, when it waits, that nothing read is saved or taken
+    for a command, no permission, an older app, and paired devices refused (`test_phone_notes.py`).
 - **App (`apps/android/app/src/test`):**
   - pairing-link checks (home addresses only, fingerprint required);
   - the brightness slider curve;
   - the store search links (words cannot change the link);
   - what the PC is told about a call, from the two broadcasts Android sends for it;
   - when an alarm counts as set;
+  - which numbers are codes and are blanked out, and which messages of a chat are new;
   - the QR scanner's runtime libraries.
 - **Real phone:** see the status at the top.
