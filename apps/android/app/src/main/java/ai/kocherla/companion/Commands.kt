@@ -41,13 +41,14 @@ class CmdError(val code: String, message: String) : Exception(message)
 
 /**
  * The fixed list of things the PC may ask for. Anything else is refused. None of them read
- * contacts or the call log, type text or touch the lock screen's PIN: "unlock" asks
+ * contacts or the call log, type into an app or touch the lock screen's PIN: "unlock" asks
  * Android to dismiss the lock screen, which it does only when Smart Lock or face recognition allows.
  * "call" dials only the number the PC sends, after the user said yes on the PC. "shop" opens a store
  * from the fixed list in Shop.kt on a search; it never orders or pays. (Who is calling comes from
  * Android's own broadcast while the phone rings, only with the user's permission: CallTracker.kt.)
- * "notify" and "notifications" need "Read notifications" (NotifyService.kt), and "read_screen" needs "Read the
- * screen when you ask" (ScreenService.kt); the user turns each on, and off again, in Android's Settings.
+ * "notify", "notifications" and "reply" need "Read notifications" (NotifyService.kt), and "read_screen" needs "Read
+ * the screen when you ask" (ScreenService.kt); the user turns each on, and off again, in Android's Settings. "reply"
+ * sends words into one chat's own reply box, after the user said "yes" to them on the PC.
  */
 object Commands {
     private val PACKAGE = Regex("^[A-Za-z][\\w]*(\\.[A-Za-z_][\\w]*)+$")
@@ -74,6 +75,7 @@ object Commands {
         "shop" -> shop(ctx, args.optString("store"), args.optString("query"))
         "notify" -> JSONObject().put("on", notifyOn(ctx, args.optString("state")))
         "notifications" -> notifications(ctx)
+        "reply" -> reply(ctx, args.optString("key"), args.optString("who"), args.optString("text"))
         "read_screen" -> readScreen(ctx)
         else -> throw CmdError("bad_command", "unknown command")
     }
@@ -89,13 +91,25 @@ object Commands {
         return state == "on"
     }
 
+    private fun noReader() = CmdError("failed", "Android has not connected the notification reader")
+
     /** What is in the notification shade now, newest first. */
     private fun notifications(ctx: Context): JSONObject {
         needNotes(ctx)
         NotifyService.reconnect(ctx)
         waitFor(3000) { NotifyService.current() != null }
-        val notes = NotifyService.current() ?: throw CmdError("failed", "Android has not connected the notification reader")
+        val notes = NotifyService.current() ?: throw noReader()
         return JSONObject().put("notes", notes).put("now", System.currentTimeMillis())
+    }
+
+    private val NOTE_KEY = Regex("^[0-9a-f]{1,8}$")
+
+    /** Answer the chat [key], which the PC takes for [who]'s, through its notification. */
+    private fun reply(ctx: Context, key: String, who: String, text: String): JSONObject {
+        needNotes(ctx)
+        if (!NOTE_KEY.matches(key) || who.isBlank() || who.length > 200 || !Notes.validAnswer(text))
+            throw CmdError("bad_command", "bad reply")
+        return JSONObject().put("state", NotifyService.reply(key, who, text) ?: throw noReader())
     }
 
     /** The text of the app on the screen: "ok", "home" (the home screen), "locked", "off" or "empty". */
@@ -181,7 +195,8 @@ object Commands {
             .put("can_wake", Settings.canDrawOverlays(ctx)).put("can_see_apps", Foreground.allowed(ctx))
             .put("can_call", canCall(ctx)).put("can_see_caller", canSeeCaller(ctx))
             .put("can_brightness", Settings.System.canWrite(ctx))
-            .put("can_read_notifications", NotifyService.allowed(ctx)).put("can_read_screen", ScreenService.available)
+            .put("can_read_notifications", NotifyService.allowed(ctx)).put("can_reply", NotifyService.allowed(ctx))
+            .put("can_read_screen", ScreenService.available)
             .put("model", Build.MODEL).put("manufacturer", Build.MANUFACTURER)
             .put("android", Build.VERSION.RELEASE).put("sdk", Build.VERSION.SDK_INT)
             .put("app_version", BuildConfig.VERSION_NAME)

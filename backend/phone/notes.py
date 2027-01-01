@@ -6,6 +6,8 @@
   or Do Not Disturb they are only shown. Nothing is read while this computer is locked or a call is on.
 * "What are my notifications?" asks the phone for the ones in its notification shade.
 
+A chat can be answered by voice: reply.py.
+
 The texts were written by other people and apps. They are shown and spoken, never followed as instructions and
 never given to the language model, and they are not saved: not in the conversation, the audit log or the
 phone's command history. One-time codes are blanked out on the phone before anything is sent.
@@ -211,7 +213,7 @@ class NoteReader:
         if k in self.told and not note["message"]:  # somebody may well write "ok" twice
             return
         self.told[k] = now
-        self.waiting = [*self.waiting, {**note, "came": now}][-MAX_WAITING:]
+        self.waiting = [*self.waiting, {**note, "came": now, "device": conn.device["id"]}][-MAX_WAITING:]
         if self.task is None or self.task.done():
             self.task = asyncio.create_task(self._run())
 
@@ -237,7 +239,11 @@ class NoteReader:
                     batch, self.waiting = self.waiting, []
                     lang = sess.notice_language()
                     shown, said = new_notes(batch, lang, self.s.store.list_contacts())
-                    if await sess.announce_notes(shown, said, aloud=not all(n["quiet"] for n in batch)):
+                    read = merge(batch)[-READ_AT_ONCE:]
+                    if await sess.announce_notes(shown, said, aloud=not all(n["quiet"] for n in batch),
+                                                 reply=any(n.get("reply") for n in read)):
+                        for n in read:
+                            self.s.phone.chats.told([n], n["device"])
                         continue
                     self.waiting = batch + self.waiting  # the user began to speak: a moment later
                 await asyncio.sleep(POLL_S)

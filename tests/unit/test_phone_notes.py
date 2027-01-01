@@ -34,7 +34,8 @@ def spoken(said):
 def test_a_notification_is_cut_down_to_known_fields():
     n = clean_note({"app": "WhatsApp", "package": "com.whatsapp", "title": " Ravi\u202e\n", "lines": ["Hi\x00 there", 5, "", "x" * 5000],
                     "message": "yes", "at": "now", "extra": {"a": 1}, "key": "k"})
-    assert n == {"app": "WhatsApp", "package": "com.whatsapp", "title": "Ravi", "lines": [n["lines"][0], "x" * 600], "message": False, "key": "k", "at": 0}
+    assert n == {"app": "WhatsApp", "package": "com.whatsapp", "title": "Ravi", "lines": [n["lines"][0], "x" * 600], "message": False, "reply": False, "group": False,
+                 "key": "k", "at": 0}
     assert n["lines"][0].split() == ["Hi", "there"]
     assert clean_note({"package": "com.sample.shop", "title": "Order"})["app"] == "shop"
     for bad in (None, "x", [], {}, {"app": "WhatsApp"}, {"app": "WhatsApp", "title": " ", "lines": "abc"}):
@@ -375,7 +376,7 @@ def test_an_error_is_recorded_without_the_message(phone):
     async def go():
         card = await overlay(phone.home.page())
 
-        async def broken(shown, said, aloud):
+        async def broken(shown, said, aloud, reply):
             raise RuntimeError(shown)
 
         card.announce_notes = broken

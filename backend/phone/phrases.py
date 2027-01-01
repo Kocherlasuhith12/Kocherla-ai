@@ -37,6 +37,33 @@ P = {
                             "आपके फ़ोन की सूचनाओं में कोई नया मैसेज नहीं है।"),
     "notes_more": ("And {n} older ones.", "ఇంకా {n} పాతవి ఉన్నాయి.", "और {n} पुरानी हैं।"),
     "note_from": ("{name} on {app}", "{app}లో {name}", "{app} पर {name}"),
+    # answering a message (reply.py); "who" is "Ravi on WhatsApp"
+    "reply_group": ("the group {name} on {app}", "{app}లో {name} గ్రూప్", "{app} पर {name} ग्रुप"),
+    "reply_ask": ("Shall I reply “{m}” to {who}? Say yes or no.", "{who}కి “{m}” అని రిప్లై పంపాలా? అవును లేదా వద్దు అని చెప్పండి.",
+                  "क्या मैं {who} को “{m}” जवाब भेजूँ? हाँ या नहीं कहिए।"),
+    "reply_what": ("What should I say to {who}?", "{who}కి ఏమని రిప్లై ఇవ్వాలి?", "{who} को क्या जवाब दूँ?"),
+    "reply_sent": ("Replied to {who}.", "{who}కి రిప్లై పంపాను.", "{who} को जवाब भेज दिया।"),
+    "reply_passed": ("I gave your reply for {who} to your phone, but I couldn't see that it was sent. Please check it there.",
+                     "{who}కి రిప్లై మీ ఫోన్‌కి ఇచ్చాను, కానీ అది వెళ్ళిందో లేదో చూడలేకపోయాను. ఒకసారి ఫోన్‌లో చూడండి.",
+                     "{who} का जवाब फ़ोन को दे दिया, पर पक्का नहीं कर पाया कि वह गया। एक बार फ़ोन में देख लीजिए।"),
+    "reply_gone": ("The message of {who} is no longer in your phone's notifications, so I can't answer it from here.",
+                   "{who} మెసేజ్ ఇప్పుడు మీ ఫోన్ నోటిఫికేషన్లలో లేదు, అందుకే ఇక్కడి నుండి రిప్లై ఇవ్వలేను.",
+                   "{who} का मैसेज अब आपके फ़ोन की सूचनाओं में नहीं है, इसलिए यहाँ से जवाब नहीं दे सकता।"),
+    "reply_none": ("There is no message in your phone's notifications that I can answer.",
+                   "రిప్లై ఇవ్వడానికి మీ ఫోన్ నోటిఫికేషన్లలో మెసేజ్ ఏదీ లేదు.",
+                   "आपके फ़ोन की सूचनाओं में ऐसा कोई मैसेज नहीं है जिसका मैं जवाब दे सकूँ।"),
+    "reply_no_chat": ("I can't find a message from {name} in your phone's notifications, so I can't answer it.",
+                      "మీ ఫోన్ నోటిఫికేషన్లలో {name} నుండి మెసేజ్ కనిపించలేదు, అందుకే రిప్లై ఇవ్వలేను.",
+                      "आपके फ़ोन की सूचनाओं में {name} का मैसेज नहीं मिला, इसलिए जवाब नहीं दे सकता।"),
+    "phone_reply_gone": ("That message is no longer in your phone's notifications, so I didn't send your reply.",
+                         "ఆ మెసేజ్ ఇప్పుడు మీ ఫోన్ నోటిఫికేషన్లలో లేదు, అందుకే మీ రిప్లై పంపలేదు.",
+                         "वह मैसेज अब आपके फ़ोन की सूचनाओं में नहीं है, इसलिए आपका जवाब नहीं भेजा।"),
+    "phone_reply_locked": ("That app wants your phone to be unlocked first, so I didn't send your reply.",
+                           "ఆ యాప్‌కి ముందు ఫోన్ అన్‌లాక్ కావాలి, అందుకే మీ రిప్లై పంపలేదు.",
+                           "उस ऐप के लिए पहले फ़ोन अनलॉक होना चाहिए, इसलिए आपका जवाब नहीं भेजा।"),
+    "phone_reply_unknown": ("Your phone didn't tell me whether your reply was sent. Please check it there.",
+                            "మీ రిప్లై వెళ్ళిందో లేదో ఫోన్ చెప్పలేదు. ఒకసారి ఫోన్‌లో చూడండి.",
+                            "फ़ोन ने नहीं बताया कि आपका जवाब गया या नहीं। एक बार फ़ोन में देख लीजिए।"),
     "messages_last": ("{n} messages. The last one:", "{n} మెసేజ్‌లు. చివరిది:", "{n} मैसेज। आख़िरी:"),
     "hidden_code": ("a hidden code", "దాచిన కోడ్", "छिपा हुआ कोड"),
     "a_link": ("a link", "ఒక లింక్", "एक लिंक"),
@@ -365,6 +392,10 @@ def phone_phrase(tool: str, res: dict, lang: str) -> str:
         from .notes import screen_answer
 
         return screen_answer(r, lang)[0]
+    if tool == "phone_reply":
+        from .reply import who
+
+        return _p("reply_sent" if r.get("verified") else "reply_passed", lang, who=who(r["chat"], lang))
     if tool == "phone_read_notifications":
         return _p("notes_on" if r.get("on") else "notes_off", lang)
     if tool == "phone_unlock":

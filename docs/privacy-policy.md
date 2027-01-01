@@ -120,6 +120,11 @@ fields are skipped. Your computer shows and speaks these texts and does not save
 only how many there were, and the AI model never gets them. They are not read out on paired devices. Anyone near your
 computer can hear or see them: say "stop reading my notifications" to end that.
 
+**Answering a message:** if you say "reply …" and then yes, your words go to your phone, and the phone hands them to the
+app the message came from, which sends them as its own message. That app's own rules apply from there. Your words are kept in
+Conversations and the audit log like anything you say to KOCHERLA; the name of the person is not added. KOCHERLA never
+sends a message without your yes.
+
 A number you ask KOCHERLA to call or
 dial is recorded in the local audit log.
 

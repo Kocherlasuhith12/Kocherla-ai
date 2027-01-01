@@ -133,6 +133,21 @@ def test_noise_is_not_answered(tmp_path):
     assert got == ["Lock my phone."]
 
 
+def test_a_quick_no_is_heard_but_a_click_never_says_yes(tmp_path):
+    s, notices, got, lengths = _session(tmp_path, ["Yes.", "you", "No."])
+
+    async def go():
+        s.pending_action = object()  # KOCHERLA asked "Shall I send it?"
+        for speech in (0.05, 0.2, 0.2, 0.2):  # the first is not even transcribed
+            await s._turn(_audio(1.5), speech_s=speech)
+        s.pending_action = None
+        await s._turn(_audio(1.5), speech_s=0.2)  # nothing was asked: no speech
+
+    asyncio.run(go())
+    assert got == ["No."] and len(lengths) == 3
+    assert [n.get("ignored") for n in notices] == ["noise"] * 4
+
+
 def test_an_unfinished_sentence_waits_for_the_rest(tmp_path):
     s, notices, got, lengths = _session(tmp_path, ["Can you...", "Can you open YouTube on my phone?"])
 

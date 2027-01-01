@@ -47,7 +47,7 @@ Companion app.
 ## Phone: notifications and screen
 
 Needs Companion 0.7.0, with "Read notifications" and "Read the screen when you ask" allowed in it. New notifications are
-then read out by themselves. Only on this computer.
+then read out by themselves. Only on this computer. Replying needs Companion 0.8.0.
 
 | Say | What happens |
 |---|---|
@@ -55,6 +55,10 @@ then read out by themselves. Only on this computer.
 | "what is my latest notification?" | Reads the newest |
 | "read my messages", "who messaged me?" | Only chats and SMS |
 | "read my WhatsApp notifications", "read notifications from Amma" | Only from that app or person |
+| "reply, yes, I'm on my way" (right after a message was read) | Asks "Shall I reply … to Ravi on WhatsApp?" and sends it only after you say yes |
+| "reply to Ravi, see you at five", "reply on WhatsApp, I'm late" | The same, to that person or app, while the message is still in the phone's notifications |
+| "tell him I'm late", "say yes" | The same, within a minute and a half after a message was read |
+| "reply" | KOCHERLA asks what to say |
 | "stop reading my notifications" | New ones are not read out any more. You can still ask |
 | "read my notifications when they come" | Reads new ones out again |
 | "what's on my phone's screen?", "what's on my mobile screen?", "read my phone screen" | Reads the text of the app that is open on the phone |

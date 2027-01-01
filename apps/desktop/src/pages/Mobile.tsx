@@ -21,6 +21,7 @@ interface PhoneInfo {
   can_brightness?: boolean
   can_read_notifications?: boolean
   can_read_screen?: boolean
+  can_reply?: boolean
 }
 interface Phone {
   id: string
@@ -187,11 +188,16 @@ export function MobilePage() {
                   {L('Modify system settings (brightness)')}
                   {!info.can_brightness && ` — ${L('allow it in the Companion app')}`}
                 </li>
-                {(['can_read_notifications', 'can_read_screen'] as const).map((k) => (
+                {(['can_read_notifications', 'can_reply', 'can_read_screen'] as const).map((k) => (
                   <li key={k} className={info[k] ? 'text-teal' : 'text-saffron'}>
                     {info[k] ? '✓ ' : '• '}
-                    {k === 'can_read_notifications' ? L('Read notifications (new ones aloud, and when you ask)') : L('Read the phone’s screen (only when you ask)')}
-                    {!info[k] && ` — ${info[k] === undefined ? L('needs Companion 0.7.0 or newer on the phone') : L('allow it in the Companion app')}`}
+                    {k === 'can_read_notifications'
+                      ? L('Read notifications (new ones aloud, and when you ask)')
+                      : k === 'can_reply'
+                        ? L('Answer messages (“reply …”, sent only after you say yes)')
+                        : L('Read the phone’s screen (only when you ask)')}
+                    {!info[k] &&
+                      ` — ${info[k] === undefined ? L('needs Companion {v} or newer on the phone', { v: k === 'can_reply' ? '0.8.0' : '0.7.0' }) : L('allow it in the Companion app')}`}
                   </li>
                 ))}
                 <li className={info.can_side_lock ? 'text-teal' : 'text-saffron'}>

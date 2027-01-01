@@ -44,6 +44,7 @@ def test_hindi_lines_avoid_gendered_verbs():
     ("happy new year", "new_year"), ("Happy Diwali Kocherla", "diwali"), ("సంక్రాంతి శుభాకాంక్షలు", "sankranti"),
     ("eid mubarak", "eid"), ("merry christmas", "christmas"), ("it's my birthday", "birthday"),
     ("happy onam", "festival"),
+    ("Goodbye, KOTRLA.", "bye"), ("Goodbye, KOTRULA.", "bye"), ("Thank you, Coachella", "thanks"),  # the name, as the speech model spells it at times
 ])
 def test_small_talk_is_recognised(text, kind):
     it = route_rules(text, CTX)
@@ -52,7 +53,7 @@ def test_small_talk_is_recognised(text, kind):
 
 @pytest.mark.parametrize("text", [
     "hi open notepad", "thank you for the music, play it again", "hello world program in python",
-    "send hi to amma on whatsapp", "type hello", "i am happy", "happy", "super mario",
+    "hello kerala", "send hi to amma on whatsapp", "type hello", "i am happy", "happy", "super mario",
 ])
 def test_more_than_a_greeting_is_not_small_talk(text):
     it = route_rules(text, CTX)

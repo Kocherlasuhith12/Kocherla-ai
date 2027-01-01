@@ -39,7 +39,7 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 | `tool`, `confirm_required` | tool request/result; pending sensitive action |
 | `memory_saved` | a fact the user asked to remember |
 | `interrupted` | reason: `barge_in`, `user`, `ptt`, `text`, `call` (the phone stopped ringing, or the talk button was pressed, while the caller was being announced) |
-| `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `key: "phone_note"` (new notifications on the phone, one per line; read aloud unless the phone is silent), `ignored: "ringing"` (see below), `ignored: "echo"` (the microphone heard KOCHERLA read a message) |
+| `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `key: "phone_note"` (new notifications on the phone, one per line; read aloud unless the phone is silent; `reply: true` when one of them can be answered), `ignored: "no_reply"` (see below), `ignored: "ringing"` (see below), `ignored: "echo"` (the microphone heard KOCHERLA read a message) |
 | `error` | `{where, message}` |
 
 ### Staying awake
@@ -57,6 +57,12 @@ longer than a follow-up window. Without the wake phrase only call commands, "sto
 taken; anything else gives a `notice` with `ignored: "ringing"`, because the microphone may be hearing
 the ringtone. Push-to-talk, typed text and "Hey Kocherla, …" take any command. While a call is on,
 replies are not followed by a listening window.
+
+### After a message is read out
+
+If it can be answered and the session is not awake, the state stays `listening` for `follow_up_s`. Without the wake phrase
+only "reply …", "stop" and "no" are taken; anything else gives a `notice` with `ignored: "no_reply"` and does not
+keep the window open.
 
 ## Turn metrics (`assistant_done.metrics`)
 

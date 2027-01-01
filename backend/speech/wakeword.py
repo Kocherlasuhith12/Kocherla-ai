@@ -30,7 +30,11 @@ FILLERS = {"um", "uh", "oh", "ah", "so", "and", "hmm", "mm"}
 NATIVE_NAME = re.compile(r"(కొచ్చెర్ల|కోచెర్ల|కొచెర్ల|కోచర్ల|కొచ్చర్ల|कोचेर्ला|कोचर्ला|कोचरला|कोचेरला|कोचेर्ल)")
 NATIVE_GREETING = re.compile(r"^(హే|హాయ్|హలో|ఏయ్|हे|हाय|हैलो|अरे)$")
 
-WAKE_PROMPT = "Hey Kocherla."
+# The hint for the speech model. With "Hey Kocherla." alone it at times took the call as already written and left it
+# out: "Hey Kocherla, open notepad" -> "Open notepad." Measured 2027-01-01 with the base model and 10 artificial voices
+# (English, Telugu, Hindi): this one heard 45 of 50 calls instead of 37, and both woke wrongly on the same 6 of 98
+# other sentences and noises (look-alikes such as "Hey Kochi").
+WAKE_PROMPT = "Talking to Kocherla, the assistant. Hey Kocherla, hello."
 NAME = "kocherla"
 # k-ch-r-l; Whisper often loses the r ("kochela"), hears a d ("koch della") or swaps r and l
 # ("kochler"). A cut-off "kocher" is NOT accepted: Whisper also writes "hey Kochi" that way.
@@ -129,6 +133,17 @@ def match_wake(text: str, threshold: float = MIN_CLOSENESS) -> WakeMatch:
         remainder = _remainder(raw, words, best_end)
         return WakeMatch(True, best, remainder, text)
     return WakeMatch(False, best, "", text, near_miss=partial >= 0.55)
+
+
+def drop_name(text: str, after: str) -> str:
+    """A sentence that is known to open with the name, without it, when a second model spelled the name beyond
+    recognition: "Hey, Kachua, how are you?". ``after``: what the first model heard after the name ("how are you")."""
+    first = _words(after)[:1]
+    raw = text.split()
+    for i, tok in enumerate(raw[:5] if first else []):
+        if _words(tok)[:1] == first:
+            return " ".join(raw[i:])
+    return text
 
 
 def _remainder(raw: list[str], words: list[str], end: int) -> str:

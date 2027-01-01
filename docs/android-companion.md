@@ -1,6 +1,6 @@
 # KOCHERLA Companion (Android)
 
-**Status: phase 1, the small additions of phase 4, and reading notifications and the screen (0.7.0), experimental.** Tested with a simulated phone over the real encrypted
+**Status: phase 1, the small additions of phase 4, reading notifications and the screen (0.7.0), and answering messages (0.8.0), experimental.** Tested with a simulated phone over the real encrypted
 connection (`tests/unit/test_phone.py`), and on one real phone (Samsung Galaxy A53 5G, Android 15,
 2026-12-31), with the PC on the phone's own hotspot:
 - pairing, wake, open app, battery and the admin lock worked;
@@ -18,6 +18,10 @@ Reading notifications and the screen (0.7.0) was checked on the same phone on 20
 it was read aloud after about 3 seconds, and the list of notifications and the text of the open app arrived. Not
 yet tested there: messages from real chat apps, vibrate and silent, and how banking apps react to the
 screen-reading switch.
+
+Answering messages (0.8.0) was checked with a simulated phone and an artificial voice only, on the real card with
+the real speech recognition (2027-01-01). Not yet tested: a real phone, WhatsApp and other chat apps, and a
+person's voice.
 
 Store searches (0.5.0, and Zepto in 0.5.1) were checked on the same phone on 2026-12-31 (see
 "Food and groceries"). Not yet tested there: Zomato, a locked phone, a phone without the store's
@@ -53,11 +57,12 @@ app (`apps/android`, Kotlin, about 3 MB).
 | "order biryani on Swiggy", "blinkit lo milk kavali", "स्विगी से बिरयानी मंगाओ" | Opens the store's app on a search for it. You add to the cart and pay yourself (see "Food and groceries") |
 | "what are my notifications?", "what are the recent notifications", "read my WhatsApp messages", "any message from Amma?", "నా నోటిఫికేషన్లు చదువు", "मेरी नोटिफिकेशन पढ़ो" | Shows and reads up to 5, newest first (see "Notifications") |
 | "what is my latest notification?" | Only the newest |
+| "reply, yes, I'm on my way", "reply to Ravi, see you at five", "tell him I'm late", "వస్తున్నా అని రిప్లై ఇవ్వు" | Asks "Shall I reply “…” to Ravi on WhatsApp?", and sends it only after you say yes (see "Answering messages") |
 | "stop reading my notifications", "read my notifications when they come" | Turns reading new ones aloud off or on. It is on once you allow it on the phone |
 | "what's on my phone's screen?", "what's on my screen on mobile", "నా ఫోన్ స్క్రీన్ మీద ఏముంది", "मेरे फ़ोन की स्क्रीन पर क्या है" | Reads the text of the app that is open on the phone (see "The phone's screen") |
 
 Answering calls, saying who is calling, music, the flashlight, alarms and timers need Companion
-**0.6.0**; notifications and the screen need **0.7.0**. With an older app, KOCHERLA asks you to update it, and does not say who is calling.
+**0.6.0**; notifications and the screen need **0.7.0**; answering messages needs **0.8.0**. With an older app, KOCHERLA asks you to update it, and does not say who is calling.
 
 The **Mobile Companion** page on the PC shows:
 - the phone, with battery, network and screen state;
@@ -68,7 +73,7 @@ The **Mobile Companion** page on the PC shows:
 
 Every command is also written to the audit log (Tools & Permissions).
 
-Coming later: answering messages from a notification, and multi-step commands on the phone.
+Coming later: multi-step commands on the phone.
 
 ## How unlocking works (and what it does not do)
 
@@ -187,7 +192,28 @@ ringing or on, and answer or end calls).
 - **Nothing it reads is saved.** In Conversations stands only that it read from your phone; the audit log
   has a count. The texts are never given to the AI model. A command in somebody's message is not carried out,
   also when the microphone hears KOCHERLA read it.
-- It does not answer, open or remove a notification.
+- It does not open or remove a notification, and answers one only when you say so and then say yes (below).
+
+### Answering messages
+
+- **After a message is read, say "reply" and your answer:** "reply, yes, I'm on my way". While KOCHERLA waits
+  for its name, it listens about 8 seconds for this and for nothing else; the card shows a reminder. Later, call it
+  first: "Hey Kocherla, reply to Ravi, see you at five".
+- **Only "reply" on its own** works too: "What should I say to Ravi on WhatsApp?"
+- **It always asks first**, with your words and the name: "Shall I reply “Yes, I'm on my way” to Ravi on
+  WhatsApp? Say yes or no." Listen to the words: the speech recognition can mishear. Say no, and nothing is sent.
+- **Who gets it:** the chat that was read out last, or the person, group or app you name. The message must still be in
+  the phone's notifications. A name has to be in the script the phone shows it in (రవి does not find "Ravi" yet). When it is gone, KOCHERLA says so and never picks somebody else's. The phone checks
+  again, just before it sends, that the chat is still that person's.
+- **How it is sent:** through the Reply box that the app itself puts in its notification, as if you had typed there.
+  KOCHERLA does not open the app or log in to anything. An app without that box cannot be answered, and KOCHERLA
+  cannot start a new chat.
+- **"Replied to Ravi" is said only when the phone saw it:** the answer appeared in the notification, or the app
+  took the notification away. Otherwise KOCHERLA says that it could not see it, and you check on the phone.
+- An app can ask for the phone to be unlocked first. Then nothing is sent, and KOCHERLA says so.
+- **Only on this computer**, one line of up to 1,000 characters.
+- **What is saved:** your own words, as with everything you say to KOCHERLA (Conversations, and the audit log). For whom it
+  was is not added. The AI model does not write or change your answer.
 
 ### The phone's screen
 
@@ -355,7 +381,7 @@ pretend to be your PC.
 | Say who is calling | Optional: the caller's number while the phone rings. Android calls it "Call logs"; the call history is never read |
 | Modify system settings | Optional: "phone brightness 40". Settings → Modify system settings → KOCHERLA Companion → On |
 | Lock like the side key (accessibility) | "Lock my phone" without making the next unlock need the PIN. Lock only; see "Locking" |
-| Read notifications | Optional: Android's "Notification access", for reading new notifications and answering "what are my notifications?". The PC asks for new ones only while reading aloud is on |
+| Read notifications | Optional: Android's "Notification access", for reading new notifications and answering "what are my notifications?", and for replying to a message after you say yes. The PC asks for new ones only while reading aloud is on |
 | Read the screen when you ask (accessibility) | Optional: "what's on my phone's screen?". A second service, apart from the lock; see "The phone's screen" |
 | Lock the screen (device admin) | Fallback for "lock my phone". This is its only admin power: no wiping, no reading |
 | Battery: Unrestricted | App info → Battery → **Unrestricted**, so the phone does not put the app to sleep |
@@ -413,12 +439,14 @@ A53 5G, Android 15.
   - `set_alarm`, with an hour and a minute, and `set_timer`, with 1 to 86,400 seconds;
   - `shop`, with a store from a fixed list (Swiggy, Instamart, Zomato, Blinkit, Zepto) and at
     most 80 characters of search words. The app builds the link itself.
-  - `notify` (on, off: pass new notifications on), `notifications` and `read_screen`, without anything else to set.
+  - `notify` (on, off: pass new notifications on), `notifications` and `read_screen`, without anything else to set;
+  - `reply`, with the notification's key, the chat's name and your words (one line). It is sent only after you
+    say yes on the PC, and the app refuses it when that notification now belongs to another chat.
   - Nothing the phone sends is run: app names and device details are trimmed text, and a caller's
     number is digits only.
 - **Never chosen by the AI model:** answering calls, saying who is calling, reading notifications or the
-  screen, and turning these on or off work only by the fixed voice rules (or the button on the Mobile page). A routine
-  cannot hold the reading ones.
+  screen, answering messages, and turning these on or off work only by the fixed voice rules (or the button on the Mobile page). A routine
+  cannot hold the reading ones or an answer to a message.
 - **Stopping it:**
   - **Emergency disconnect** on the PC cuts the phone off at once and turns phone control off.
   - **Disconnect** on the Security page, or "disconnect my phone", keeps the phone out but paired.
@@ -474,6 +502,8 @@ Libraries (both Apache-2.0):
     silent, and nothing taken from your talk on the phone (`test_phone_ringing.py`).
   - notifications and the screen: what is shown, said and left out, when it waits, that nothing read is saved or taken
     for a command, no permission, an older app, and paired devices refused (`test_phone_notes.py`).
+  - answering messages: which words are the answer and which are not, whom it goes to, that nothing is sent without a
+    yes, what is said for each result, and what is saved (`test_phone_reply.py`).
 - **App (`apps/android/app/src/test`):**
   - pairing-link checks (home addresses only, fingerprint required);
   - the brightness slider curve;

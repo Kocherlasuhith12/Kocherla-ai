@@ -73,8 +73,8 @@ class MainActivity : Activity() {
         root.addView(text("Lets KOCHERLA on your PC wake, unlock (with Smart Lock or your face), lock and open " +
             "apps, change the volume and brightness, make, answer or decline calls, say who is calling, play or " +
             "pause music, use the flashlight, set alarms and timers, open Swiggy, Zomato, Blinkit or Zepto on a " +
-            "search, and read this phone's notifications and screen to you, over your home Wi-Fi. Each needs the " +
-            "permission below. You order and pay in the app yourself. KOCHERLA never stores or types your PIN.", 14f, muted))
+            "search, read this phone's notifications and screen to you, and answer a message when you say so, over your " +
+            "home Wi-Fi. Each needs the permission below. You order and pay in the app yourself. KOCHERLA never stores or types your PIN.", 14f, muted))
         status = text("", 16f, Color.WHITE, bold = true).also { it.setPadding(0, dp(18), 0, dp(2)) }
         pcLine = text("", 13f, muted)
         root.addView(status)
@@ -122,7 +122,8 @@ class MainActivity : Activity() {
             .setTitle("Pair with this PC?")
             .setMessage("KOCHERLA at ${link.host}:${link.port} will be able to wake, lock and open apps on this phone, use its " +
                 "music, flashlight and clock, answer or decline calls, and make calls after asking you. If you allow it " +
-                "in Android's settings, it also reads this phone's notifications, and its screen when you ask. " +
+                "in Android's settings, it also reads this phone's notifications, answers a message after asking you, " +
+                "and reads its screen when you ask. " +
                 "Only do this with your own PC.")
             .setPositiveButton("Pair") { _, _ -> doPair(link) }
             .setNegativeButton("Cancel", null)
@@ -221,9 +222,10 @@ class MainActivity : Activity() {
             "calling?\". Android calls this permission \"Call logs\", but the app uses only the number of the call that " +
             "is ringing and sends it only to your PC; it never reads your call history. Names come from the Contacts " +
             "page on your PC.", Commands.canSeeCaller(this)) { ask(CALLER_PERMS, 5) }
-        perm("Read notifications", "KOCHERLA on your PC reads new notifications aloud as they come, and answers \"what " +
+        perm("Read notifications and reply", "KOCHERLA on your PC reads new notifications aloud as they come, and answers \"what " +
             "are my notifications?\". They go only to your PC and are not saved. One-time codes (OTP) are blanked out on " +
-            "this phone first. Say \"stop reading my notifications\" to keep them quiet, or turn it off here for good. " +
+            "this phone first. Say \"reply, I'm on my way\" to answer a message: KOCHERLA reads your answer back and sends " +
+            "it only after your \"yes\". Say \"stop reading my notifications\" to keep them quiet, or turn it off here for good. " +
             "If the switch is greyed out: App info → ⋮ → Allow restricted settings.", NotifyService.allowed(this)) {
             openNotificationAccess()
         }

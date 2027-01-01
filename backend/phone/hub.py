@@ -20,6 +20,7 @@ Protocol (JSON text frames):
                {"type": "result", "id": "...", "ok": true, "result": {...}}
                {"type": "result", "id": "...", "ok": false, "code": "...", "error": "..."}
   PC -> phone  {"type": "cmd", "id": "...", "cmd": "wake", "args": {}}
+               ("reply" sends words into one chat, only after the user said yes to them: reply.py)
 
 The phone itself enforces its lock screen: "unlock" only asks Android to dismiss the keyguard,
 which succeeds without a PIN only when Smart Lock (a trusted device) or face recognition allows
@@ -41,6 +42,8 @@ import time
 import uuid
 from collections.abc import Callable
 
+from .chats import Chats
+
 log = logging.getLogger("kocherla.phone")
 
 PACKAGE_RX = re.compile(r"^[A-Za-z][\w]*(?:\.[A-Za-z_][\w]*)+$")
@@ -50,6 +53,9 @@ QUERY_RX = re.compile(r"^(?=.*\S)[^\x00-\x1f\x7f]{1,80}\Z")
 MEDIA_RX = re.compile(r"^(?:play|pause|next|previous)\Z")
 TORCH_RX = re.compile(r"^(?:on|off)\Z")
 CLOCK_TAB_RX = re.compile(r"^(?:alarms|timers)\Z")
+NOTE_KEY_RX = re.compile(r"^[0-9a-f]{1,8}\Z")
+WHO_RX = re.compile(r"^(?=.*\S)[^\x00-\x1f\x7f]{1,200}\Z")
+ANSWER_RX = re.compile(r"^(?=.*\S)[^\x00-\x1f\x7f-\x9f]{1,1000}\Z")
 LEVEL = range(0, 101)
 DELTA = range(-100, 101)
 # command -> allowed argument names and their checks: a pattern for text, a range for whole numbers
@@ -78,12 +84,16 @@ COMMANDS: dict[str, dict] = {
     "notify": {"state": TORCH_RX},
     "notifications": {},
     "read_screen": {},
+    # from Companion 0.8.0
+    "reply": {"key": NOTE_KEY_RX, "who": WHO_RX, "text": ANSWER_RX},
 }
+PRIVATE = {"reply"}  # commands whose arguments are not kept in the history
 # arguments that may be left out; "level" / "delta" are a pair of which exactly one is given
 OPTIONAL = {"volume": {"level", "delta"}, "brightness": {"level", "delta"}, "dial": {"number"}, "shop": {"query"}}
 EXACTLY_ONE = {"volume": ("level", "delta"), "brightness": ("level", "delta")}
 CALL_TIMEOUT_S = 15.0
 UNLOCK_TIMEOUT_S = 20.0
+REPLY_TIMEOUT_S = 12.0  # the phone watches for up to 6 seconds whether the app took the answer
 HISTORY = 50
 MAX_APPS = 500
 SETTING_ENABLED = "phone_control_enabled"
@@ -93,7 +103,7 @@ INFO_KEYS = {"model": str, "manufacturer": str, "android": str, "sdk": int, "bat
              "network": str, "wifi": bool, "screen_on": bool, "locked": bool, "secure": bool,
              "can_lock": bool, "can_side_lock": bool, "can_wake": bool, "can_see_apps": bool, "can_call": bool,
              "can_see_caller": bool, "can_brightness": bool, "can_read_notifications": bool, "can_read_screen": bool,
-             "app_version": str}
+             "can_reply": bool, "app_version": str}
 CALL_STATES = ("ringing", "active", "idle")
 CALLER_RX = re.compile(r"^\+?\d{3,15}\Z")
 
@@ -160,7 +170,8 @@ def _line(v, n: int) -> str:
 
 
 def clean_note(raw) -> dict | None:
-    """One notification, trimmed: {"app", "package", "title", "lines", "message" (a chat), "at" (ms), "key"}."""
+    """One notification, trimmed: {"app", "package", "title", "lines", "message" (a chat), "reply" (it takes an answer),
+    "group", "at" (ms), "key"}."""
     if not isinstance(raw, dict):
         return None
     lines = raw.get("lines")
@@ -169,7 +180,7 @@ def clean_note(raw) -> dict | None:
     if not (title or lines):
         return None
     return {"app": _line(raw.get("app"), 60) or pkg.rsplit(".", 1)[-1] or "app", "package": pkg, "title": title, "lines": lines,
-            "message": raw.get("message") is True, "key": _line(raw.get("key"), 20),
+            "message": raw.get("message") is True, "reply": raw.get("reply") is True, "group": raw.get("group") is True, "key": _line(raw.get("key"), 20),
             "at": at if isinstance(at, int) and not isinstance(at, bool) else 0}
 
 
@@ -227,6 +238,7 @@ class PhoneHub:
         # called in the event loop when the phone starts to ring, a call starts, or it is over (announce.py)
         self.on_call: Callable[[PhoneConn], None] | None = None
         self.on_note: Callable[[PhoneConn, dict], None] | None = None  # a new notification (notes.py)
+        self.chats = Chats()  # those read out lately, for "reply ..." (reply.py)
 
     # -- settings -------------------------------------------------------------------
     @property
@@ -394,9 +406,9 @@ class PhoneHub:
                                                                                        "automation_stopped")))
         return n
 
-    def call_sync(self, cmd: str, args: dict | None = None, timeout: float = CALL_TIMEOUT_S) -> dict:
+    def call_sync(self, cmd: str, args: dict | None = None, timeout: float = CALL_TIMEOUT_S, device_id: str | None = None) -> dict:
         """For the action engine, whose tools run in worker threads."""
-        conn = self.phone()
+        conn = self.phone(device_id)
         fut = asyncio.run_coroutine_threadsafe(self.call(cmd, args, timeout, conn.device["id"]), conn.loop)
         try:
             return fut.result(timeout + 2)
@@ -438,7 +450,7 @@ class PhoneHub:
 
     # -- state ----------------------------------------------------------------------
     def _log(self, action: str, args, status: str, detail: str = "", device: dict | None = None, ms: int | None = None):
-        self.history.appendleft({"at": time.time(), "action": action, "args": args or {}, "status": status,
+        self.history.appendleft({"at": time.time(), "action": action, "args": {} if action in PRIVATE else args or {}, "status": status,
                                  "detail": detail, "device": (device or {}).get("name", ""), "ms": ms})
 
     def status(self) -> dict:

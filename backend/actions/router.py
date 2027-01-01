@@ -1,7 +1,8 @@
 """Intent router: text -> action intent, or None for ordinary conversation.
 
 Order:
-0. While a call rings on the paired phone: "answer it", "cut it", "who is it" (backend/phone). Then the
+0. While a call rings on the paired phone: "answer it", "cut it", "who is it" (backend/phone). Then "reply ..." to a
+   message on the phone: all the words after it are the message, so they are no command of their own. Then the
    security commands: "stop all automations", "disconnect this device" (backend/security/intents.py).
 1. Core intents (backend/voice/intents.py): stop, yes/no, remember, notes, reminders, time,
    weather, calculator, open app.
@@ -25,6 +26,7 @@ from dataclasses import dataclass, field
 import httpx
 
 from ..phone.intents import active_call_intent, call_command, phone_intent, ringing_intent
+from ..phone.reply import loose_reply, reply_intent
 from ..security.intents import security_intent
 from ..voice.greetings import small_talk_intent
 from ..voice.intents import Intent, parse_intent
@@ -56,6 +58,9 @@ class RouteContext:
     player_paused: bool = False
     phone_ringing: bool = False  # a call rings on the paired phone: "answer it", "cut it", "who is it"
     phone_active: bool = False  # a call is on: "cut it" ends it
+    phone: bool = False  # a phone is, or was, connected: "reply ..." is about its messages
+    chats: tuple[str, ...] = ()  # the chats that were read out in the last minutes
+    chat_just_read: bool = False  # ... and one a moment ago: "tell him ..." answers it
     devices: tuple[str, ...] = ()  # names of the paired devices: "disconnect Suhith's iPad"
 
 
@@ -104,6 +109,8 @@ def route_rules(text: str, ctx: RouteContext) -> Intent | None:
         return ring
     if ctx.phone_active and (end := call_command(text, False) or active_call_intent(text)):
         return end
+    if (ctx.phone or ctx.chats) and (answer := reply_intent(text, ctx.chats, ctx.chat_just_read, ctx.phone)):
+        return answer
     if not text.lower().lstrip().startswith("type ") and (sec := security_intent(text, ctx.devices)):
         return sec  # before "stop ...", "open ..." and the phone: these words mean the whole of KOCHERLA
     it = parse_intent(text)
@@ -121,7 +128,7 @@ def route_rules(text: str, ctx: RouteContext) -> Intent | None:
     # "set volume to 30 and play some music", but not "play tom and jerry on youtube".
     if multi is not None and (it is None or any(s["tool"] not in QUERY_TOOLS for s in multi.args["steps"])):
         return multi
-    return it
+    return it or (loose_reply(text, ctx.chats) if ctx.chat_just_read else None)
 
 
 def looks_like_command(text: str) -> bool:

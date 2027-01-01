@@ -34,6 +34,20 @@ object Notes {
         (text ?: "").toString().replace(Regex("[\\p{Cc}\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]+"), " ")
             .replace(Regex("\\s+"), " ").trim().take(MAX_TEXT)
 
+    private val COUNT = Regex("\\s*[(\\[]\\s*\\d+\\s+[^)\\]]*[)\\]]\\s*:?\\s*$")
+
+    /** Are these two headings of one chat? "Ravi" and "Ravi (2 messages)" are; "Ravi" and "Amma" are not. */
+    fun sameChat(a: String, b: String): Boolean {
+        val (x, y) = listOf(a, b).map { COUNT.replace(it, "").trim() }
+        return x.isNotEmpty() && x.equals(y, ignoreCase = true)
+    }
+
+    private const val MOST_ANSWER = 1000
+
+    /** What may be sent as an answer: one line of ordinary text. */
+    fun validAnswer(text: String): Boolean =
+        text.isNotBlank() && text.length <= MOST_ANSWER && text.none { it.isISOControl() }
+
     /** One message in a chat notification; [from] is null for what the user wrote themselves. */
     data class Message(val from: String?, val text: String, val at: Long)
 

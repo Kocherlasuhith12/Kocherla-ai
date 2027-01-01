@@ -358,6 +358,7 @@ Android phone over the home Wi-Fi. Full guide: [android-companion.md](android-co
 | `phone_timer` | "Set a 10 minute timer on my phone", in the phone's clock app | no | not verified: Android does not report timers, and the reply says it asked |
 | `phone_clock` | "Show the alarms on my phone"; also "turn off my phone alarm", because KOCHERLA cannot change the phone's alarms and opens them for you | no | with Usage access: the clock is seen in front |
 | `phone_notifications` | "What are my notifications?", "read my WhatsApp messages", "what is my latest notification?": what is in the phone's notification shade. Needs Read notifications. Only on this computer; rules only, and not in routines | no | (read-only; only a count is written to the audit log) |
+| `phone_reply` | "Reply, yes, I'm on my way" after a message was read, "reply to Ravi, see you at five": answers a message that is in the phone's notifications, through its own Reply box. Only on this computer; rules only, and not in routines or multi-step commands | **yes, always** ("Shall I reply “…” to Ravi on WhatsApp?") | the phone saw the answer in the notification, or the notification was taken away. Otherwise the reply says it couldn't see that it was sent. The audit log has your words, not for whom |
 | `phone_read_notifications` | "Stop reading my notifications", "read my notifications when they come": whether new ones are read out. Rules only, and a switch on the Mobile page | no | the saved setting |
 | `phone_screen` | "What's on my phone's screen?": the text of the open app, read once. Needs Read the screen when you ask. Only on this computer; rules only, and not in routines | no | text was read; a locked phone, the home screen or a picture is said so (only a count is written to the audit log) |
 
@@ -453,9 +454,8 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.
 * Home Assistant / smart home.
-* Android phone: notifications and replies, and reading the phone's screen (phases 2 and 3 of the
-  Companion app); choosing a song on the phone; repeating alarms and alarms for other days. What is
-  built: see "Android phone" above.
+* Android phone: starting a new chat or SMS, multi-step commands on the phone, choosing a song, repeating alarms
+  and alarms for other days. What is built: see "Android phone" above.
 * Known limit: music playing loudly near the microphone can trigger the wake-word check
   often, which uses CPU. Ducking lowers it only while KOCHERLA is listening or speaking.
 * Music: playlists can't be reordered, no Most played view, no gapless playback, and the Windows

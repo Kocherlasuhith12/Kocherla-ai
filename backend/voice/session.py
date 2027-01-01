@@ -46,10 +46,10 @@ from ..multilingual.policy import (build_system_prompt, memory_block, question_w
 from ..services import Services
 from ..speech.segmenter import SentenceSegmenter, ends_sentence
 from ..speech.stt.whisper_stt import STTUnavailable, Transcript
-from ..phone.notes import notes_answer, screen_answer
+from ..phone.notes import LIST_MOST, notes_answer, screen_answer
 from ..speech.tts.piper_tts import TTSUnavailable, script_language, trim_silence
 from ..speech.vad import FRAME, SR, EndpointConfig, Endpointer, StreamingVAD, pcm16_to_float
-from ..speech.wakeword import WAKE_PROMPT, match_wake
+from ..speech.wakeword import WAKE_PROMPT, drop_name, match_wake
 from .greetings import greeting, small_talk_reply
 from .hearing import clean_transcript, ends_joined, fix_mishearings, is_noise_phrase, looks_unfinished
 from .app_commands import quit_command, rest_command
@@ -61,7 +61,10 @@ from ..actions.autosearch import auto_search_query, followup_query, is_search_fo
 from ..actions.phrases import confirm_summary, native_search_result, search_phrase, spoken_source
 from ..actions.phrases import phrase as action_phrase
 from ..actions.router import RouteContext, route, route_rules
+from ..phone import reply as answers
+from ..phone.chats import JUST_S
 from ..phone.intents import call_command
+from ..phone.phrases import text as phone_text
 from ..security.context import device_may
 from ..tools.registry import ToolError
 from .intents import Intent, parse_intent
@@ -80,6 +83,9 @@ MIN_UTTERANCE_S = 0.45
 # Less clear speech than this (the voice detector's count, not the recording's length, which
 # includes 0.6 s of pre-roll) is a fan, a tap or a click, not words.
 MIN_SPEECH_S = 0.3
+# A quick "No." has less than that. While KOCHERLA waits for a yes or no it is still listened to, down to this much;
+# only a "no" is taken from it, so a click or a tap can never become a "yes".
+MIN_NO_S = 0.1
 HOLD_S = 3.0  # a sentence that sounds unfinished ("Can you...") waits this long for the rest
 HOLD_MAX_S = 15.0  # but a held recording never grows past this
 WARM_EVERY_S = 30.0  # model warm-up at most this often
@@ -113,6 +119,9 @@ def is_fragment(text: str) -> bool:
 WAKE_HEAD_S = 4.0  # seconds at the start of an utterance that the wake check listens to
 PHONE_TEXTS = ("phone_notifications", "phone_screen")  # their answers hold what other people wrote
 NOT_SAVED = "(Read from your phone. What it said is not saved.)"
+NOT_NAMED = "(About your reply to a message on your phone. Who it is for is not saved.)"
+_NEVER_MIND = re.compile(r"^\W*(?:cancel(?:\s+(?:it|that))?|never\s*mind|leave\s+it|forget\s+it|nothing|don'?t(?:\s+(?:send|reply)(?:\s+(?:it|anything))?)?|"
+                         r"vaddu|rehne\s+do|mat\s+karo|వద్దు|रहने\s+दो|मत\s+करो)\W*$", re.I)
 CONFIRM_S = 120.0  # a "yes" later than this is not the answer to "Shall I ...?" (as in tools/registry.py)
 # While awake, the sound the computer plays is looked at once a second. Music or a film counts after
 # SOUND_ON looks in a row, and is over after SOUND_OFF quiet ones; a single "ding" is neither.
@@ -223,7 +232,10 @@ class VoiceSession:
     _sound_run = 0  # looks in a row that found sound, or (negative) none
     _sound_next = 0.0  # time.monotonic of the next look
     asked_at = -1e9  # when it last asked "Shall I ...?" (time.monotonic)
-    pending_wa: dict | None = None  # "WhatsApp Ravi": whose message text is still missing
+    pending_wa: dict | None = None  # "WhatsApp Ravi" or "reply to Ravi": the words to send are still missing
+    # A message was read out while it waited for its name: a few seconds for "reply ...", and for nothing else
+    note_window = False
+    after_name = ""  # "Hey Kocherla, how are you?": what the wake check heard after the name
     overlay = False  # this page is the overlay (the pill and its card) ...
     main_visible = False  # ... and the main window is on the screen
     reading = ""  # what is being read out was written by somebody else: heard again, it is no command
@@ -290,7 +302,7 @@ class VoiceSession:
     async def set_state(self, state: str) -> None:
         if state == "idle":
             self.held = self.file = None
-            self.ring_window = self.called = False
+            self.ring_window = self.called = self.note_window = False
             if self._stays_awake():
                 state = "listening"
                 self.listen_deadline = time.monotonic() + self.cfg.follow_up_s  # when to look again
@@ -529,6 +541,7 @@ class VoiceSession:
         self._warm_llm()
         if command:
             # "Hey Kocherla, <command>": transcribe the whole utterance with the main model
+            self.after_name = m.remainder
             self._start_turn(audio, strip_wake=True)
             return
         self.called = True
@@ -767,7 +780,7 @@ class VoiceSession:
         which decides everything again anyway."""
         text = fix_mishearings(clean_transcript(tr.text))
         if (not self.s.settings.warm_llm or self.s.llm_router_enabled or self.ring_window or self.file or not text
-                or is_noise_phrase(text, self.ep.speech_frames * FRAME / SR) or is_fragment(text)
+                or is_noise_phrase(text, self.ep.speech_frames * FRAME / SR) or is_fragment(text) or self.note_window
                 or looks_unfinished(text) or quit_command(text) or rest_command(text) or language_command(text) or is_search_followup(text)
                 or getattr(self, "pending_wa", None) or route_rules(text, self._route_ctx()) is not None
                 or self._own_search(text)):
@@ -813,6 +826,7 @@ class VoiceSession:
             turn.metrics["end_silence_s"] = round(quiet_s, 3)  # the silence that ended it; first_audio_s comes after
         # as it was when this was said: the ringing can stop before the words are transcribed
         ringing, called, self.called = self.ring_window, self.called, False
+        only_reply = self.note_window and typed is None and heard is None
         await self.set_state("thinking")
 
         async def again() -> None:
@@ -822,7 +836,7 @@ class VoiceSession:
             self.called = called
             until = self.listen_deadline
             await self.set_state("idle" if over else "listening")
-            if self.sound_on:  # a song or a film: what it says does not keep the window open
+            if self.sound_on or only_reply:  # a song, a film, other talk: it does not keep the window open
                 self.listen_deadline = until
 
         try:
@@ -838,7 +852,8 @@ class VoiceSession:
                     await self.emit("notice", message="Ignored a very short sound.", ignored="too_short")
                     await again()
                     return
-                if speech_s is not None and speech_s < MIN_SPEECH_S:
+                short = speech_s is not None and speech_s < MIN_SPEECH_S
+                if short and not ((self.pending_action or self.pending_multi) and speech_s >= MIN_NO_S):
                     await self.emit("notice", message="Ignored a sound with almost no speech in it.", ignored="noise")
                     await again()
                     return
@@ -847,6 +862,8 @@ class VoiceSession:
                     return
                 raw = text
                 text = clean_transcript(text)
+                if short and ((no := parse_intent(text)) is None or no.kind not in ("stop", "deny")):
+                    text = ""
                 if not text or is_noise_phrase(text, speech_s):
                     # "[music]", "(fan noise)", or "Thanks for watching!" made up from background sound
                     await self.emit("notice", message=f"Ignored background sound (“{raw.strip()}”).",
@@ -854,15 +871,27 @@ class VoiceSession:
                     await again()
                     return
                 text = fix_mishearings(text)
-                if self.reading and time.perf_counter() < self.play_until + 6 and is_echo(text, self.reading):
+                if (self.reading and time.perf_counter() < self.play_until + 6 and is_echo(text, self.reading)
+                        # "reply yes" to "Reply yes or no": an answer, if the reading had ended before it was said
+                        and not (self.played_seq >= self.audio_seq and self._is_reply(text))):
                     # the microphone heard the message that KOCHERLA reads out: "open ..." in it is not the user's wish
                     await self.emit("notice", message="Ignored its own voice.", ignored="echo")
                     await again()
                     return
                 self.reading = ""
+                if only_reply and not match_wake(text).matched:
+                    if (it := parse_intent(text)) is not None and it.kind in ("stop", "deny"):
+                        await self.set_state("idle")
+                        return
+                    if not self._is_reply(text):
+                        await self.emit("notice", message="Ignored: after a message is read, only an answer to it is taken "
+                                                          "without the wake phrase.", ignored="no_reply")
+                        await again()
+                        return
+                self.note_window = False
                 if strip_wake:
                     m = match_wake(text)
-                    text = m.remainder if m.matched and m.remainder else text
+                    text = m.remainder if m.matched and m.remainder else drop_name(text, self.after_name)
                 elif ringing:
                     m = match_wake(text)
                     if m.matched and not m.remainder.strip():  # called by name: any command may follow
@@ -969,9 +998,10 @@ class VoiceSession:
         store = getattr(self.s, "store", None)
         if store is not None and hasattr(self.s.stt, "vocab"):
             try:  # saved contact names, so "Amma" is not written "Aama" (see WhisperSTT._prompt)
-                self.s.stt.vocab = [n.title() if n.isupper() else n for c in store.list_contacts()
-                                    for n in [c["name"]] + [a.strip() for a in (c.get("aliases") or "").split(",")]
-                                    if n and n.isascii()]
+                lately = self._route_ctx().chats[:4]  # "reply to Ravi": whose message was just read
+                names = [" ".join(re.findall(r"[A-Za-z]+", n)[:2]) for n in lately] + [
+                    n for c in store.list_contacts() for n in [c["name"]] + [a.strip() for a in (c.get("aliases") or "").split(",")]]
+                self.s.stt.vocab = list(dict.fromkeys(n.title() if n.isupper() else n for n in names if n and n.isascii()))
             except Exception:  # noqa: BLE001 - a missing table must not stop speech recognition
                 pass
         return await self.s.stt.transcribe(audio, self.cfg.stt_model, language=forced, hint=self.language)
@@ -980,10 +1010,20 @@ class VoiceSession:
         p = self.s.media.player if self.s.media else None
         call = self._phone_call()
         security = getattr(self.s, "security", None)
-        return RouteContext(routines=self.s.devices.routines() if self.s.devices else [],
+        hub = getattr(self.s, "phone", None)
+        chats = hub.chats.recent() if hub is not None and self.device is None else []
+        saved = self.s.store.list_contacts() if chats else []
+        return RouteContext(phone=hub is not None and bool(hub.conns or hub.last_seen),
+                            chats=tuple(answers.name_of(c, "en", saved, spoken=False) for c in chats),
+                            chat_just_read=bool(chats) and bool(hub.chats.recent(JUST_S)),
+                            routines=self.s.devices.routines() if self.s.devices else [],
                             devices=tuple(d["name"] for d in security.pairing.devices()) if security else (),
                             player_active=bool(p and p.active), player_paused=bool(p and p.state == "paused"),
                             phone_ringing=call == "ringing", phone_active=call == "active")
+
+    def _is_reply(self, text: str) -> bool:
+        it = route_rules(text, self._route_ctx())
+        return it is not None and it.kind == "reply"
 
     # -- a call on the paired phone ----------------------------------------------
     def _phone_call(self) -> str:
@@ -1015,7 +1055,7 @@ class VoiceSession:
         speech = await self._make_speech(text, lang)
         if not self.is_free():
             return False
-        self.language, self.reading = lang, ""
+        self.language, self.reading, self.note_window = lang, "", False
         await self.emit("notice", key="call", message=text)
         if speech is not None:  # no voice installed: shown, not said
             self.ring_window = True
@@ -1029,16 +1069,20 @@ class VoiceSession:
         asked = (self.pending_action or self.pending_multi or self.pending_wa) and time.monotonic() - self.asked_at < 30
         return not asked and not self.ring_window and (self.state == "idle" or self.awake)
 
-    async def announce_notes(self, shown: str, said: list[tuple[str, str]], aloud: bool) -> bool:
+    async def announce_notes(self, shown: str, said: list[tuple[str, str]], aloud: bool, reply: bool = False) -> bool:
         """New notifications on the phone: shown in this window and read out. Afterwards it is as it was before:
-        awake, or waiting for its name. False: the user began something meanwhile, so nothing was shown or said."""
+        awake, or waiting for its name; but ``reply`` (one of them is a message that takes an answer) is first given a
+        few seconds for "reply ...". False: the user began something meanwhile, so nothing was shown or said."""
         shown, said = self._named(shown, said)
         pieces = [(sp, x) for x, v in said if (sp := await self._make_speech(x, v)) is not None] if aloud else []
         if not self.is_free() or not self.may_read_notes():
             return False
-        await self.emit("notice", key="phone_note", message=shown)
+        hears = self.awake or (self._hears() and self.cfg.wake_enabled and self.s.stt.available(self.cfg.stt_model)
+                               and not any(o.awake for o in self._others()))
+        await self.emit("notice", key="phone_note", message=shown, reply=bool(reply and pieces and hears))
         if pieces:
             self.reading, self.resting = " ".join(x for x, _ in said[1:]), True
+            self.note_window = reply and hears and not self.awake
             await self.set_state("speaking")
             for i, (sp, x) in enumerate(pieces):
                 await self._send_piece(sp, x, first=i == 0)
@@ -1076,9 +1120,21 @@ class VoiceSession:
         # "What should the message say?" was just asked: unless this is another command, the
         # words said now are the message. Sending still asks "Shall I send ...?" first.
         wa, self.pending_wa = getattr(self, "pending_wa", None), None
-        if wa and time.monotonic() < wa["until"] and (intent is None or how == "llm"):
+        no_command = intent is None or how == "llm" or intent.kind == "smalltalk"  # "hi", "thank you" can be the message
+        if wa and "chat" in wa:  # "What should I say to Ravi?": also "yes" and "no" are the answer to that
+            if time.monotonic() < wa["until"] and not _NEVER_MIND.match(text) and (
+                    no_command or intent.kind in ("confirm", "deny") or intent.kind == "reply" and "rest" in intent.args
+                    and not intent.args.get("to")):
+                said = intent.args["rest"] if intent is not None and intent.kind == "reply" else text
+                turn.metrics["router"] = "reply_followup"
+                await self._ask_reply(wa["chat"], answers.only_message(said), lang, turn, text)
+                return True
+        elif wa and time.monotonic() < wa["until"] and no_command:
             intent, how = Intent("tool", "whatsapp_send", {"contact": wa["contact"], "message": text}), "wa_followup"
         turn.metrics["router"] = how
+        if intent is not None and intent.kind == "reply":
+            await self._reply(intent.args, lang, turn, text)
+            return True
         if intent is not None and intent.kind == "smalltalk":
             await self._reply_fixed(small_talk_reply(intent.args["kind"], lang, intent.args.get("x", "")), lang, turn, text)
             return True
@@ -1165,6 +1221,8 @@ class VoiceSession:
             r, saved = res["result"], self.s.store.list_contacts()
             shown, said = screen_answer(r, lang) if intent.tool == "phone_screen" else notes_answer(r, lang, saved)
             await self._read_out(shown, said, text, lang, turn)
+            if intent.tool == "phone_notifications":
+                self.s.phone.chats.told(r["notes"][:1 if r.get("one") else LIST_MOST][::-1], r.get("device", ""))
             return True
         if intent.tool == "web_search" and res["status"] == "ok":
             if native_search_result(res["result"], lang):
@@ -1220,6 +1278,56 @@ class VoiceSession:
         await self.emit("assistant_done", text=shown, metrics=turn.metrics)
         self._remember_turn(asked, NOT_SAVED, "en", turn.metrics)
         await self._finish_if_silent()
+
+    async def _reply(self, args: dict, lang: str, turn: Turn, asked: str) -> None:
+        """"Reply, I'm on my way": find the chat, then ask before anything is sent (backend/phone/reply.py). Who it is
+        for comes from a notification, so it is said and shown here, and not saved."""
+        saved = self.s.store.list_contacts()
+        res = await asyncio.to_thread(self.s.tools.request, "phone_notifications", {"only": "messages"}, "voice")
+        if res["status"] == "error":
+            await self._reply_fixed(self._tool_phrase("phone_notifications", res, lang), lang, turn, asked)
+            return
+        now = None
+        if res["status"] == "needs_confirmation":  # "ask before phone actions": the question about the reply is that question
+            self.s.tools.pending.pop(res["action_id"], None)
+        else:
+            if "can_reply" not in self.s.phone.phone().info:
+                await self._reply_fixed(phone_text("phone_needs_update", lang), lang, turn, asked)
+                return
+            now = [{**n, "device": res["result"].get("device", "")} for n in res["result"]["notes"]]
+        told = self.s.phone.chats.recent()
+        try:
+            chat, message = answers.choose(args, told, now, saved)
+        except answers.ReplyError as e:
+            gone = self.s.phone.chats.get(e.name) if e.code == "reply_gone" else None
+            who = {"who": answers.name_of(gone, lang, saved)} if gone else {"name": e.name}
+            await self._reply_fixed(phone_text(e.code, lang, **who), lang, turn, asked, saved=NOT_NAMED)
+            return
+        await self._ask_reply(chat, message, lang, turn, asked)
+
+    async def _ask_reply(self, chat: dict, message: str, lang: str, turn: Turn, asked: str) -> None:
+        """"Shall I reply ... to Ravi on WhatsApp?", or "What should I say to ...?" when no words came with it."""
+        who = answers.who(chat, lang, self.s.store.list_contacts())
+        self.s.phone.chats.keep(chat)
+        if self.pending_action:  # "no, reply I'm late instead": the earlier words must not go out any more
+            try:
+                await asyncio.to_thread(self.s.tools.confirm, self.pending_action, False)
+            except ToolError:
+                pass
+            self.pending_action = None
+        self.asked_at = time.monotonic()
+        if not message:
+            self.pending_wa = {"chat": chat, "until": time.monotonic() + 45}
+            await self._reply_fixed(phone_text("reply_what", lang, who=who), lang, turn, asked, saved=NOT_NAMED)
+            return
+        res = await asyncio.to_thread(self.s.tools.request, "phone_reply", {"chat": chat["key"], "message": message}, "voice")
+        await self.emit("tool", request={"tool": "phone_reply"}, result=res)
+        if res["status"] != "needs_confirmation":
+            await self._reply_fixed(self._tool_phrase("phone_reply", res, lang), lang, turn, asked, saved=NOT_NAMED)
+            return
+        self.pending_action = res["action_id"]
+        await self.emit("confirm_required", action_id=res["action_id"], summary=res["summary"], risk=res["risk"])
+        await self._reply_fixed(phone_text("reply_ask", lang, who=who, m=message), lang, turn, asked, saved=NOT_NAMED)
 
     def _named(self, shown: str, said: list[tuple[str, str]]) -> tuple[str, list[tuple[str, str]]]:
         """"You have 3 notifications, sir.": only the sentence of KOCHERLA's own, never in somebody's message."""
@@ -1372,7 +1480,11 @@ class VoiceSession:
             return
         await self.emit("tool", request={"action_id": action_id, "approve": approve}, result=res)
         phrase = say("declined", lang) if res["status"] == "declined" else self._tool_phrase(res.get("tool", ""), res, lang)
-        await self._speak_short(self._address(phrase, lang), lang)
+        phrase = self._address(phrase, lang)
+        if res.get("tool") == "phone_reply":  # did it go? That is worth reading as well
+            await self.emit("assistant_delta", text=phrase)
+            await self.emit("assistant_done", text=phrase, metrics={})
+        await self._speak_short(phrase, lang)
 
     # -- replies -----------------------------------------------------------------
     def _address(self, text: str, lang: str) -> str:
@@ -1560,6 +1672,11 @@ class VoiceSession:
     async def _after_reply(self) -> None:
         if self.resting:
             self.resting = False
+            if self.note_window and self._phone_call() == "idle" and not self._music_playing() and not self.sound_on:
+                self.ep.cancel()
+                self.vad.reset()
+                await self.set_state("listening")  # for "reply ..." only: see _turn
+                return
             await self.set_state("idle")
             return
         if self.ptt and not self.cfg.wake_enabled:
@@ -1602,7 +1719,7 @@ class VoiceSession:
 
     # -- control -----------------------------------------------------------------
     async def interrupt(self, reason: str) -> None:
-        self.greet_pending = self.resting = False
+        self.greet_pending = self.resting = self.note_window = False
         self.held = self.ahead = self.file = None
         self._drop_draft()
         busy = self.state in ("thinking", "speaking")

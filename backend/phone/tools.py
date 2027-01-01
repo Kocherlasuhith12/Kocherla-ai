@@ -7,7 +7,7 @@ import re
 from ..actions import contacts
 from ..tools.registry import Tool, ToolError, ToolRegistry
 from ..security.context import current_device
-from .hub import UNLOCK_TIMEOUT_S, PhoneError, PhoneHub, clean_note, clean_screen
+from .hub import REPLY_TIMEOUT_S, UNLOCK_TIMEOUT_S, PhoneError, PhoneHub, clean_note, clean_screen
 
 SETTING_ANNOUNCE = "phone_announce_calls"  # say who is calling when the phone rings; on unless turned off
 
@@ -64,6 +64,10 @@ ALARM_NOTES = {
     "not_seen": "the phone's clock was asked, but the phone reports no alarm at this time",
     "waiting_for_unlock": "the phone shows its lock screen; its clock is asked if it is unlocked now",
     "locked": "the phone stayed locked, so its clock was not asked",
+}
+REPLY_NOTES = {
+    "sent": "the phone reports that the app shows the answer, or took the notification away",
+    "passed": "the phone gave the answer to the app, but did not see that it was sent",
 }
 _NUMBER = re.compile(r"\+?[\d\s\-()]{3,25}")
 
@@ -350,7 +354,42 @@ class PhoneActions:
             else:  # "any message from Amma?": who it is from
                 hit = [n for n in notes if key and (key in plain(n["title"]) or any(key in plain(x.split(":")[0]) for x in n["lines"] if ":" in x))]
             notes = hit
-        return {"notes": notes, "count": len(notes), "app": name, "only": only, "one": one}
+        return {"notes": notes, "count": len(notes), "app": name, "only": only, "one": one, "device": self.hub.phone().device["id"]}
+
+    def _reply_summary(self, args: dict) -> str:
+        from .reply import who
+
+        c = self.hub.chats.get(args.get("chat", ""))
+        to = who(c, "en", self.store.list_contacts(), spoken=False) if c else "a chat that is no longer known"
+        return f"reply “{args.get('message', '')}” to {to}"
+
+    def reply(self, chat: str, message: str) -> dict:
+        """Answer a chat that was read out (reply.py), through the "Reply" box of its notification. The user
+        has said yes to the words and the person; the phone checks that the chat is still that person's."""
+        from .reply import name_of
+
+        _pc_only()
+        c = self.hub.chats.get(chat)
+        if c is None:
+            raise ToolError("that message is no longer known", "phone_reply_gone")
+        try:
+            if "can_reply" not in self.hub.phone(c["device"]).info:
+                raise ToolError("the Companion app on the phone is too old for this", "phone_needs_update")
+        except PhoneError as e:
+            raise ToolError(str(e), e.code) from None
+        try:
+            r = self.hub.call_sync("reply", {"key": c["key"], "who": c["title"], "text": message}, timeout=REPLY_TIMEOUT_S,
+                                   device_id=c["device"])
+        except PhoneError as e:
+            if e.code in ("phone_timeout", "phone_offline"):  # it may have gone: never say that it did not
+                raise ToolError("the phone did not say whether the answer was sent", "phone_reply_unknown") from None
+            raise ToolError(str(e), "phone_needs_update" if e.code == "phone_bad_command" else e.code) from None
+        state = r.get("state")
+        if state not in REPLY_NOTES:
+            raise ToolError(f"nothing was sent: {state if state in ('gone', 'other', 'locked') else 'unknown answer from the phone'}",
+                            "phone_reply_locked" if state == "locked" else "phone_reply_gone")
+        named = name_of(c, "en", self.store.list_contacts(), spoken=False)
+        return {"state": state, "chat": {**c, "title": named}, "verified": state == "sent", "verification": REPLY_NOTES[state]}
 
     def read_notifications(self, on: bool = True) -> dict:
         _pc_only()
@@ -443,6 +482,11 @@ def register_phone_actions(reg: ToolRegistry, hub: PhoneHub) -> PhoneActions:
              {"app": {"type": "string", "maxLength": 40}, "only": {"type": "string", "enum": ["", "messages"]},
               "one": {"type": "boolean"}}, a.notifications, category="phone", routable=False,
              audit_result=lambda r: f"read {r.get('count', 0)} notifications (not written to the log)"),
+        # the only one that sends something to another person: always asks, and the log keeps the user's words, not for whom
+        Tool("phone_reply", "Answer a message on the user's paired Android phone that was read out (always asks first)",
+             {"chat": {"type": "string", "minLength": 1, "maxLength": 8}, "message": {"type": "string", "minLength": 1, "maxLength": 1000}},
+             a.reply, confirm=True, risk="sensitive", verifies=True, category="phone", routable=False, summarize=a._reply_summary,
+             audit_result=lambda r: f"{r.get('state')} (who it was for is not written to the log)"),
         Tool("phone_read_notifications", "Read new notifications of the user's phone out as they come, or stop that",
              {"on": {"type": "boolean"}}, a.read_notifications, verifies=True, category="phone", routable=False),
         Tool("phone_screen", "Read the text on the screen of the user's paired Android phone", {}, a.screen,

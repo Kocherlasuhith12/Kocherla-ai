@@ -124,6 +124,9 @@ Kocherla" in the background**. It is off by default. While it is on:
   on the phone. Press **Esc** or the stop button to cut one short; *"stop reading my notifications"* turns it off. Ask
   *"what are the recent notifications?"* or *"what's on my mobile screen?"* at any time. See
   [android-companion.md](android-companion.md#notifications).
+- **Answer a message by voice:** when one was read, say *"reply, yes, I'm on my way"*. KOCHERLA asks *"Shall I reply … to
+  Ravi on WhatsApp?"* and sends it only after you say yes. See
+  [android-companion.md](android-companion.md#answering-messages).
 - **Hold Ctrl+Alt to speak**, then let go. This works whenever the desktop app is running,
   even with background listening off. The microphone is open only while you hold the keys and
   for the follow-up after the answer. Ctrl+Alt shortcuts that use another key (and AltGr

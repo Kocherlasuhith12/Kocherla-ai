@@ -195,6 +195,8 @@ See [docs/music-hub.md](docs/music-hub.md).
 - New notifications are read to you as they come, if you allow it on the phone. *"What are the recent
   notifications?"* and *"what's on my mobile screen?"* read them, or the open app's text, when you ask. One-time codes
   are hidden, and nothing that is read is saved (checked on one real phone with a sample message).
+- After a message is read, say *"reply, yes, I'm on my way"*. KOCHERLA repeats your words and the name, and sends
+  them only after you say yes (new; checked with a simulated phone, not yet on a real one).
 - Calls always ask first (*"Shall I call Amma on your phone?"*), and go only to a contact saved in
   KOCHERLA or a number you say. The app does not read your phone's contacts or call history.
 - *"Order biryani on Swiggy"*, *"blinkit lo milk kavali"* or *"zepto se doodh mangao"* opens

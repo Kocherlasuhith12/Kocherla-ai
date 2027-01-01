@@ -125,7 +125,7 @@ def validate_routine(r: dict, tools: dict) -> dict:
         name_ = st.get("tool")
         tool = tools.get(name_)
         # a routine's answer is saved and logged; what other people wrote on the phone must not be
-        if tool is None or name_ in ("run_routine", "list_routines", "phone_notifications", "phone_screen"):
+        if tool is None or name_ in ("run_routine", "list_routines", "phone_notifications", "phone_screen", "phone_reply"):
             raise ValueError(f"step {i}: unknown or not allowed tool '{name_}'")
         try:
             args = validate(st.get("args") or {}, tool.params, tool.required)

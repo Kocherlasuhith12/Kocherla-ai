@@ -6,7 +6,6 @@ import datetime as dt
 import json
 import re
 import socket
-import ssl
 import threading
 import time
 import types
@@ -17,7 +16,7 @@ from backend.phone.hub import PhoneError, check_command, clean_apps, clean_info
 from backend.phone.intents import phone_intent
 from backend.phone.phrases import phone_phrase
 from backend.voice.intents import parse_intent
-from test_lan import FAKE_IP, lan  # noqa: F401  (the live-listener fixture)
+from test_lan import FAKE_IP, lan, ws_tls  # noqa: F401  (the live-listener fixture)
 
 FP = "0" * 64
 
@@ -402,8 +401,7 @@ class FakePhone:
         from websockets.sync.client import connect
 
         sock = socket.create_connection(("127.0.0.1", server.port))
-        ctx = ssl.create_default_context(cafile=str(server.cert_dir / "ca.pem"))
-        self.ws = connect(f"wss://{FAKE_IP}:{server.port}/ws/phone", sock=sock, ssl=ctx,
+        self.ws = connect(f"wss://{FAKE_IP}:{server.port}/ws/phone", sock=sock, ssl=ws_tls(server),
                           additional_headers={"Cookie": f"kocherla_device={key}"}, open_timeout=10).__enter__()
         self.locked, self.trusted, self.screen = locked, trusted, False
         self.front: str | None = None  # the app in front; None = no Usage access
@@ -765,9 +763,8 @@ def test_live_browser_devices_cannot_pose_as_the_app(lan):  # noqa: F811
     net.post("/lan/pair", data={"code": code, "name": "iPad"})
     cookie = net.cookies.get("kocherla_device")
     sock = socket.create_connection(("127.0.0.1", server.port))
-    ctx = ssl.create_default_context(cafile=str(server.cert_dir / "ca.pem"))
     with pytest.raises((InvalidStatus, ConnectionClosed)):
-        with connect(f"wss://{FAKE_IP}:{server.port}/ws/phone", sock=sock, ssl=ctx,
+        with connect(f"wss://{FAKE_IP}:{server.port}/ws/phone", sock=sock, ssl=ws_tls(server),
                      additional_headers={"Cookie": f"kocherla_device={cookie}"}, open_timeout=10) as ws:
             ws.recv(5)
     assert pc.get("/api/phone/status").json()["phones"] == []

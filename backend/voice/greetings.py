@@ -17,6 +17,8 @@ import random
 import re
 from datetime import date, datetime
 
+from ..speech.wakeword import MIN_CLOSENESS, name_score
+
 GENERAL = {
     "en": [
         "How may I assist you?",
@@ -440,7 +442,7 @@ _FILLER = {"kocherla", "kocherla ai", "కొచ్చెర్ల", "कोच�
            "just", "really", "once", "more", "my", "the", "to", "you", "your", "a", "ji", "guru", "boss",
            "సార్", "అండి", "ఓకే", "సరే", "जी", "यार", "ओके", "भाई"}
 # Whisper spells the name many ways (voice/app_commands.py): all of them count as the name here
-_NAME = re.compile(r"(?<!\w)(?:k[oa]t?ch?[ae]?r?e?la(?:\s+ai)?|కొచ్చెర్ల|కోచెర్ల|కోచర్ల|कोचेर्ला|कोचरला|कोचेरला)(?!\w)", re.I)
+_NAME = re.compile(r"(?<!\w)(?:k[oa]t?ch?[ae]?r?e?la(?:\s+ai)?|k[oa]t[aeiou]?r[aeiou]?l+a|కొచ్చెర్ల|కోచెర్ల|కోచర్ల|कोचेर्ला|कोचरला|कोचेरला)(?!\w)", re.I)
 
 
 def _norm(text: str) -> str:
@@ -462,7 +464,7 @@ def small_talk_kind(text: str) -> tuple[str, str] | None:
             x = (m.groupdict().get("x") or "") if kind == "festival" else ""
             found.append((order, kind, x))
         rest = rx.sub(" ", rest)
-    if not found or any(w not in _FILLER for w in rest.split()):
+    if not found or any(w not in _FILLER and name_score(w) < MIN_CLOSENESS for w in rest.split()):
         return None
     kinds = {k for _, k, _ in found}
     if {"fine", "how_are_you"} <= kinds:

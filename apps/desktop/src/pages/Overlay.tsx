@@ -49,6 +49,7 @@ export function Overlay() {
   const [heard, setHeard] = useState('')
   const [reply, setReply] = useState('')
   const [confirm, setConfirm] = useState<string | null>(null)
+  const [canReply, setCanReply] = useState(false) // what is shown is a message that “reply …” answers
   const [typed, setTyped] = useState('')
   const [draft, setDraft] = useState<EmailDraft | null>(null)
   const draftRef = useRef(draft)
@@ -166,11 +167,13 @@ export function Overlay() {
           // spoken after the wake intro; a new request replaces it
           setHeard('')
           setReply(e.text as string)
+          setCanReply(false)
           expand()
           break
         case 'transcript':
           setHeard(e.text as string)
           setReply('')
+          setCanReply(false)
           setDraft(null)
           setConfirm(null)
           expand()
@@ -183,6 +186,7 @@ export function Overlay() {
           if (e.key !== 'phone_note' || draftRef.current) break
           setHeard('')
           setReply(e.message as string)
+          setCanReply(e.reply === true)
           setConfirm(null)
           expand()
           scheduleHide(HIDE_NOTE_MS) // not while it is being read out: see 'state'
@@ -419,6 +423,9 @@ export function Overlay() {
               <ThinkingOrb state="composing" size={20} theme="dark" aria-hidden /> Thinking…
             </p>
           )
+        )}
+        {canReply && reply && (
+          <p className={`mt-2 px-4 text-[13px] text-muted ${state === 'speaking' || state === 'listening' ? '' : 'invisible'}`}>Say “reply” and your answer</p>
         )}
         {confirm && <p className="mt-3 px-4 text-sm font-medium text-saffron">{confirm}</p>}
 

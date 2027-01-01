@@ -270,13 +270,24 @@ def test_pair_code_needs_sharing_on(app_client):
     assert app_client.post("/api/lan/pair").status_code == 409
 
 
+def ws_tls(server) -> ssl.SSLContext:
+    """TLS for a simulated device's WebSocket (test_phone.py uses it too).
+
+    websockets' sync client reads in one thread and writes in another. Under TLS 1.3 the server sends more
+    messages right after the handshake, and when both threads meet on them the client's request can get lost
+    (seen: under 1 in 100 connects hung, also against a plain server). TLS 1.2 has no such messages.
+    The HTTPS tests above use the newest TLS, as a real device does."""
+    ctx = ssl.create_default_context(cafile=str(server.cert_dir / "ca.pem"))
+    ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    return ctx
+
+
 def _wss(server, cookie: str | None):
     from websockets.sync.client import connect
 
     sock = socket.create_connection(("127.0.0.1", server.port))
-    ctx = ssl.create_default_context(cafile=str(server.cert_dir / "ca.pem"))
     headers = {"Cookie": f"{COOKIE}={cookie}"} if cookie else None
-    return connect(f"wss://{FAKE_IP}:{server.port}/ws/voice", sock=sock, ssl=ctx, additional_headers=headers,
+    return connect(f"wss://{FAKE_IP}:{server.port}/ws/voice", sock=sock, ssl=ws_tls(server), additional_headers=headers,
                    origin=f"https://{FAKE_IP}:{server.port}", open_timeout=10)
 
 

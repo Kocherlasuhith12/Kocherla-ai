@@ -67,7 +67,8 @@ def _session(tmp_path, results):
     return s, sent, spoken, Turn
 
 
-def test_the_answer_to_what_should_the_message_say_is_the_message(tmp_path):
+@pytest.mark.parametrize("words", ["I'll be late to home", "Hi", "Thank you"])  # a greeting is a message here, not small talk
+def test_the_answer_to_what_should_the_message_say_is_the_message(tmp_path, words):
     s, sent, spoken, Turn = _session(tmp_path, [
         {"status": "error", "tool": "whatsapp_send", "code": "wa_no_message", "error": "what should the message say?"},
         {"status": "needs_confirmation", "action_id": "a1", "summary": "send", "risk": "sensitive",
@@ -75,10 +76,10 @@ def test_the_answer_to_what_should_the_message_say_is_the_message(tmp_path):
 
     async def go():
         assert await s._handle_intent("send a whatsapp message to amma", "en", Turn())
-        assert await s._handle_intent("I'll be late to home", "en", Turn())
+        assert await s._handle_intent(words, "en", Turn())
 
     asyncio.run(go())
-    assert sent[1] == ("whatsapp_send", {"contact": "amma", "message": "I'll be late to home"})
+    assert sent[1] == ("whatsapp_send", {"contact": "amma", "message": words})
     assert s.pending_action == "a1"  # it still asks "Shall I send ...?" before sending
 
 

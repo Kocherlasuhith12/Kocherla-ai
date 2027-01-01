@@ -8,6 +8,7 @@ import types
 import numpy as np
 import pytest
 
+from backend.phone.chats import Chats
 from backend.voice import session as vs
 from backend.voice.app_commands import rest_command
 from backend.voice.intents import parse_intent
@@ -62,7 +63,7 @@ def world(tmp_path, monkeypatch):
     w.services = types.SimpleNamespace(
         store=Store(tmp_path / "t.db"), settings=Settings(warm_llm=False), tools=None, llm_router=None, llm_router_enabled=False,
         devices=None, media=types.SimpleNamespace(player=w.player), sessions=w.sessions, quit_at=None,
-        phone=types.SimpleNamespace(call_state=lambda: w.call),
+        phone=types.SimpleNamespace(call_state=lambda: w.call, conns={}, last_seen={}, chats=Chats()),
         monitor=types.SimpleNamespace(record_error=lambda *a: w.answered.append(("error", a))),
         stt=types.SimpleNamespace(available=lambda m: True, transcribe=transcribe))
     monkeypatch.setattr(vs.system, "output_peak", lambda: w.peak)
@@ -166,6 +167,22 @@ def test_a_command_in_the_same_breath_wakes_it_too(world):
         await say(world, s, "Hey Kocherla, take rest.")
         await played(s)
         assert s.state == "idle" and not s.awake
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("again,command", [
+    ("Hey, Kachua, how are you?", "how are you?"), ("Kachua how are you", "how are you"), ("How are you?", "How are you?"),
+    ("Hey, who are you?", "Hey, who are you?"),  # other words than the first time: nothing is cut off
+])
+def test_the_name_spelled_beyond_recognition_the_second_time_is_taken_off(world, again, command):
+    async def go():
+        s = world.window()
+        await mic(s)
+        world.heard.append("Hey Kocherla, how are you?")  # the wake check; then the main model writes the whole sentence
+        world.heard.append(again)
+        await s._check_wake(AUDIO)
+        await s.turn_task
+        assert world.answered == [(s, command)]
     asyncio.run(go())
 
 

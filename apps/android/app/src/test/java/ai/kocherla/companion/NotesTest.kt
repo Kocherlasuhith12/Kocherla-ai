@@ -45,6 +45,17 @@ class NotesTest {
         assertEquals(2, Notes.messageLines(all, 0, group = false, most = 2).size)
     }
 
+    @Test fun anAnswerGoesToTheSameChatOnly() {
+        for ((a, b) in listOf("Ravi" to "Ravi", "Ravi (2 messages)" to "Ravi", "Ravi" to "ravi (5 new messages):", "Family [3 messages]" to "Family",
+            "Ravi (2)" to "Ravi (2)")) assertTrue("$a / $b", Notes.sameChat(a, b))
+        for ((a, b) in listOf("Ravi" to "Amma", "Ravi" to "Ravi Kumar", "Ravi (2)" to "Ravi", "" to "", "Ravi" to "")) assertFalse("$a / $b", Notes.sameChat(a, b))
+    }
+
+    @Test fun anAnswerIsOneLineOfText() {
+        for (t in listOf("Yes, I'm on my way.", "సరే", "👍", "x".repeat(1000))) assertTrue(Notes.validAnswer(t))
+        for (t in listOf("", "  ", "a\nb", "a\u0000", "x".repeat(1001))) assertFalse(Notes.validAnswer(t))
+    }
+
     @Test fun theSameNotificationIsToldOnce() {
         val t = Told(most = 3)
         assertTrue(t.isNew("a", "x"))
