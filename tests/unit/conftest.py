@@ -7,6 +7,12 @@ are tested only in tests/integration (pytest -m device), which restore what they
 import pytest
 
 
+def no_page(start=""):
+    from backend.youtube.page import Unreadable
+
+    raise Unreadable("not in unit tests")
+
+
 @pytest.fixture(autouse=True)
 def no_device_side_effects(monkeypatch):
     from backend.actions import desktop, media, system
@@ -14,6 +20,7 @@ def no_device_side_effects(monkeypatch):
     from backend.network import INTERNET, NET, Network
     from backend.tools import online
     from backend.web import address, helpers, reader
+    from backend.youtube import page
 
     def forbidden(name):
         def f(*a, **k):
@@ -44,4 +51,7 @@ def no_device_side_effects(monkeypatch):
     # nor what the user copied, or the page open in their browser
     for name in ("_clipboard_text", "_address_bar"):
         monkeypatch.setattr(address, name, forbidden(f"address.{name}"))
+    # nor the user's browser: YouTube is not open, and this browser shows no page to KOCHERLA
+    monkeypatch.setattr(page, "where", lambda: "")
+    monkeypatch.setattr(page, "open_page", no_page)
     monkeypatch.setattr(media.LocalPlayer, "_run", lambda self, gen: forbidden("audio output")())

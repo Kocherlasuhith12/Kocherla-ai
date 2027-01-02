@@ -8,6 +8,7 @@ import time
 
 from ..network import NET
 from ..tools.registry import Tool, ToolError, ToolRegistry
+from .. import youtube
 from . import contacts, screen, desktop, system
 from .media import MediaActions
 from .routines import DEFAULT_ROUTINES, validate_routine
@@ -148,7 +149,8 @@ class DeviceActions:
             raise ToolError("Opening YouTube is turned off.", "youtube_off")
         if not NET.reach("www.youtube.com"):
             return self._without_internet()
-        return {"query": query, **system.open_url(system.youtube_url(query))}
+        query = query.strip()
+        return youtube.search_or_open(query) or {"query": query, **system.open_url(system.youtube_url(query))}
 
     def spotify_open(self, query: str = "") -> dict:
         """"Play X on Spotify": plays it in the Spotify app through the user's connected account
@@ -329,8 +331,10 @@ class DeviceActions:
         self._typing_allowed()
         return desktop.press_keys(key, app, times)
 
-    # -- YouTube: play the first video for a search ---------------------------------------
+    # -- YouTube: play the video for a search (backend/youtube) ----------------------------
     def youtube_play(self, query: str) -> dict:
+        """Searches on YouTube's own page and opens the video there. Only where the browser does not show its pages to
+        other programs: the first video through the user's API key, or the results."""
         from ..tools import online
 
         if not self.reg.youtube_enabled:
@@ -340,6 +344,8 @@ class DeviceActions:
             raise ToolError("what should I play on YouTube?", "bad_args")
         if not NET.reach("www.youtube.com"):
             return self._without_internet(query)
+        if done := youtube.find_and_play(query):
+            return done
         key = self.reg.youtube_api_key
         fallback = ""
         if key:
@@ -538,7 +544,7 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
         Tool("close_app", "Ask an approved application to close (it can still ask to save work)",
              {"app": {"type": "string", "enum": app_enum}}, d.close_app, confirm=True, risk="sensitive",
              verifies=True, category="apps", summarize=lambda a: f"close {a.get('app', '')}"),
-        Tool("youtube_open", "Open YouTube search results (or the home page) in the user's browser",
+        Tool("youtube_open", "Search in YouTube's own search box (or open YouTube) in the user's browser",
              {"query": query}, d.youtube_open, verifies=True, online=True, category="online"),
         Tool("spotify_open", "Play a song, artist, album, playlist or the user's Liked Songs in the Spotify app "
              "(with a connected Spotify account; otherwise opens Spotify search results)",
@@ -569,8 +575,8 @@ def register_device_actions(reg: ToolRegistry, media: MediaActions) -> DeviceAct
         Tool("brightness_change", "Raise or lower the screen brightness by percentage points (negative = lower)",
              {"delta": {"type": "integer", "minimum": -100, "maximum": 100}}, d.brightness_change,
              verifies=True, category="system"),
-        Tool("youtube_play", "Play the first YouTube video for a search in the user's browser (needs the "
-             "user's own YouTube API key; otherwise opens the search results)", {"query": query}, d.youtube_play,
+        Tool("youtube_play", "Play a video on YouTube: searches for it in the user's browser, opens it and checks that "
+             "it plays", {"query": query}, d.youtube_play,
              verifies=True, online=True, category="online"),
         Tool("web_search", "Search the web (Google via SerpApi, then Brave Search; Wikipedia when neither "
              "is set up) and answer from the results "

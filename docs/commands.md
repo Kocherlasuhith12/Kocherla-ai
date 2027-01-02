@@ -94,12 +94,45 @@ connected. KOCHERLA never adds to the cart, orders or pays: you do that in the a
 | "add Naatu Naatu to the queue" | Adds to the queue |
 | "download the song Moonlight Sonata" | Downloads free, legal copies only. Turn on Downloads in Music → Settings |
 
-## YouTube and Spotify
+## YouTube
+
+Works in Chrome, Edge, Brave, Opera and Vivaldi. In other browsers KOCHERLA only opens YouTube's pages.
 
 | Say | What happens |
 |---|---|
 | "open YouTube", "close YouTube" | Opens YouTube, or closes its tab |
-| "play Believer on YouTube" | Plays the top video (needs your free YouTube key; otherwise opens the search) |
+| "search for how to cook biryani on YouTube" | Writes the words in YouTube's search box, and says what comes first |
+| "play Believer on YouTube", "play a funny cat video" | Searches, opens the video and checks that it plays |
+| "search YouTube for lofi and play the third one" | Both, one after the other |
+| "open my subscriptions on YouTube", "open YouTube history", "play YouTube Shorts" | YouTube's own pages: home, subscriptions, history, watch later, liked videos, playlists, library, Shorts, gaming. Most need you to be signed in to YouTube in your browser |
+| "open the T-Series channel on YouTube" | Searches for the channel and opens it |
+
+While YouTube is open, sentences with the word "video" are enough:
+
+| Say | What happens |
+|---|---|
+| "play the second video", "play the video about rice" | A video from the page |
+| "pause the video", "next video", "previous video", "play the video from the beginning" | The player |
+| "what videos are there?", "what video is this?" | Reads out the first five titles, or the title and the channel |
+| "open this channel", "more videos" | The channel of the video, or further down the page |
+
+While YouTube is the window in front, short sentences do:
+
+| Say | What happens |
+|---|---|
+| "search for best phones", "play Despacito" | Searches or plays on YouTube |
+| "play the second one", "number 3", "click on wing it" | A video from the page |
+| "pause", "play", "next", "skip" | The player. "Skip" presses YouTube's Skip button during an advert |
+| "skip 30 seconds", "go back 10 seconds", "jump to 5:20" | Moves inside the video |
+| "full screen", "exit full screen", "theater mode" | The size |
+| "turn on subtitles", "turn off captions" | Captions, when the video has them |
+| "faster", "slower" | The speed |
+| "go back", "go home", "show more" | The page before, YouTube's home page, or further down |
+
+## Spotify
+
+| Say | What happens |
+|---|---|
 | "play Believer on Spotify" | Plays in the Spotify app (needs your account connected, and Premium) |
 | "play my liked songs on Spotify" | Plays your liked songs |
 | "what's playing on Spotify", "like this song on Spotify" | Spotify's current song |

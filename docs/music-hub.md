@@ -29,7 +29,7 @@ computer, and, only if you turn it on, finds free and legally downloadable music
    │        │ nothing suitable
    │        ▼
    └─ 4. No legal copy ──► asks: "… there's no free, legal copy to download. Play it on YouTube?"
-            yes ──► YouTube in the browser (the first video with your YouTube key, else search results)
+            yes ──► YouTube in the browser (the video is searched for and played on the page)
             no  ──► nothing is opened.  "play … on Spotify" opens Spotify instead.
 ```
 
@@ -126,7 +126,7 @@ Spotify, YouTube, etc.). Turn this off in Music → Settings.
 |---|---|---|
 | Local library | search, play | n/a |
 | Internet Archive (archive.org) | searches the audio collection over its public API (no key, no account), keeps only items with a Creative Commons or public-domain licence | yes, if Downloads is on and the licence allows it |
-| YouTube | opens search results in your browser, or the first video if you set your own YouTube Data API key | never |
+| YouTube | searches on the YouTube page in your browser and plays the video there (Firefox: opens the search results) | never |
 | Spotify | opens the Spotify search page in your browser or app | never |
 
 Every downloaded file keeps its source, page link, licence and licence link, in the library and
@@ -232,7 +232,8 @@ real Internet Archive.
 * **Spotify playback control** (Spotify Web API) is not built: it needs your own Spotify login
   (OAuth) and Spotify Premium. Today KOCHERLA opens Spotify search, and media keys reach Spotify
   when KOCHERLA is not playing.
-* **YouTube** is only opened in the browser, after you say yes. KOCHERLA can't pause it or see what's playing.
+* **YouTube** is only opened in the browser, after you say yes. The player bar and the media keys of KOCHERLA don't control it; spoken
+  commands do ("pause the video", see [actions.md](actions.md#youtube)).
 * The Internet Archive has mostly older, classical, folk and independent music. Most film songs
   are not there legally, so "play Naatu Naatu" online usually ends on YouTube.
 * No gapless playback or crossfade. No equaliser.

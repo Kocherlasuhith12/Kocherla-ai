@@ -63,6 +63,11 @@ search (`backend/web`, `actions.md`). Checked with unit tests, with public pages
 Chrome windows that were started for the test. Lists from a page (ScrapeGraphAI) and GitHub projects (Agent-Reach) run as helper programs in an
 environment of their own. Still open: a real voice, Firefox, Wikipedia's API live, faster lists, and Telugu and Hindi sentences.
 
+**YouTube on the page (2027-01-02):** searching in YouTube's search box, playing the video that was named, choosing from the page, the
+player, YouTube's pages and channels (`backend/youtube`, `actions.md`). Checked with unit tests, and on the real page in Chrome and Edge
+windows that were started for the test, signed out. Still open: a real voice, a signed-in YouTube, YouTube in Telugu or Hindi, and a real
+advert.
+
 ## Next steps (in order)
 
 1. **Tauri desktop shell and installer.** Window done on 28 December 2026. Self-contained NSIS

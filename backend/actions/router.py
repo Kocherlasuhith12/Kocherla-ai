@@ -32,6 +32,7 @@ from ..phone.reply import loose_reply, reply_intent
 from ..security.intents import security_intent
 from ..voice.greetings import small_talk_intent
 from ..voice.intents import Intent, parse_intent
+from ..youtube.intents import youtube_intent
 from .commands import QUESTION, parse_command
 from .routines import match_routine
 
@@ -65,11 +66,20 @@ class RouteContext:
     chats: tuple[str, ...] = ()  # the chats that were read out in the last minutes
     chat_just_read: bool = False  # ... and one a moment ago: "tell him ..." answers it
     devices: tuple[str, ...] = ()  # names of the paired devices: "disconnect Suhith's iPad"
+    youtube: str = ""  # YouTube in the browser: "front" (the page being looked at), "open" (in another window) or ""
 
 
 # Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
 QUERY_TOOLS = {"media_play", "youtube_open", "youtube_play", "spotify_open", "web_search", "task_add", "news",
-               "whatsapp_send", "type_text", "email_draft", "shop_search", "phone_media", "web_read", "web_list", "github_search"}
+               "whatsapp_send", "type_text", "email_draft", "shop_search", "phone_media", "web_read", "web_list", "github_search", "youtube_channel"}
+
+
+_YT_STEPS = {"youtube_open", "youtube_play", "youtube_pick", "youtube_go", "youtube_channel", "youtube_control"}
+
+
+def _youtube(ctx: RouteContext) -> str:
+    """While KOCHERLA plays its own music, "pause" and "next" are about that, not about the page."""
+    return "open" if ctx.youtube and ctx.player_active else ctx.youtube
 
 
 _ALSO_ON_PHONE = {"media_play", "media_control", "set_alarm", "set_timer"}
@@ -81,7 +91,9 @@ def _multi(text: str, ctx: RouteContext) -> Intent | None:
         return None
     steps = []
     for p in parts:
-        s = parse_intent(p) or parse_command(p, ctx.player_active, ctx.player_paused)
+        # "open youtube and search for X": what follows is about the page that has just been opened
+        s = youtube_intent(p, "front" if steps and steps[-1]["tool"] in _YT_STEPS else _youtube(ctx))
+        s = s or parse_intent(p) or parse_command(p, ctx.player_active, ctx.player_paused)
         if s and steps and steps[-1]["tool"] == "phone_open_app" and s.tool in _ALSO_ON_PHONE:
             # "open youtube on my phone and play music": the music is on the phone too
             s = phone_intent(p + " on my phone") or s
@@ -98,11 +110,21 @@ def _multi(text: str, ctx: RouteContext) -> Intent | None:
 
             merged[-1] = {"tool": "youtube_play", "args": {"query": st["args"].get("query") or _default_song_query(text)}}
             continue
+        if prev and prev["tool"] == "youtube_open":
+            first = st["tool"] == "youtube_control" and st["args"]["action"] == "play" or st["tool"] == "youtube_pick" and st["args"].get("number") == 1
+            if not prev["args"].get("query") and st["tool"] in _YT_STEPS:  # it opens YouTube itself
+                merged[-1] = st
+                continue
+            if prev["args"].get("query") and first:  # "search youtube for X and play it"
+                merged[-1] = {"tool": "youtube_play", "args": prev["args"]}
+                continue
         # "open notepad and type hello", "switch to chrome and press ctrl t": into that app
         if (prev and prev["tool"] in ("open_app", "window_focus") and st["tool"] in ("type_text", "press_keys")
                 and not st["args"].get("app")):
             st = {"tool": st["tool"], "args": {**st["args"], "app": prev["args"].get("app", "")}}
         merged.append(st)
+    if len(merged) == 1:  # "open youtube and go to my history" is one thing
+        return Intent("tool", merged[0]["tool"], merged[0]["args"])
     return Intent("multi", args={"steps": merged})
 
 
@@ -118,7 +140,7 @@ def route_rules(text: str, ctx: RouteContext) -> Intent | None:
         return answer
     if not text.lower().lstrip().startswith("type ") and (sec := security_intent(text, ctx.devices)):
         return sec  # before "stop ...", "open ..." and the phone: these words mean the whole of KOCHERLA
-    it = parse_intent(text)
+    it = youtube_intent(text, _youtube(ctx)) or parse_intent(text)
     if it is not None and it.kind != "tool":
         return it  # stop / yes / no / remember
     if it is None:
@@ -131,7 +153,8 @@ def route_rules(text: str, ctx: RouteContext) -> Intent | None:
     multi = _multi(text, ctx)
     # Prefer the multi-step reading when it includes a non-search step:
     # "set volume to 30 and play some music", but not "play tom and jerry on youtube".
-    if multi is not None and (it is None or any(s["tool"] not in QUERY_TOOLS for s in multi.args["steps"])):
+    if multi is not None and (it is None or multi.kind == "tool" and it.tool == "youtube_open"
+                              or any(s["tool"] not in QUERY_TOOLS for s in multi.args.get("steps", []))):
         return multi
     return it or (loose_reply(text, ctx.chats) if ctx.chat_just_read else None)
 

@@ -78,6 +78,7 @@ from ..sounds.phrases import text as sound_text
 from ..tools.registry import ToolError
 from ..web import helpers as web_helpers
 from ..web import more_intent, passages, words_of
+from ..youtube import page as youtube_page
 from .intents import Intent, parse_intent
 from .templates import say
 
@@ -1073,7 +1074,13 @@ class VoiceSession:
                             routines=self.s.devices.routines() if self.s.devices else [],
                             devices=tuple(d["name"] for d in security.pairing.devices()) if security else (),
                             player_active=bool(p and p.active), player_paused=bool(p and p.state == "paused"),
+                            youtube=self._youtube(),
                             phone_ringing=call == "ringing", phone_active=call == "active", phone_rung=self._phone_rung())
+
+    def _youtube(self) -> str:
+        """Is YouTube the page in front? For a tablet only whether it is open: it does not see the computer's screen."""
+        where = youtube_page.where() if getattr(self.s.tools, "youtube_enabled", False) else ""
+        return "open" if where and self.device is not None else where
 
     def _is_reply(self, text: str) -> bool:
         it = route_rules(text, self._route_ctx())

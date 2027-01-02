@@ -143,6 +143,10 @@ the total in rupees, by category. The Expenses page shows them all. Kept only on
 *"Summarise gov.uk/bank-holidays"*, *"read the link I copied"* or *"summarise this article"*. Ask on: *"what does it say about
 Scotland?"*. *"Find a GitHub project for web scraping"* works too. The AI on your PC answers. Sites that refuse programs are left alone.
 
+### ▶️ Uses YouTube for you
+*"Search for how to cook biryani on YouTube"*, *"play the second one"*, *"skip 30 seconds"*, *"full screen"*, *"what video is this?"*.
+It works in the YouTube page of your own browser and checks that the video really plays.
+
 </td>
 </tr>
 <tr>
@@ -178,7 +182,7 @@ access**. It can:
 | 📂 | open apps from an allow-list, and search, open or move files inside folders you approve |
 | 🔊 | control the volume, brightness and windows, and type into an app |
 | 💬 | send WhatsApp messages to saved contacts (always read back and confirmed first) |
-| ▶️ | play YouTube and Spotify (with your own free key or account), and open Gmail drafts |
+| ▶️ | search, play and control YouTube in your browser ([details](docs/actions.md#youtube)), play Spotify (with your own account), and open Gmail drafts |
 | 🌐 | answer from web search, news and weather (internet, off by default) |
 | 🔗 | read a public web page and answer questions about it (internet, comes with web search, [details](docs/actions.md#web-pages)) |
 | ☀️ | give a daily briefing: a greeting, your tasks, the news and a new English word |
@@ -378,6 +382,7 @@ backend/
   expenses/          spoken expenses, in rupees
   checkup/           system check, unused apps
   web/               reading web pages: links, the copied link, the open page
+  youtube/           YouTube's page in the browser: search box, videos, player, channels
   sounds/            Sound Sense: doorbell, pressure cooker, the laptop's fan
   music/             Music Hub: local library, playlists, queue, media keys
   lan/               iPad and phone access: HTTPS listener, pairing, home certificate authority

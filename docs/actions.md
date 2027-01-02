@@ -40,8 +40,12 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `open_app` | Opens an app you allowed | **yes** | its process is seen running (or a new window, for File Explorer) |
 | `close_app` | Asks an app you allowed to close, like clicking ✕ ("close notepad", "spotify close cheyyi", "नोटपैड बंद करो") | **yes** | its windows are gone. Apps can still ask to save; nothing is force-closed |
 | `youtube_close` | "Close YouTube" (also "youtube close cheyyi", "यूट्यूब बंद करो"): closes the YouTube tab in the browser | no | Ctrl+W is pressed only after that window is checked to be in front and still showing YouTube; then its title must change. A YouTube tab behind another tab is not visible to Windows, so it is left alone |
-| `youtube_open` | Opens YouTube search results in your browser | no | your default browser is seen running. The page itself cannot be checked |
-| `youtube_play` | "Play X on YouTube": opens the top video's page, which starts playing. Needs your own free YouTube Data API key; without one it opens the search results and says so | no | the video was found through the API and the browser is seen running. Whether the browser autoplays cannot be checked |
+| `youtube_open` | Writes the words in YouTube's search box and presses Search, or opens YouTube ([below](#youtube)) | no | YouTube's page shows the results for these words. In a browser that does not show its pages to KOCHERLA: the browser is seen running |
+| `youtube_play` | "Play X on YouTube": searches on the page, opens the video and starts it ([below](#youtube)). In a browser that does not show its pages to KOCHERLA it opens the top video with your own free YouTube Data API key, and without a key the search results | no | the video's page is open and the player shows that it plays. With the key: the browser is seen running |
+| `youtube_pick` | Plays a video from the YouTube page that is open, by its number or by words of its title | no | the same |
+| `youtube_control` | The player: play, pause, next, previous, move inside the video, sound, captions, full screen, theater mode, speed, YouTube's Skip button for adverts, and scrolling to more videos | no | read from the player afterwards. The speed cannot be read, so it is `unverified` |
+| `youtube_go`, `youtube_channel` | YouTube's own pages (home, subscriptions, history and so on), the page before, and channels | no | the address of the page |
+| `youtube_titles`, `youtube_now` | Reads out the first five titles on the page, or the title and channel of the video. Only at the computer, not from a tablet | no | (data) |
 | `brightness_set`, `brightness_change` | Screen brightness (built-in laptop screens; external monitors usually do not support it) | no | the new level is read back from Windows (WMI) |
 | `task_add`, `task_list`, `task_done` | Local to-do list, also shown on the **Tasks** page (add, tick off, edit, delete; numbers match "task 2 done") | no | saved in / read from the local database |
 | `task_remove` | Deletes a task | **yes** | removed from the local database |
@@ -107,7 +111,7 @@ not report whether that player reacted, so these are always `unverified`, and th
 |---|---|---|---|
 | Music | "play arijit singh songs", "pause", "next song" | "ఇళయరాజా పాటలు పెట్టు", "పాట ఆపు", "తర్వాతి పాట", "paata pettu" | "किशोर कुमार के गाने बजाओ", "गाना रोको", "agla gaana" |
 | Volume | "volume up", "set volume to 40", "mute" | "సౌండ్ పెంచు", "వాల్యూమ్ యాభై పెట్టు", "sound penchu" | "आवाज़ बढ़ाओ", "वॉल्यूम 60 करो", "awaaz kam karo" |
-| YouTube | "play believer on youtube" | "యూట్యూబ్ లో బాహుబలి పాటలు పెట్టు", "youtube lo pushpa songs pettu" | "यूट्यूब पर भजन चलाओ", "youtube pe lofi chalao" |
+| YouTube | "play believer on youtube", "search for rice recipes on youtube", "play the second video", "skip 30 seconds" | "యూట్యూబ్ లో బాహుబలి పాటలు పెట్టు", "youtube lo pushpa songs pettu" | "यूट्यूब पर भजन चलाओ", "youtube pe lofi chalao" |
 | Apps | "open notepad", "close the calculator" | "నోట్‌ప్యాడ్ ఓపెన్ చేయి", "vs code close cheyyi" | "नोटपैड खोलो", "chrome band karo" |
 | Timers | "set a timer for 1 hour 30 minutes", "set an alarm for 6:30 am", "wake me up at half past six" | "ఐదు నిమిషాలు టైమర్ పెట్టు", "ఉదయం ఆరున్నరకి అలారం పెట్టు" | "दस मिनट का टाइमर लगाओ", "सुबह साढ़े छह बजे का अलार्म लगाओ" |
 | Routines | "good morning", "start coding mode" | "శుభోదయం", "కోడింగ్ మోడ్ ఆన్ చేయి" | "सुप्रभात", "coding mode chalu karo" |
@@ -284,6 +288,32 @@ says that the tools are not installed.
 * **Lists take a while.** KOCHERLA says at once that it is making the list. On the development laptop a list of nine entries then took 27
   seconds in the card (2 January 2027, busy laptop); eight of them are ScrapeGraphAI loading, partly while the page is fetched.
 * GitHub answers 60 requests an hour without an account. None is used. A search took one second, reading a project too.
+
+## YouTube
+
+KOCHERLA uses the YouTube page in your own browser the way a screen reader does: Windows' accessibility interface (UI Automation) shows
+the search box, the titles and the player's buttons, and presses them (`backend/youtube`). It works in Chrome, Edge, Brave, Opera and
+Vivaldi. In other browsers, "play" and "search" open an address as before, and the other commands say that they can't see the page.
+
+* **Which page:** the tab that shows YouTube, also when it is behind another tab. When there is none, a new one is opened. The YouTube
+  window comes to the front, because a browser does not keep a covered page up to date.
+* **Which video:** YouTube's first one. Only when a title further down the first five has every word you said, and the first one does
+  not, that one is taken.
+* **Which sentences:** with the word "YouTube" always, with the word "video" while YouTube is open, and short ones ("pause", "play the
+  second one", "search for ...") only while it is the window in front. While KOCHERLA plays its own music, "pause" and "next" are about
+  the music. Questions and sentences about Spotify, Google, your files, your phone and so on stay what they were.
+* **Parts of the page** are recognised by YouTube's own class names and by the address behind a link, not by their text. When YouTube
+  changes its page, this can stop working. KOCHERLA then says that it can't use the page, or opens the address.
+* **Keys** (moving inside the video, Shorts) are sent to the YouTube window only. Full screen without a video and the speed need the
+  real keyboard, so they are pressed only after that window is checked to be in front.
+* **Adverts** are never hidden or jumped over. "Skip the ad" presses YouTube's own Skip button, when YouTube offers it.
+* **Left out on purpose:** liking, commenting and subscribing (they change your account), and downloading.
+* **Privacy:** nothing is fetched from YouTube by KOCHERLA itself. Titles and the channel are read when a command needs them. The action
+  history keeps what you asked for and the title of a video that was opened, and for "what videos are there" and "what video is this" only
+  that it was read.
+
+Tried on the real page in Chrome and Edge, signed out, in English. Not tried yet: a signed-in YouTube, YouTube in Telugu or Hindi, a
+real advert, and Brave, Opera and Vivaldi.
 
 ## System check
 
@@ -527,7 +557,7 @@ The phone accepts only this fixed list, with validated arguments.
 | Music download folder | `Music\KOCHERLA Downloads` | Music → Settings |
 | Web search (internet) | off | Tools & Permissions |
 | News headlines (internet) | off | Tools & Permissions |
-| YouTube Data API key (for playing the top video) | none | Tools & Permissions. Stored only in the local database; the API never returns it |
+| YouTube Data API key (only for browsers that do not show their pages) | none | Tools & Permissions. Stored only in the local database; the API never returns it |
 | LLM command router | off | `PUT /api/tools/settings {"llm_router_enabled": true}` |
 | Music folders | Windows Music folder | `PUT /api/tools/settings {"music_folders": [...]}` |
 | Speaking up by itself (low battery, 5 minutes before a reminder) | on | Reminders & Alarms page |
@@ -590,11 +620,15 @@ honest estimate for new phrasings. Both sets were written by the developer and a
 * `tests/unit/test_web_pages.py`: reading web pages with made-up pages and addresses: the text that is kept, refused addresses and
   redirects, the sentences, the conversation, lists, GitHub projects and the closed network. No real page, clipboard, browser or helper
   is used.
+* `tests/unit/test_youtube_page.py`: YouTube with a stand-in page: over 100 sentences, choosing a video, the player, the address bar, the
+  answers in three languages, and who may read the page. No browser is touched.
 * `tests/integration/test_online.py` (`pytest -m online`; never in the default run or CI): **real**
   Wikipedia / DuckDuckGo searches in English, Telugu and Hindi, and real news feeds (top stories in
   all three languages, and a topic search).
 
 ### Getting a YouTube Data API key (free)
+
+Chrome, Edge, Brave, Opera and Vivaldi do not need one: there KOCHERLA uses the page itself ([above](#youtube)).
 
 1. Open the Google Cloud Console, create a project, and enable "YouTube Data API v3".
 2. Create an API key under Credentials (restrict it to the YouTube Data API v3).

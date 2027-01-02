@@ -11,6 +11,7 @@ import re
 
 from ..tools.weather import te_number
 from ..voice.templates import say
+from ..youtube.phrases import YOUTUBE_TOOLS, youtube_phrase
 
 APP_NAMES = {
     "notepad": ("Notepad", "నోట్‌ప్యాడ్", "नोटपैड"), "calculator": ("Calculator", "కాలిక్యులేటర్", "कैलकुलेटर"),
@@ -339,7 +340,9 @@ ERROR_CODES = {"dictionary_missing", "music_empty", "music_no_match", "music_idl
                "spotify_offline", "spotify_error", "spotify_rate_limited", "spotify_login_failed",
                "screen_minimised", "screen_empty", "screen_failed", "screen_no_ocr", "youtube_not_open",
                "page_address", "page_offline", "page_refused", "page_missing", "page_failed", "page_kind", "page_empty", "page_no_link",
-               "page_no_tab", "page_only_here", "page_no_list", "webtools_missing", "webtools_slow", "webtools_failed", "github_busy", "github_none"}
+               "page_no_tab", "page_only_here", "page_no_list", "webtools_missing", "webtools_slow", "webtools_failed", "github_busy", "github_none",
+               "youtube_not_on_page", "youtube_page_empty", "youtube_no_player", "youtube_too_far", "youtube_no_captions", "youtube_no_skip",
+               "youtube_advert", "youtube_no_previous", "youtube_no_channel", "youtube_unreadable", "youtube_no_answer"}
 
 
 def _win(res: dict, lang: str) -> str:
@@ -424,6 +427,8 @@ def phrase(tool: str, res: dict, lang: str) -> str:
 
         if (said := checkup_phrase(tool, res, lang)) is not None:
             return said
+    if tool in YOUTUBE_TOOLS and (said := youtube_phrase(tool, res, lang)) is not None:
+        return said
     if tool == "internet_status" and res.get("status") == "ok":
         return say("net_alone" if res["result"]["about"] == "alone" else f"net_{res['result']['internet']}", lang)
     if tool == "alerts_set" and res.get("status") == "ok":

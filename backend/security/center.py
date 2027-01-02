@@ -194,7 +194,7 @@ class SecurityCenter:
         if tool.category in ALWAYS:
             return None
         if self.stopped and tool.category not in LOCAL_DATA and tool.name not in STOPPED_OK and not (
-                tool.name in ("media_control", "phone_media") and args.get("action") in ("pause", "stop")):
+                tool.name in ("media_control", "phone_media", "youtube_control") and args.get("action") in ("pause", "stop")):
             return "automation_stopped", f"Automation is stopped. Say “{RESUME}” on your computer to turn it back on."
         need = "data" if tool.category in LOCAL_DATA else "actions"
         if not device_may(need):

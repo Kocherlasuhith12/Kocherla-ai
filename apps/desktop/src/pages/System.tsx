@@ -438,7 +438,7 @@ export function ToolsPage() {
               {info.youtube_api_key_set && <span className="chip border-teal/40 text-teal">{L('key saved')}</span>}
             </p>
             <p className="indic mt-1 text-xs text-muted">
-              {L('“Play Shape of You on YouTube” opens the first video in your browser when you add your own free YouTube Data API key (Google Cloud console → enable “YouTube Data API v3” → Credentials → API key; about 100 plays a day for free). Without a key, KOCHERLA opens the search results instead. The key stays on this computer and is never shown again.')}
+              {L('In Chrome, Edge, Brave, Opera and Vivaldi, KOCHERLA searches and plays on the YouTube page itself and needs no key. In other browsers, such as Firefox, “Play Shape of You on YouTube” opens the first video when you add your own free YouTube Data API key (Google Cloud console → enable “YouTube Data API v3” → Credentials → API key; about 100 plays a day for free), and the search results without one. The key stays on this computer and is never shown again.')}
             </p>
             <form
               className="mt-2 flex gap-2"

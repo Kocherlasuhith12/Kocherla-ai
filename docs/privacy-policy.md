@@ -53,9 +53,13 @@ The internet is used only when **you** start a download:
 These requests contain only the name of the file being downloaded. Downloads are checked
 against pinned checksums.
 
-**YouTube and Spotify (when you ask).** "Play … on YouTube" or "… on Spotify" opens the search
+**YouTube and Spotify (when you ask).** "Play … on YouTube" or "… on Spotify" searches
 in your own browser or the Spotify app. Your search words then go to YouTube or Spotify, under
 their privacy policies, as if you had typed them yourself. KOCHERLA itself sends nothing to them.
+To use the YouTube page, KOCHERLA reads its search box, the titles, the player's buttons and the address through Windows UI Automation,
+only when a command needs them. To know whether YouTube is open, it looks at the titles of the open windows for the word "YouTube" when
+you say something; other titles are not kept. The action history keeps what you asked for and the title of a video that was opened. When
+you ask which videos are on the page, only the number is kept. A paired tablet can't have the page read out.
 This can be turned off (`youtube_enabled`, see docs/actions.md).
 
 **WhatsApp messages and contacts (when you ask).** Contacts you save (names, other names and phone
@@ -72,8 +76,8 @@ check that the page opened, it looks at the browser window's title and keeps onl
 title, which can contain your email address, is not stored or logged. The same setting as
 YouTube turns this off.
 
-**Playing a YouTube video (optional, needs your own key).** If you save a YouTube Data API key
-in Tools & Permissions, "play … on YouTube" first sends the search words, your key, and the
+**Playing a YouTube video with your own key (optional; only in browsers such as Firefox, where KOCHERLA can't use the page).** If you
+save a YouTube Data API key in Tools & Permissions, "play … on YouTube" there first sends the search words, your key, and the
 region/language hint (India; Telugu, Hindi or English) to Google's YouTube Data API to find the
 top video, then opens that video in your browser. Google's terms and privacy policy apply to
 that request. The key is stored only in the local database and is never shown again or written

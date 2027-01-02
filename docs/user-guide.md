@@ -243,7 +243,7 @@ in the overlay or the main window:
   add the step yourself, or reset them.
 - A **player bar** appears at the bottom of every page (except Music) while KOCHERLA is playing
   music from your music folders, with previous, pause or resume, next and stop. It does not
-  control YouTube or Spotify in the browser.
+  control YouTube or Spotify in the browser; for YouTube, say it (see [YouTube](#youtube)).
 
 ## Music
 
@@ -269,6 +269,19 @@ If a song isn't in your music and there's no free, legal copy (most film songs),
 *"Shall I play it on YouTube?"*. Say **yes** to open it in your browser, **no** to cancel, or
 *"play … on Spotify"*. To have a film song in the music player, buy the MP3 and save it in your
 Music folder.
+
+## YouTube
+
+Say *"search for how to cook biryani on YouTube"* and KOCHERLA writes it in YouTube's search box. *"Play Believer on YouTube"* or *"play
+a funny cat video"* finds the video and plays it. Then just go on: *"play the second one"*, *"pause"*, *"skip 30 seconds"*, *"jump to
+5:20"*, *"full screen"*, *"turn on subtitles"*, *"next"*, *"what video is this?"*, *"open this channel"*, *"go back"*.
+
+*"Open my subscriptions on YouTube"*, *"open YouTube history"* and *"open my watch later on YouTube"* work when you are signed in to
+YouTube in your browser. KOCHERLA doesn't like, comment or subscribe for you.
+
+This works in Chrome, Edge, Brave, Opera and Vivaldi, and the YouTube window comes to the front. In Firefox, KOCHERLA opens the search
+results. Short sentences such as *"pause"* mean YouTube only while it is the window in front; otherwise say *"pause the video"*. All
+sentences are in [commands.md](commands.md#youtube).
 
 ## Expenses
 
