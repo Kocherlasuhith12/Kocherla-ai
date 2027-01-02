@@ -32,10 +32,10 @@ export interface Pending {
   risk: string
 }
 
-/** Headlines / search results of an action, shown as links under the reply (https only). */
+/** Headlines, search results or the web page of an action, shown as links under the reply (https only). */
 function linksOf(r: { status: string; tool?: string; result?: Record<string, unknown> }): Link[] | null {
   if (r.status !== 'ok' || !r.result) return null
-  const raw = (r.tool === 'news' ? r.result.items : r.tool === 'web_search' ? r.result.results : null) as
+  const raw = (r.tool === 'news' ? r.result.items : r.tool === 'web_search' || r.tool === 'github_search' ? r.result.results : r.tool === 'web_read' || r.tool === 'web_list' ? [{ ...r.result, source: r.result.site }] : null) as
     | { title: string; source: string; url: string }[]
     | null
   const links = (raw ?? []).filter((x) => /^https:\/\//.test(x.url)).map(({ title, source, url }) => ({ title, source, url }))

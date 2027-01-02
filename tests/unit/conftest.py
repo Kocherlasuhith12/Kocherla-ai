@@ -13,6 +13,7 @@ def no_device_side_effects(monkeypatch):
     from backend.checkup import checks, programs
     from backend.network import INTERNET, NET, Network
     from backend.tools import online
+    from backend.web import address, helpers, reader
 
     def forbidden(name):
         def f(*a, **k):
@@ -35,4 +36,12 @@ def no_device_side_effects(monkeypatch):
     # right now changes no test.
     monkeypatch.setattr(NET, "__dict__", {**Network().__dict__, "look": lambda: INTERNET, "connects": forbidden("the internet (network.connects)")})
     monkeypatch.setattr(online, "_client", forbidden("the internet (online._client)"))
+    monkeypatch.setattr(reader, "_client", forbidden("the internet (reader._client)"))
+    monkeypatch.setattr(reader, "_check_host", forbidden("the internet (reader._check_host)"))
+    # ScrapeGraphAI and Agent-Reach are not there, whether this computer has them or not
+    monkeypatch.setattr(helpers, "python", lambda: None)
+    monkeypatch.setattr(helpers, "start", forbidden("the web tools (helpers.start)"))
+    # nor what the user copied, or the page open in their browser
+    for name in ("_clipboard_text", "_address_bar"):
+        monkeypatch.setattr(address, name, forbidden(f"address.{name}"))
     monkeypatch.setattr(media.LocalPlayer, "_run", lambda self, gen: forbidden("audio output")())

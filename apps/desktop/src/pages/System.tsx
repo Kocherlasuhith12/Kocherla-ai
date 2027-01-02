@@ -340,7 +340,7 @@ export function ToolsPage() {
               {L('Web search')} {online}
             </label>
             <p className="indic mt-1 text-xs text-muted">
-              {L('Ask “search crime rate in India”, “చార్మినార్ గురించి వెతుకు”, “ताजमहल के बारे में खोजो”. Only the search words are sent: to Google through SerpApi with your key, then Brave Search with your key, and to Wikipedia and DuckDuckGo only when neither can answer. The local model then answers from the results and names the source.')}
+              {L('Ask “search crime rate in India”, “చార్మినార్ గురించి వెతుకు”, “ताजमहल के बारे में खोजो”. Only the search words are sent: to Google through SerpApi with your key, then Brave Search with your key, and to Wikipedia and DuckDuckGo only when neither can answer. The local model then answers from the results and names the source. “Tell me more” reads the page behind a result, and “summarise https://…” or “read the link I copied” any public page: only that site is asked, without your sign-ins.')}
             </p>
             <label className="mt-3 flex items-center gap-2 text-sm">
               <input

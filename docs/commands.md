@@ -249,6 +249,15 @@ Permissions.
 | "what's the weather in Hyderabad", "will it rain tomorrow" | Weather |
 | "what's the news today", "cricket news" | News headlines |
 | "search the web for Chandrayaan 3" | Web search |
+| then "tell me more", "read the second one" | Reads the page behind that result and answers from it |
+| "summarise https://www.gov.uk/bank-holidays", "read python dot org slash about" | Reads that web page and sums it up |
+| "what does gov.uk say about bank holidays" | Reads that site's front page for an answer |
+| "read the link I copied", "summarise the link I copied" | The same, with the link you copied |
+| "summarise this article", "what does this website say about the price" | The same, with the page open in front in your browser |
+| then "what does it say about Scotland?", "tell me more" | More from the page it has just read |
+| "make a list of the prices on https://example.com/menu", "list all the dates in this article" | A list from that page (20 to 30 seconds) |
+| "find a GitHub project for web scraping", "search GitHub for a to-do app" | Three public projects; then "read the first one" |
+| "read the GitHub project d4vinci/Scrapling" | What the project is and does |
 
 ## English dictionary (offline)
 

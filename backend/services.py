@@ -35,6 +35,7 @@ from .speech.stt.whisper_stt import WhisperSTT
 from .speech.stt.whispercpp import WhisperCpp
 from .speech.tts.piper_tts import PiperTTS
 from .tools.registry import ToolRegistry
+from .web import register_web_actions
 
 
 @dataclass
@@ -212,4 +213,6 @@ def build_services(settings: Settings) -> Services:
     )
     services.checkup = Checkup(services, AppWatch())
     register_check_actions(tools, services.checkup)
+    register_web_actions(tools, lambda: (
+        getattr(router.providers.get(router.default_provider), "base_url", "").removesuffix("/v1") + "/v1", router.default_model))
     return services

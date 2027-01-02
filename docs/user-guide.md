@@ -333,6 +333,24 @@ answer names its source ("according to Google") and the links are shown under it
 shows how many searches were used this month. Keys stay on this computer; never paste them into
 a chat. Without keys, saying "search …" still uses Wikipedia.
 
+### Reading web pages
+
+With **Web search** on, KOCHERLA can also read a page for you, in the pill, the card, on Home and on the Voice Assistant page:
+
+- *"Summarise https://www.gov.uk/bank-holidays"*, or paste only the link.
+- Copy a link and say *"read the link I copied"*.
+- With an article open in front in your browser: *"summarise this article"*.
+- After a search: *"tell me more"* or *"read the second one"*.
+
+- For a list: *"make a list of the upcoming holidays in Scotland on https://www.gov.uk/bank-holidays"*. This takes 20 to 30 seconds.
+- For programmers: *"find a GitHub project for web scraping"*, then *"read the first one"*.
+
+Lists and GitHub searches need an extra part: `.venv\Scripts\python.exe scripts\setup_webtools.py`.
+
+Then ask on: *"what does it say about Scotland?"*. The AI on this computer writes the answer, so it takes a few seconds. It can be
+wrong; open the link if it matters. Some sites don't let programs read them, and pages behind a sign-in can't be read. Open such a
+page and ask *"what's on my screen?"* instead.
+
 ## AI Models and Inference Engines
 
 Both are tabs of **AI Models & Engines** in the menu.

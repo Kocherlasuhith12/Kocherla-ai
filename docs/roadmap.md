@@ -58,6 +58,11 @@ pages. Still open: a real doorbell and cooker, the laptop's own microphone, and 
 end them (`backend/checkup`, `actions.md`). On the card, and on top of Settings > System Resources. Checked with unit tests, and with
 real windows that were started for the test. Still open: closing everyday apps, and the sentences with a real voice.
 
+**Reading web pages (2027-01-02):** "summarise <link>", the copied link, the page open in the browser, and "tell me more" after a
+search (`backend/web`, `actions.md`). Checked with unit tests, with public pages and the real AI in the card, and the address bar in Edge and
+Chrome windows that were started for the test. Lists from a page (ScrapeGraphAI) and GitHub projects (Agent-Reach) run as helper programs in an
+environment of their own. Still open: a real voice, Firefox, Wikipedia's API live, faster lists, and Telugu and Hindi sentences.
+
 ## Next steps (in order)
 
 1. **Tauri desktop shell and installer.** Window done on 28 December 2026. Self-contained NSIS

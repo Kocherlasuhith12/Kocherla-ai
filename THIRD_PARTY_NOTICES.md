@@ -107,7 +107,13 @@ No model weights or voices are bundled.
 | cffi, pycparser (sounddevice dependencies) | MIT / BSD-3-Clause |
 | pypdf | BSD-3-Clause |
 | python-docx | MIT |
+| scrapling (only its parser; its browsers are not installed) | BSD-3-Clause |
+| cssselect, w3lib, msgspec, lxml (scrapling dependencies) | BSD-3-Clause |
+| tld (scrapling dependency) | MPL-1.1 or GPL-2.0-only or LGPL-2.1-or-later |
+| frostwork (scrapling dependency) | Apache-2.0 |
 | pytest, pytest-asyncio (dev) | MIT / Apache-2.0 |
+| ScrapeGraphAI 2.3.1 (optional) | MIT; `requirements-webtools.txt`, installed by the user into its own environment, not bundled; its telemetry is switched off |
+| Agent-Reach 1.6.3 (optional) | MIT; the same; from its GitHub repository, because the PyPI package of that name is another project |
 
 > **Note on Piper.** The maintained `piper-tts` 1.3+ package is the GPL-3.0 "piper1-gpl"
 > project. KOCHERLA loads it as a separate library inside the user's own environment and does

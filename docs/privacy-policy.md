@@ -11,6 +11,7 @@ leave your computer.
 |---|---|---|
 | Microphone audio | in memory on your computer, only while the assistant is switched on | **No.** Audio is discarded after transcription |
 | Transcribed speech and typed messages | on your computer, by the local speech and language models | Yes, in conversation history, in a local SQLite database |
+| A web page you ask it to read | fetched from that website, read in memory on your computer; its text goes only to the local language model | **No.** Its text is forgotten with the conversation, at the latest when KOCHERLA closes. The conversation history keeps your question, the link and the answer; the local audit log keeps the link, or the site's name if you did not say the link |
 | A file you attach to a question | read in memory on your computer; its text goes only to the local language model | **No.** The conversation history keeps your question, the file's name and the answer |
 | Memories you ask it to keep | on your computer | Yes, until you delete them |
 | Notes, reminders | on your computer | Yes, until you delete them |
@@ -90,6 +91,13 @@ search is on), questions that clearly need current facts, such as rates, prices 
 sent the same way without the word "search". Questions about you or your own things (my,
 నా, मेरा, notes, contacts) are never sent. Other questions stay on this computer. The results are
 used once to answer and recorded in the local audit log. Turn off either switch at any time.
+
+**Reading web pages (part of the "Web search" switch).** If you ask KOCHERLA to read a page, it is fetched straight from that
+website. The website sees your internet address, as it does when you open the page yourself, and that a program is
+reading which prefers English, Telugu or Hindi. It gets no cookies, no sign-ins and not your question. Wikipedia pages come from Wikipedia's API. If you ask for projects on GitHub, the words you search for go to
+GitHub's public API, without an account. Lists are made on your computer: the programs that make them cannot reach the internet. KOCHERLA looks at the clipboard only when you ask about the
+link you copied, and at the browser's address bar only when you ask about the page that is open. Don't ask it to read a private
+one-time link (a sign-in or password-reset link): reading it can use it up.
 
 **News headlines (optional, off by default).** If you turn on "News headlines" in Tools &
 Permissions, asking for the news ("what's the news", "cricket news", "తాజా వార్తలు", "आज की खबरें")

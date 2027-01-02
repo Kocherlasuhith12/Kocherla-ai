@@ -77,9 +77,13 @@ def parse_intent(text: str) -> Intent | None:
     from ..network import network_intent
     from ..phone.intents import phone_intent
     from ..sounds.tools import sound_intent
+    from ..web import web_intent
 
     # "spent 300 on Swiggy", "how much did I spend this week": before the store's own commands
     if it := expense_intent(text) or alert_intent(text) or sound_intent(text) or network_intent(text) or check_intent(text):
+        return it
+    # "summarise https://...", "read the link I copied", "what does this article say about the price?"
+    if it := web_intent(text):
         return it
     # "order biryani on swiggy": a store's search, before "search X" becomes a web search
     if not t.lower().startswith("type ") and (it := shop_intent(text)):

@@ -69,7 +69,7 @@ class RouteContext:
 
 # Actions whose free-text argument may itself contain "and" ("play tom and jerry on youtube")
 QUERY_TOOLS = {"media_play", "youtube_open", "youtube_play", "spotify_open", "web_search", "task_add", "news",
-               "whatsapp_send", "type_text", "email_draft", "shop_search", "phone_media"}
+               "whatsapp_send", "type_text", "email_draft", "shop_search", "phone_media", "web_read", "web_list", "github_search"}
 
 
 _ALSO_ON_PHONE = {"media_play", "media_control", "set_alarm", "set_timer"}

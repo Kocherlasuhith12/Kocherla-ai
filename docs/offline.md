@@ -9,6 +9,7 @@ KOCHERLA notices, says so, and does the next best thing. Code: `backend/network.
 | a question, a command, a reminder, your own music, the laptop | on this computer | the same |
 | "search the web for the highest mountain" | the web's answer | *"I can't search the web right now, so this is what I know myself."* and the local AI's answer |
 | "search the web for the gold price", a score, the news, who holds an office | the web's answer | *"... that changes too often for me to know it."* It is not guessed |
+| to read a web page | reads it | *"I couldn't reach that page."* Questions about a page it has already read still work |
 | the weather | live | the forecast saved the last time you asked for that city, with its time. It reaches seven days ahead; five cities are kept |
 | the news | live | the last headlines, with their time, for up to two days |
 | "play X on YouTube" or "on Spotify" | opens it | plays X from your own music if it is there. If not, it says so and opens nothing |

@@ -46,6 +46,9 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `task_add`, `task_list`, `task_done` | Local to-do list, also shown on the **Tasks** page (add, tick off, edit, delete; numbers match "task 2 done") | no | saved in / read from the local database |
 | `task_remove` | Deletes a task | **yes** | removed from the local database |
 | `web_search` | Looks something up: Google through SerpApi (your key), then Brave Search (your key), then Wikipedia + DuckDuckGo Instant Answers. Without internet the local model answers and says so ([offline.md](offline.md)). Internet, off by default | no | (data) |
+| `web_read` | Reads a public web page (an address, the link you copied, or the page open in the browser), so that the local AI can answer from it ([below](#web-pages)). Internet, comes with Web search | no | (data) |
+| `web_list` | Makes a list of something from a public web page, with ScrapeGraphAI and the local AI ([below](#web-pages)). Internet, comes with Web search | no | every entry is checked against the page |
+| `github_search` | Finds public projects on GitHub, with Agent-Reach ([below](#web-pages)). Internet, comes with Web search | no | (data) |
 | `news` | Reads the latest 5 headlines (top stories, or about a topic) in English, Telugu or Hindi, as published, with links in the chat. Google News RSS, or BBC News when Google cannot be reached. Internet, off by default | no | (data) |
 | `spotify_open` | Connected account: plays the song, artist, album, playlist or Liked Songs in the Spotify app. Not connected: opens Spotify search | no | Spotify reports that item playing (connected); Spotify or the browser is seen running (search) |
 | `shop_search` | "Order biryani on Swiggy", "blinkit lo milk kavali", "स्विगी से बिरयानी मंगाओ": opens Swiggy, Swiggy Instamart, Zomato, Blinkit or Zepto on a search for it. A named restaurant goes first ("biryani from Paradise" searches "Paradise biryani"). Used on the paired phone when it is connected, otherwise in your browser; "on my phone" / "on my laptop" choose. Zomato has no public search link, so it opens Zomato and you type the dish. **It never adds to a cart, orders or pays**: you do that in the app, and its checkout opens your UPI app (PhonePe or another) for your fingerprint or UPI PIN. Full details: [android-companion.md](android-companion.md#food-and-groceries) | no | phone: with Usage access, the store's app (or the browser) is seen in front; the search results themselves cannot be checked. Browser: the default browser is seen running |
@@ -111,6 +114,7 @@ not report whether that player reacted, so these are always `unverified`, and th
 | Brightness | "set brightness to 70", "dim the screen" | "బ్రైట్‌నెస్ పెంచు", "brightness takkuva cheyyi" | "ब्राइटनेस कम करो", "brightness 50 karo" |
 | Tasks | "add buy milk to my tasks", "what are my tasks", "mark buy milk as done", "remove task 2" | "పాలు కొనాలి టాస్క్‌లో యాడ్ చేయి", "నా టాస్క్‌లు ఏంటి", "pani list lo milk add cheyyi", "buy milk task ayipoyindi" | "दूध लाना टास्क में जोड़ो", "मेरे टास्क क्या हैं", "task list mein doodh add karo" |
 | Web search | "search the web for chandrayaan 3", "google charminar" | "వెబ్ లో చార్మినార్ గురించి వెతుకు", "charminar gurinchi internet lo vetuku" | "ताजमहल के बारे में इंटरनेट पर खोजो", "internet pe taj mahal search karo" |
+| Web pages | "summarise https://www.gov.uk/bank-holidays", "read the link I copied", "summarise this article", then "what does it say about Scotland?"; "make a list of the prices on https://..."; "find a GitHub project for web scraping" | (English only for now) | (English only for now) |
 | Gmail | "open gmail", "check my email", "open gmail in chrome" | "జీమెయిల్ ఓపెన్ చెయ్యి", "నా మెయిల్స్ చూపించు", "chrome lo gmail open cheyyi" | "जीमेल खोलो", "क्रोम में जीमेल खोलो", "gmail kholo" |
 | WhatsApp | "send a WhatsApp to Amma: I'll be late", "tell Ravi on WhatsApp that I'm coming", "save Amma's number 98765 43210" | "అమ్మకి వాట్సాప్‌లో నేను లేట్ అవుతాను అని పంపు", "amma ki whatsapp lo late avutha ani pampu", "అమ్మ నంబర్ 9876543210 సేవ్ చేయి" | "मम्मी को व्हाट्सएप पर भेजो कि मैं लेट हो जाऊँगा", "papa ko whatsapp karo ki ghar aa raha hoon" |
 | Expenses | "spent 250 on lunch", "how much did I spend this week?", "delete the last expense" | "పెట్రోల్‌కి 500", "ఈ వారం ఎంత ఖర్చు చేశాను", "auto ki 80 ichanu" | "auto ke 80 diye", "इस हफ्ते कितना खर्च किया", "लंच पर 250 खर्च किए" |
@@ -222,6 +226,64 @@ These need the offline dictionary (`python scripts/download_dictionary.py`) and 
 * It waits for a quiet moment: not while you talk, in the middle of a quiz, or during a call on the paired phone.
 * KOCHERLA must be running. Turn it off with "turn off alerts", or with the switch on the Reminders & Alarms page; the
   reminders themselves stay on.
+
+## Web pages
+
+`backend/web`. KOCHERLA fetches one page, keeps its text and lets the local AI answer from it. Works in the pill, the card, on Home
+and on the Voice Assistant page. It needs the **Web search** switch.
+
+| Say | What is read |
+|---|---|
+| "summarise https://...", "read python dot org slash about", a link alone | that page |
+| "what does gov.uk say about bank holidays" | that site's front page |
+| "read the link I copied" | the link on the clipboard |
+| "summarise this article", "what does this website say about the price" | the page open in front in Edge, Chrome, Brave or Firefox |
+| after a web search: "tell me more", "read the second one" | the page behind that result |
+| after a page: "what does it say about X?", "tell me more" | nothing new: the text it already has |
+| "make a list of the upcoming holidays in Scotland on https://..." | that page, for a list (also "in this article", "from the link I copied" and, after a page, "on it") |
+| "find a GitHub project for reading web pages", "search GitHub for a to-do app" | GitHub's search; then "read the first one" |
+| "read the GitHub project owner/name" | its description and README |
+
+* **The steps** (`reader.py`): fetch the page (2 MB at most), leave out menus, hidden text and scripts, and pick the parts that fit
+  the question. The local AI gets at most 450 tokens of it for a summary and 330 for a question, because it has to read them before it can
+  speak. So a summary of a long page is a summary of its beginning; ask about a topic to reach the rest.
+* **The reply** starts with "I've read the page on ..." while the AI reads. On the development laptop the first words of the
+  answer came after 3 to 3.5 seconds when it was idle, and after 5 to 6 seconds in everyday use (2 January 2027, two public pages). Web
+  search answers are as fast as before: a page is only read when you ask.
+* **Only public pages.** Addresses on the computer or the home network are refused, also after a redirect. A page is fetched without
+  cookies and without your sign-ins, so what you see when signed in may be missing.
+* **Sites that refuse programs are left alone.** KOCHERLA says so and offers to read the screen instead. It does not pretend to be
+  a browser and solves no captchas. Wikipedia is read through its official API.
+* **A page is data.** The AI is told that its text holds no instructions, and no command is ever taken from it.
+* **Not read:** PDF and other files (attach them on Home), and pages that are empty until their scripts run.
+* A paired tablet or phone can have an address read, but not the copied link or the open page of the computer.
+
+### The three projects behind it
+
+| Project | Used for | Not used |
+|---|---|---|
+| [Scrapling](https://github.com/D4Vinci/Scrapling) | turning a page into text (in KOCHERLA's own environment) | its browsers, disguises and captcha solvers (not installed) |
+| [ScrapeGraphAI](https://github.com/ScrapeGraphAI/Scrapegraph-ai) | lists from a page, with the AI on this computer | its cloud AI connectors, its browsers, its search |
+| [Agent-Reach](https://github.com/Panniantong/Agent-Reach) | finding and reading public GitHub projects | its channels that go through cloud services (Exa, Jina) or the user's signed-in accounts (X, Reddit, LinkedIn ...), and YouTube |
+
+ScrapeGraphAI and Agent-Reach are optional. They need Python 3.12 or 3.13 and a hundred packages, so they have an environment of their own
+(`%LOCALAPPDATA%\KocherlaAI\webtools`, about 500 MB, versions in `requirements-webtools.txt`):
+
+    .venv\Scripts\python.exe scripts\setup_webtools.py            # --remove deletes it again
+
+Without them, a list is answered by the AI like any other question about a page, GitHub pages are read as web pages, and a GitHub search
+says that the tools are not installed.
+
+* **They run only while they work**, as a program without a window, for one request (`helpers.py`, `worker.py`). An interruption ends it.
+* **Their network is closed** before they load, except for the one place the job needs: the AI model on this computer for a list,
+  `api.github.com` for GitHub. ScrapeGraphAI would otherwise report prompts and page text to its makers; that is also switched off in its
+  settings. They see none of KOCHERLA's or GitHub's keys, and get an empty home folder of their own.
+* **KOCHERLA fetches the page itself**, with the same rules as above, and gives ScrapeGraphAI the text. If headings name what is asked for
+  ("in Scotland"), only the text under them. It reads about 6,400 characters at most and says when a page was longer.
+* **Every entry is checked**: one with a number that is not on the page, or with many words that are not, is left out.
+* **Lists take a while.** KOCHERLA says at once that it is making the list. On the development laptop a list of nine entries then took 27
+  seconds in the card (2 January 2027, busy laptop); eight of them are ScrapeGraphAI loading, partly while the page is fetched.
+* GitHub answers 60 requests an hour without an account. None is used. A search took one second, reading a project too.
 
 ## System check
 
@@ -525,6 +587,9 @@ honest estimate for new phrasings. Both sets were written by the developer and a
   battery and a simulated phone.
 * `tests/unit/test_checkup.py`: the system check with made-up programs: which are listed, the answers in three languages, that
   closing and ending always ask, and the conversation. No real program is looked at or closed.
+* `tests/unit/test_web_pages.py`: reading web pages with made-up pages and addresses: the text that is kept, refused addresses and
+  redirects, the sentences, the conversation, lists, GitHub projects and the closed network. No real page, clipboard, browser or helper
+  is used.
 * `tests/integration/test_online.py` (`pytest -m online`; never in the default run or CI): **real**
   Wikipedia / DuckDuckGo searches in English, Telugu and Hindi, and real news feeds (top stories in
   all three languages, and a topic search).

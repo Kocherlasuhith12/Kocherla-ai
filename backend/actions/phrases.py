@@ -337,7 +337,9 @@ ERROR_CODES = {"dictionary_missing", "music_empty", "music_no_match", "music_idl
                "power_cancel_failed", "lock_failed", "screenshot_failed", "bad_key", "spotify_premium",
                "spotify_no_device", "spotify_not_found", "spotify_not_connected", "spotify_nothing_playing",
                "spotify_offline", "spotify_error", "spotify_rate_limited", "spotify_login_failed",
-               "screen_minimised", "screen_empty", "screen_failed", "screen_no_ocr", "youtube_not_open"}
+               "screen_minimised", "screen_empty", "screen_failed", "screen_no_ocr", "youtube_not_open",
+               "page_address", "page_offline", "page_refused", "page_missing", "page_failed", "page_kind", "page_empty", "page_no_link",
+               "page_no_tab", "page_only_here", "page_no_list", "webtools_missing", "webtools_slow", "webtools_failed", "github_busy", "github_none"}
 
 
 def _win(res: dict, lang: str) -> str:
@@ -559,6 +561,15 @@ def phrase(tool: str, res: dict, lang: str) -> str:
         return p("task_removed", lang, text=r["task"]["text"])
     if tool == "web_search":
         return search_phrase(r, lang)
+    if tool == "web_list":
+        return list_phrase(r, lang)[0]
+    if tool == "github_search":
+        stars = (lambda n: f", {n / 1000:.0f} thousand stars" if n >= 1000 else f", {n} stars" if n > 1 else "") if lang == "en" else lambda n: ""
+        return say("github_found", lang, items=" ".join(
+            f"{x['title'].split('/')[-1]}{stars(x['stars'])}: {x['snippet'].rstrip('. ')}." for x in r["results"][:3]))
+    if tool == "web_read":  # in routines and multi-step commands; a voice turn answers from the page
+        words = (r.get("text") or "").replace("# ", "").split()
+        return f"{r['title']}. " + " ".join(words[:60]) + (" …" if len(words) > 60 else "")
     if tool == "news":
         return news_phrase(r, lang)
     if tool == "spotify_open":
@@ -778,6 +789,15 @@ def routine_phrase(r: dict, lang: str) -> str:
         parts.append(p("routine_failed", lang, steps=", ".join(failed)) if lang != "te"
                      else "కొన్ని పనులు కుదరలేదు.")
     return " ".join(x for x in parts if x)
+
+
+def list_phrase(r: dict, lang: str) -> tuple[str, str]:
+    """(what is shown, what is said) of a list from a web page: all of it, and its first entries."""
+    items, n = r["items"], len(r["items"])
+    head, cut = say("list_one" if n == 1 else "list_found", lang, n=n, site=r["site"]), " " + say("list_cut", lang) if r["cut"] else ""
+    more = " " + say("list_more", lang, n=n - 5) if n > 6 else ""
+    return "\n".join([head, *(f"• {x.replace(' | ', ', ')}" for x in items)]) + ("\n" + cut.strip() if cut else ""), \
+        f"{head} " + " ".join(f"{x.replace(' | ', ', ').rstrip('.')}." for x in items[:5 if more else 6]) + more
 
 
 def news_phrase(r: dict, lang: str, limit: int = 5) -> str:
