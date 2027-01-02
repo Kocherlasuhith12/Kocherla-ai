@@ -32,7 +32,7 @@ from ..security.context import current_device
 COOKIE = "kocherla_device"
 OPEN_PATHS = {"/health", "/lan/pair", "/lan/pair-app", "/lan/ca.cer", "/lan/welcome", "/favicon.svg"}
 PC_ONLY_PREFIXES = ("/api/lan", "/api/phone", "/api/security", "/docs", "/redoc", "/openapi.json", "/tools-api", "/v1",
-                    "/spotify/callback", "/ws/sounds", "/api/sound-sense")
+                    "/spotify/callback", "/ws/sounds", "/api/sound-sense", "/api/system-check")
 RECHECK_S = 2.0
 PHONE_WS = "/ws/phone"
 BLOCKED = "disconnected on the PC"

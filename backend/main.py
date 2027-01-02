@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from .actions import desktop
 from .api import music as music_api
 from .api import lan_api, openai_api, phone_api, rest, security_api, spotify_api, tool_server, voice_ws
+from .checkup import LOOK_S
 from .config import get_settings
 from .lan.server import LanServer
 from .monitoring.alerts import Alerts, DueReminders
@@ -56,6 +57,17 @@ def _ui_dist() -> Path:
 
 UI_DIST = _ui_dist()
 NO_CACHE = {"Cache-Control": "no-cache"}
+
+
+async def _watch_apps(app: FastAPI) -> None:
+    """Remembers which app is in front, for the unused apps of the system check (backend/checkup/programs.py)."""
+    s = app.state.services
+    while True:
+        await asyncio.sleep(LOOK_S)
+        try:
+            await asyncio.to_thread(s.checkup.watch.look)
+        except Exception as e:  # noqa: BLE001
+            s.monitor.record_error("app_watch", str(e))
 
 
 async def _reminder_loop(app: FastAPI) -> None:
@@ -230,6 +242,7 @@ async def lifespan(app: FastAPI):
             services.monitor.record_error("lan", app.state.lan.error or "not started")
     if not os.environ.get("PYTEST_CURRENT_TEST"):
         tasks.append(asyncio.create_task(_lan_follow_loop(app)))
+        tasks.append(asyncio.create_task(_watch_apps(app)))
         tasks.append(asyncio.create_task(Alerts(services).run()))  # "Battery at 15 percent", "Your reminder is in 5 minutes"
         tasks.append(asyncio.create_task(services.sounds.run()))  # the laptop's temperature, and questions that run out
     yield

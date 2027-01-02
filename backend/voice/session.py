@@ -27,6 +27,7 @@ only. Nothing is recorded to disk.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import math
@@ -40,6 +41,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .. import effects
+from ..checkup import CLOSERS, ENDABLE, ORDER, apps_answer, check_phrase, closed_phrase
+from ..checkup import progress as check_progress
+from ..checkup.phrases import text as check_text
 from ..inference.base import ChatMessage, GenerationOptions, InferenceError, estimate_tokens
 from ..multilingual.detect import detect_language
 from ..multilingual.policy import (build_system_prompt, memory_block, question_with, resolve_response_language,
@@ -428,6 +432,13 @@ class VoiceSession:
             if self.state == "speaking" and self.played_seq >= self.audio_seq and (
                     self.turn_task is None or self.turn_task.done()):
                 await self._after_reply()
+        elif t == "apps" and self.device is None and msg.get("do") in ("close", "end", "keep"):
+            # the buttons of the card's system check: the same as saying it
+            await self.interrupt(reason="text")
+            await self.set_state("thinking")
+            self.turn_task = asyncio.create_task(self._choose_apps(
+                msg["do"], [str(n) for n in msg.get("apps") or []][:12], self.language, Turn(t_speech_end=time.perf_counter()), "",
+                pressed=True))
         elif t == "confirm":
             await self._resolve_confirmation(msg.get("action_id"), bool(msg.get("approve")), self.language)
         elif t == "new_conversation":
@@ -968,7 +979,7 @@ class VoiceSession:
                 return
             if practice and practice is self.practice and self.file is None and await self._practice_answer(practice, text, turn, typed is not None):
                 return
-            if quit_command(text):
+            if quit_command(text) and not (self._asked_apps() and self._apps_said(text)):  # "close the app" can be Teams
                 await self._quit_app(text, typed is not None)
                 return
             if rest_command(text):
@@ -1152,6 +1163,10 @@ class VoiceSession:
             await self.set_state("idle")  # what is said now is meant for the phone
 
     async def _handle_intent(self, text: str, lang: str, turn: Turn) -> bool:
+        if choice := self._apps_said(text):  # "yes, close them all" after a system check
+            turn.metrics["router"] = "system_check"
+            await self._choose_apps(*choice, lang, turn, text)
+            return True
         llm = self.s.llm_router if self.s.llm_router_enabled else None
         asked = text  # the question a search answers (the earlier one for "help from Google")
         # "Help from Google" / "google it": search the question asked just before. Checked before
@@ -1242,6 +1257,8 @@ class VoiceSession:
             return True
         # tool
         # in a thread: some tools (weather) wait on the network and must not block the event loop
+        if intent.tool == "system_check":
+            await self._show_checks(lang)
         res = await asyncio.to_thread(self.s.tools.request, intent.tool, intent.args, "voice")
         await self.emit("tool", request={"tool": intent.tool, "args": intent.args}, result=res)
         await self.effect(effects.for_result(res))
@@ -1269,6 +1286,11 @@ class VoiceSession:
                 question = say("confirm", lang, summary=summary)
             await self._reply_fixed(question, lang, turn, text)
             return True
+        if intent.tool == "system_check" and res["status"] == "ok":
+            r = res["result"]
+            ask = bool(r["apps"]) and await self._ask_apps("apps_close", [a["name"] for a in r["apps"]])
+            await self._reply_fixed(check_phrase(r, lang, seen=self.overlay, ask=ask), lang, turn, text)
+            return True
         if intent.tool == "screen_read" and res["status"] in ("ok", "unverified"):
             await self._screen_reply(res["result"], text, lang, turn)
             return True
@@ -1295,6 +1317,79 @@ class VoiceSession:
             lang = "en"  # the dictionary's meanings are English text: an English voice reads them
         await self._reply_fixed(self._tool_phrase(intent.tool, res, lang), lang, turn, text)
         return True
+
+    # -- the system check (backend/checkup) ----------------------------------------------
+    async def _show_checks(self, lang: str) -> None:
+        """The page shows each check as soon as it is done."""
+        loop = asyncio.get_running_loop()
+
+        def done(item: dict) -> None:  # called in the thread that checks; waits, so that the result comes last
+            with contextlib.suppress(Exception):
+                asyncio.run_coroutine_threadsafe(self.emit("system_check", item=item), loop).result(5)
+
+        await self.emit("system_check", order=list(ORDER), text=self._address(check_text("checking", lang), lang))
+        check_progress.set(done)  # for this turn only
+
+    def _asked_apps(self):
+        """The open question "Should I close them?", if that is what was asked last."""
+        p = getattr(self.s.tools, "pending", {}).get(self.pending_action) if self.pending_action else None
+        return p if p is not None and p.tool in CLOSERS and time.monotonic() - self.asked_at < CONFIRM_S else None
+
+    def _apps_said(self, text: str) -> tuple[str, list[str]] | None:
+        checkup = getattr(self.s, "checkup", None) if self.device is None else None
+        names = checkup.watch.names() if checkup is not None else []
+        return apps_answer(text, names, self._asked_apps() is not None) if names else None
+
+    async def _ask_apps(self, tool: str, names: list[str]) -> bool:
+        """Ask before the apps are closed or ended. False: the owner's security settings do not allow it at all."""
+        res = await asyncio.to_thread(self.s.tools.request, tool, {"apps": names}, "voice")
+        if res["status"] != "needs_confirmation":
+            return False
+        self.pending_action, self.asked_at = res["action_id"], time.monotonic()
+        await self.emit("confirm_required", action_id=res["action_id"], summary=res["summary"], risk=res["risk"], tool=tool)
+        return True
+
+    async def _choose_apps(self, what: str, which: list[str], lang: str, turn: Turn, text: str, pressed: bool = False) -> None:
+        """"Close them all", "close Teams", "keep them". While the question about these apps is open that is its answer;
+        otherwise it is asked first. "End it" answers "Should I close them?" too, and then only closes: what is not saved
+        is given up after the second question alone. ``pressed``: the "Close" button beside an app is a yes by itself."""
+        asked = self._asked_apps()
+        if what == "keep":
+            if asked is not None:
+                await self._resolve_confirmation(asked.id, False, lang)
+            await self._finish_if_silent()
+            return
+        if asked is not None and set(which) <= set(asked.args["apps"]):
+            if which and len(which) < len(asked.args["apps"]):  # only some of them
+                await asyncio.to_thread(self.s.tools.confirm, asked.id, False)
+                await self._ask_apps(asked.tool, which)
+            await self._resolve_confirmation(self.pending_action, True, lang)
+            await self._finish_if_silent()
+            return
+        tool, names = "apps_end" if what == "end" else "apps_close", which or self.s.checkup.watch.names()
+        if await self._ask_apps(tool, names):
+            if pressed and tool == "apps_close":
+                await self._resolve_confirmation(self.pending_action, True, lang)
+                await self._finish_if_silent()
+                return
+            await self._reply_fixed(say("confirm", lang, summary=confirm_summary(tool, {"apps": names}, lang)), lang, turn, text)
+            return
+        res = await asyncio.to_thread(self.s.tools.request, tool, {"apps": names}, "voice")  # not allowed: say why
+        await self._reply_fixed(self._tool_phrase(tool, res, lang), lang, turn, text)
+
+    async def _apps_closed(self, res: dict, lang: str, asked=None) -> None:
+        """What became of them, and the question about those that are still open."""
+        if res["status"] == "declined":
+            phrase = check_text("kept_1" if asked is not None and len(asked.args["apps"]) == 1 else "kept", lang)
+        else:
+            r = res["result"]
+            left = [a["name"] for a in r["open"] if a["why"] in ENDABLE]
+            ask = bool(left) and res["tool"] == "apps_close" and await self._ask_apps("apps_end", left)
+            phrase = closed_phrase(r, lang, ask)
+        phrase = self._address(phrase, lang)
+        await self.emit("assistant_delta", text=phrase)
+        await self._speak_short(phrase, lang)
+        await self.emit("assistant_done", text=phrase, metrics={})
 
     # -- the vocabulary quiz and the pronunciation coach (backend/learning) --------------
     def practising(self) -> Exercise | None:
@@ -1612,6 +1707,7 @@ class VoiceSession:
                 return
             await self._run_multi(multi["steps"], lang, None, "", confirmed=True)
             return
+        asked = self._asked_apps()
         self.pending_action = None
         try:
             # in a thread: confirmed actions (opening an app) wait to verify their effect
@@ -1624,6 +1720,9 @@ class VoiceSession:
             return
         await self.emit("tool", request={"action_id": action_id, "approve": approve}, result=res)
         await self.effect(effects.for_result(res, confirmed=approve))
+        if res.get("tool") in CLOSERS and res["status"] in ("ok", "unverified", "declined"):
+            await self._apps_closed(res, lang, asked)
+            return
         phrase = say("declined", lang) if res["status"] == "declined" else self._tool_phrase(res.get("tool", ""), res, lang)
         phrase = self._address(phrase, lang)
         if res.get("tool") == "phone_reply":  # did it go? That is worth reading as well

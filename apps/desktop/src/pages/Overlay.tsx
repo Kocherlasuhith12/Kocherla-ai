@@ -2,12 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ThinkingOrb } from 'thinking-orbs'
 import { playWakeChime, preloadWakeSound, wakeBands } from '../lib/chime'
 import { api } from '../lib/api'
+import { after, CLOSERS, finished, started, type CheckItem, type CheckResult, type CloseResult, type Report } from '../lib/checkup'
 import { click } from '../lib/sfx'
 import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
 import { Beam } from '../components/Beam'
 import { EmailCard, type EmailDraft } from '../components/EmailCard'
 import { FireOrb, FireWave, type Sense } from '../components/Fire'
 import { Metal } from '../components/Metal'
+import { Checks, UnusedApps } from '../components/SystemCheck'
 
 // Load the user's own wake sound (if any) before the first "Hey Kocherla".
 preloadWakeSound()
@@ -30,6 +32,7 @@ const invoke: Invoke = (cmd, args) => (tauri ? tauri.invoke(cmd, args) : Promise
 const HIDE_AFTER_MS = 8000
 const HIDE_NOTE_MS = 12000 // a notification that is only shown
 const HIDE_AWAKE_MS = 16000 // as long as before: 8 s to answer back, then 8 s more
+const HIDE_CHECK_MS = 60000 // a system check with apps to look through
 const POLL_MS = 3000
 
 declare global {
@@ -53,6 +56,10 @@ export function Overlay() {
   const [reply, setReply] = useState('')
   const [confirm, setConfirm] = useState<string | null>(null)
   const [canReply, setCanReply] = useState(false) // what is shown is a message that “reply …” answers
+  const [report, setReport] = useState<Report | null>(null) // the system check
+  const [closingApps, setClosingApps] = useState(false)
+  const reportRef = useRef(report)
+  const aboutCheck = useRef(false) // what is said now belongs to it
   const [typed, setTyped] = useState('')
   const [draft, setDraft] = useState<EmailDraft | null>(null)
   const draftRef = useRef(draft)
@@ -68,6 +75,7 @@ export function Overlay() {
   useEffect(() => {
     openRef.current = open
     draftRef.current = draft
+    reportRef.current = report
     live.current = { state }
   })
 
@@ -100,6 +108,7 @@ export function Overlay() {
       setConfirm(null)
       setTyped('')
       setDraft(null)
+      setReport(null)
     }
     if (!openRef.current) return done()
     setClosing(true)
@@ -113,7 +122,7 @@ export function Overlay() {
       if (document.activeElement === input.current && input.current?.value) return
       if (draftRef.current) return
       collapse()
-    }, after)
+    }, reportRef.current?.apps.length ? Math.max(after, HIDE_CHECK_MS) : after)
   }, [collapse])
 
   // The wake intro's animation: a light sweep and a burst, timed to the sound's length; the orb
@@ -171,6 +180,7 @@ export function Overlay() {
           setHeard('')
           setReply(e.text as string)
           setCanReply(false)
+          setReport(null)
           expand()
           break
         case 'transcript':
@@ -179,9 +189,21 @@ export function Overlay() {
           setCanReply(false)
           setDraft(null)
           setConfirm(null)
+          aboutCheck.current = false
           expand()
           break
+        case 'system_check': {
+          const { order, item, text } = e as unknown as { order?: string[]; item?: CheckItem; text?: string }
+          aboutCheck.current = true
+          setClosingApps(false)
+          if (order) {
+            setReport(started(order))
+            setReply(text ?? '')
+          } else if (item) setReport((r) => r && { ...r, checks: [...r.checks, item] })
+          break
+        }
         case 'assistant_delta':
+          if (!aboutCheck.current) setReport(null) // the answer to something else
           setReply((r) => r + (e.text as string))
           break
         case 'notice':
@@ -190,6 +212,7 @@ export function Overlay() {
           if ((e.key !== 'phone_note' && e.key !== 'alert') || draftRef.current) break
           setHeard('')
           setReply(e.message as string)
+          setReport(null)
           setCanReply(e.reply === true)
           setConfirm(null)
           expand()
@@ -200,11 +223,23 @@ export function Overlay() {
           expand()
           break
         case 'confirm_required':
-          setConfirm(e.summary as string)
+          setClosingApps(false)
+          if (CLOSERS.includes(e.tool as string)) aboutCheck.current = true // its own buttons ask
+          else setConfirm(e.summary as string)
           break
         case 'tool': {
-          const r = e.result as { status: string }
+          const r = e.result as { status: string; tool?: string; result?: unknown }
           if (r.status !== 'needs_confirmation') setConfirm(null)
+          setClosingApps(false)
+          const did = r.status === 'ok' || r.status === 'unverified'
+          if (r.tool === 'system_check' && did) {
+            setReport(finished(r.result as CheckResult))
+            setReply('')
+          } else if (r.tool && CLOSERS.includes(r.tool) && did) {
+            aboutCheck.current = true
+            setReport((old) => old && after(old, r.result as CloseResult))
+            setReply('')
+          } else if (r.tool && CLOSERS.includes(r.tool) && r.status === 'declined') setReport(null)
           break
         }
         case 'connected':
@@ -355,6 +390,17 @@ export function Overlay() {
     void invoke('open_main')
   }
 
+  /** The buttons of the system check: the same as saying it. */
+  const apps = (act: 'close' | 'end' | 'keep', names: string[] = []) => {
+    click()
+    cancelHide()
+    if (act === 'keep') setReport(null)
+    else setClosingApps(true)
+    setHeard('')
+    setReply('')
+    client.current?.send({ type: 'apps', do: act, apps: names })
+  }
+
   const send = () => {
     const text = typed.trim()
     if (!text) return input.current?.focus()
@@ -428,12 +474,22 @@ export function Overlay() {
             {reply}
           </p>
         ) : (
-          heard &&
+          (heard || closingApps) &&
           state === 'thinking' && (
             <p className="mt-3.5 flex items-center gap-2.5 px-3 text-[15px] leading-relaxed text-muted">
               <ThinkingOrb state="composing" size={20} theme="dark" aria-hidden /> Thinking…
             </p>
           )
+        )}
+        {report && (
+          <div className="mt-3.5 px-4">
+            <Checks report={report} columns={2} only={report.apps.some((a) => a.now) ? 'memory' : undefined} />
+            {report.apps.length > 0 && (
+              <div className="mt-3">
+                <UnusedApps card report={report} acts={{ close: (n) => apps('close', n), end: (n) => apps('end', [n]), keep: () => apps('keep'), busy: closingApps }} />
+              </div>
+            )}
+          </div>
         )}
         {canReply && reply && (
           <p className={`mt-2 px-4 text-[13px] text-muted ${state === 'speaking' || state === 'listening' ? '' : 'invisible'}`}>Say “reply” and your answer</p>

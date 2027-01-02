@@ -417,6 +417,11 @@ def phrase(tool: str, res: dict, lang: str) -> str:
 
         if (said := sound_phrase(tool, res, lang)) is not None:
             return said
+    if tool in ("system_check", "apps_close", "apps_end"):
+        from ..checkup import checkup_phrase
+
+        if (said := checkup_phrase(tool, res, lang)) is not None:
+            return said
     if tool == "internet_status" and res.get("status") == "ok":
         return say("net_alone" if res["result"]["about"] == "alone" else f"net_{res['result']['internet']}", lang)
     if tool == "alerts_set" and res.get("status") == "ok":
@@ -716,6 +721,10 @@ def confirm_summary(tool: str, args: dict, lang: str, routine_name: str = "") ->
     if tool == "close_app":
         return {"en": f"close {app_name(app, 'en')}", "te": f"{app_name(app, 'te')} క్లోజ్",
                 "hi": f"{app_name(app, 'hi')} को बंद"}.get(lang, f"close {app}")
+    if tool in ("apps_close", "apps_end"):
+        from ..checkup import question
+
+        return question(tool, args, lang)
     if tool == "whatsapp_send":
         n, m = args.get("contact", ""), args.get("message", "")
         return {"en": f"send “{m}” to {n} on WhatsApp", "te": f"{n}కి వాట్సాప్‌లో “{m}” అని సెండ్",

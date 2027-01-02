@@ -131,6 +131,10 @@ A new word in the morning briefing. *"Quiz me"* asks five spoken questions, and 
 </td>
 <td valign="top">
 
+### 🩺 System check
+*"Check the system"* looks at memory, disk, battery, internet, Windows security and more, tells you what is wrong, and lists open
+apps you aren't using. *"Close them all"* closes them. It always asks before it ends one.
+
 ### 💸 Expenses by voice
 *"Spent 250 on lunch"*, *"పెట్రోల్‌కి 500"* or *"auto ke 80 diye"*. Then *"how much did I spend this week?"* gives
 the total in rupees, by category. The Expenses page shows them all. Kept only on your PC.
@@ -367,6 +371,7 @@ backend/
   dictionary/        offline English dictionary
   learning/          word of the day, vocabulary quiz, pronunciation coach
   expenses/          spoken expenses, in rupees
+  checkup/           system check, unused apps
   sounds/            Sound Sense: doorbell, pressure cooker, the laptop's fan
   music/             Music Hub: local library, playlists, queue, media keys
   lan/               iPad and phone access: HTTPS listener, pairing, home certificate authority

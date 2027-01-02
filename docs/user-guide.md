@@ -182,6 +182,16 @@ names of tools and models stay in English.
 | "Stop" / "ఆపు" / "रुको" | stops speaking |
 | anything else | answered by the local LLM |
 
+### System check
+
+Say **"check the system"**. KOCHERLA goes through the memory, processor, disk, battery, internet, Windows security, microphone,
+AI model and phone, tells you what is wrong, and lists the open apps that you aren't using. Then answer "close them all", "close
+Teams" or "keep them", or use the buttons. An app with unsaved work can still ask you to save it. If one stays open, KOCHERLA asks
+whether to end it; unsaved work in it is then lost. It closes nothing by itself.
+
+The same check is on top of **Settings > System Resources**. An app counts as unused when its window was not in front for half an
+hour while KOCHERLA was running, or when it only runs in the background. What is never listed, and why: [actions.md](actions.md#system-check).
+
 ### Confirmations
 
 Anything that opens apps or files, or moves files, asks first, e.g. *"Open Notepad?"*. Answer

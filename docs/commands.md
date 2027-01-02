@@ -133,6 +133,18 @@ You choose the apps KOCHERLA may open and close in Tools & Permissions.
 | "show desktop", "bring back my windows" | Hides or brings back all windows |
 | "which windows are open" | Lists the open windows |
 
+## Laptop: system check
+
+| Say | What happens |
+|---|---|
+| "check the system", "system check", "check my laptop", "check everything" | Looks at the memory, processor, disk, battery, internet, Windows security, microphone, AI model and phone, tells what is wrong, and lists open apps that you aren't using. Closes nothing |
+| "close unused apps", "are any unused apps running", "why is my laptop so slow" | The same check |
+| "yes", "close them all" | Closes the listed apps. An app can still ask you to save your work |
+| "close Teams", "close Teams and Zoom" | Closes only these |
+| "keep them", "no" | Leaves them open |
+| "end it", "end Paint" | For an app that did not close: ends it. **Asks first, because unsaved work in it is lost** |
+| "సిస్టమ్ చెక్ చెయ్యి", "सिस्टम चेक करो" | The same in Telugu and Hindi |
+
 ## Laptop: typing and keys
 
 | Say | What happens |

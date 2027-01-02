@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { api, type Status } from '../lib/api'
+import { api, onThisPc, runTool, type Status, type ToolResult } from '../lib/api'
+import { after, finished, ORDER, started, verdict, type CheckResult, type CloseResult, type Report } from '../lib/checkup'
 import { useFmt, useT } from '../lib/i18n'
 import { soundsSwitched, type Sounds } from '../lib/sfx'
 import type { ThemeSetting } from '../lib/daytime'
 import { GLASS_LEVELS, type GlassLevel } from '../lib/glass'
 import { Segmented } from '../components/Segmented'
+import { Checks, UnusedApps } from '../components/SystemCheck'
 import { Empty, ErrorText, Section, Stat } from '../components/ui'
 
 interface Snapshot {
@@ -28,6 +30,79 @@ interface Summary {
   errors: { ts: number; where: string; message: string }[]
 }
 
+/** "Check the system": the last check, a button for a new one, and the apps that can be closed. */
+function SystemCheckSection() {
+  const L = useT()
+  const f = useFmt()
+  const [report, setReport] = useState<Report | null>(null)
+  const [busy, setBusy] = useState<'check' | 'apps' | null>(null)
+  const [ending, setEnding] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    api.get<Partial<CheckResult>>('/api/system-check').then((r) => r.checks && setReport(finished(r as CheckResult))).catch(() => {})
+  }, [])
+  const failed = (r: ToolResult) => setErr(r.code === 'check_not_listed' ? L('This list is too old. Check again.') : (r.error ?? L('That did not work.')))
+  const run = async (what: 'check' | 'apps', work: () => Promise<void>) => {
+    setBusy(what)
+    setErr(null)
+    setEnding(null)
+    try {
+      await work()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e))
+    }
+    setBusy(null)
+  }
+  const check = () =>
+    run('check', async () => {
+      const r = await runTool('system_check')
+      if (r.status === 'ok') setReport(finished(r.result as unknown as CheckResult))
+      else failed(r)
+    })
+  // The button names the app, and before ending one the page asks: that is the yes which the action waits for
+  const finish = (tool: 'apps_close' | 'apps_end', apps: string[]) =>
+    run('apps', async () => {
+      const asked = await runTool(tool, { apps })
+      const r = asked.status === 'needs_confirmation' ? await api.post<ToolResult>('/api/tools/confirm', { action_id: asked.action_id, approve: true }) : asked
+      if (r.status === 'ok' || r.status === 'unverified') setReport((old) => old && after(old, r.result as unknown as CloseResult))
+      else failed(r)
+    })
+  const shown = busy === 'check' ? started(ORDER) : report
+  return (
+    <Section
+      title={L('System check')}
+      subtitle={
+        busy === 'check'
+          ? L('Checking everything…')
+          : report?.at
+            ? `${verdict(report, L)} ${L('Checked at {time}.', { time: f.time(report.at) })}`
+            : L('Looks at this computer and at what KOCHERLA needs, and finds open apps that you aren’t using. You can also say “check the system”.')
+      }
+      action={
+        <button className="btn-primary h-10 shrink-0" onClick={check} disabled={busy !== null}>
+          {report ? L('Check again') : L('Check now')}
+        </button>
+      }
+    >
+      <ErrorText error={err} />
+      {shown && (
+        <div className="grid gap-x-11 gap-y-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]" aria-busy={busy !== null}>
+          <Checks report={shown} />
+          {shown.done &&
+            (shown.apps.length ? (
+              <UnusedApps
+                report={shown}
+                acts={{ close: (n) => void finish('apps_close', n), end: (n) => void finish('apps_end', [n]), busy: busy !== null, ending, ask: setEnding }}
+              />
+            ) : (
+              <p className="min-h-[34px] text-sm leading-[34px] text-muted">{L('No unused apps are open.')}</p>
+            ))}
+        </div>
+      )}
+    </Section>
+  )
+}
+
 export function SystemPage() {
   const L = useT()
   const f = useFmt()
@@ -49,6 +124,7 @@ export function SystemPage() {
   return (
     <div className="space-y-6">
       <ErrorText error={err} />
+      {onThisPc && <SystemCheckSection />}
       <Section title={L('This computer')} subtitle={L('Live values, refreshed every 2 seconds.')}>
         {!s ? (
           <Empty>{L('Measuring…')}</Empty>

@@ -876,6 +876,13 @@ async def system(request: Request):
     return {**s.monitor.snapshot(), "inference": await s.ollama.get_metrics(), "stt_loaded": s.stt.loaded()}
 
 
+@router.get("/system-check")
+async def last_system_check(request: Request):
+    """The last check and the unused apps that are still open; {} before the first one. Checking, closing and ending are
+    actions (system_check, apps_close, apps_end) and go through /tools/request."""
+    return svc(request).checkup.last or {}
+
+
 @router.get("/metrics")
 async def metrics(request: Request):
     return svc(request).monitor.summary()

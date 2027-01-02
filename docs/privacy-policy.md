@@ -17,6 +17,7 @@ leave your computer.
 | Expenses you tell it | on your computer | Yes, until you delete them |
 | English words: which ones it told or asked you, and whether you were right | on your computer | Yes. What you say in the quiz or the pronunciation exercise is kept as text in the conversation history, never as sound |
 | Battery level and the time of your reminders, for its alerts | on your computer | **No** |
+| Which app is in front and when, for the unused apps of the system check | in memory on your computer, while KOCHERLA runs | **No.** Only the program's file and the time, never what its window shows. Apps that you let it close stand in the local audit log |
 | Sounds in the room, for Sound Sense (off by default) | in memory on your computer, the last ten seconds | **No sound.** Kept are the times at which the doorbell or the cooker was heard (the last 500), a fingerprint of your doorbell, and three numbers for each look at the laptop's fan |
 | The last weather forecast (five cities) and headlines, for when there is no internet | on your computer | Yes, until you erase your data |
 | Actions performed (open app, move file, …) | on your computer | Yes, in the local audit log |

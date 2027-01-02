@@ -12,6 +12,7 @@ from .actions.shopping import register_shop_actions
 from .phone.tools import register_phone_actions
 from .actions.media import LocalPlayer, MediaActions, default_music_folders
 from .actions.router import LLMRouter
+from .checkup import AppWatch, Checkup, register_check_actions
 from .config import Settings
 from .expenses import register_expense_actions
 from .inference.providers.ollama import OllamaProvider
@@ -55,6 +56,7 @@ class Services:
     security: SecurityCenter | None = None
     learning: Learning | None = None
     sounds: SoundSense | None = None
+    checkup: Checkup | None = None
     sessions: set = field(default_factory=set)
     # "Close KOCHERLA" by voice: time.time() after which the desktop overlay quits the app (once the
     # goodbye has played). In memory only, so a restart never quits straight away.
@@ -194,7 +196,7 @@ def build_services(settings: Settings) -> Services:
                            lambda: tools.function_specs(routable_only=True),
                            num_ctx=settings.num_ctx, num_threads=settings.num_threads,
                            keep_alive=settings.keep_alive)
-    return Services(
+    services = Services(
         settings=settings, router=router, ollama=ollama, store=store,
         stt=WhisperSTT(settings.models_dir, settings.stt_threads, settings.stt_languages,
                        lid_model=settings.stt_lid_model or None, lid_threshold=settings.stt_lid_threshold,
@@ -208,3 +210,6 @@ def build_services(settings: Settings) -> Services:
         media=media, devices=devices, llm_router=llm_router, music=music, phone=phone, security=security,
         learning=learning, sounds=sounds,
     )
+    services.checkup = Checkup(services, AppWatch())
+    register_check_actions(tools, services.checkup)
+    return services

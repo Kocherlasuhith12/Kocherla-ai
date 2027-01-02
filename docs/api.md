@@ -44,6 +44,7 @@ Requests with a non-loopback `Host`, or a foreign `Origin`, get `403`.
 | GET | `/api/tools/audit` | audit log |
 | GET | `/api/notes`, `/api/reminders` | local notes / reminders |
 | GET | `/api/alerts` | `{on}`: does KOCHERLA speak up by itself (low battery, no internet, 5 minutes before a reminder)? Changed with the tool `alerts_set` `{on}` |
+| GET | `/api/system-check` | the last system check: `{checks: [{id, state, value, n?}], apps: [{name, why, minutes, mb}], apps_mb, at}`, or `{}`. Made with the tool `system_check`; apps are closed with `apps_close` and `apps_end` `{apps: [name]}`, which need a confirmation. Not for paired devices |
 | GET | `/api/sounds` | the sound effects (`backend/effects.py`): `{on, files: {name: mark}, folder}`; the mark changes when the file does |
 | PUT | `/api/sounds` | `{on}`: turn them on or off |
 | GET | `/api/sounds/{name}` | the user's own sound file: `wake`, `start`, `alarm`, `reminder`, `notify`, `done`, `error`, `rest` or `click`; 404 without one |

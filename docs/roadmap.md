@@ -54,6 +54,10 @@ switch in Settings (`backend/effects.py`, `lib/sfx.ts`). The files are the user'
 for another day, and alarms that were spoken by two windows at once. Checked with unit tests, recordings from the internet and the real
 pages. Still open: a real doorbell and cooker, the laptop's own microphone, and the real desktop windows with Sound Sense on.
 
+**System check (2027-01-02):** "check the system" looks at nine things and lists open apps that are not being used, to close or
+end them (`backend/checkup`, `actions.md`). On the card, and on top of Settings > System Resources. Checked with unit tests, and with
+real windows that were started for the test. Still open: closing everyday apps, and the sentences with a real voice.
+
 ## Next steps (in order)
 
 1. **Tauri desktop shell and installer.** Window done on 28 December 2026. Self-contained NSIS

@@ -18,6 +18,7 @@ same state machine natively (no socket).
 | `{"type":"interrupt"}` | stop generation and playback |
 | `{"type":"playback_done","seq":N}` | client finished playing audio chunk N and has nothing queued |
 | `{"type":"confirm","action_id":"...","approve":true}` | approve/deny a pending tool action |
+| `{"type":"apps","do":"close"\|"end"\|"keep","apps":["..."]}` | the buttons of the system check on the card: the same as saying it. Not for paired devices |
 | `{"type":"new_conversation"}` | clear short-term context |
 
 The browser streams microphone audio **only** while: wake phrase enabled and idle, or in
@@ -37,6 +38,7 @@ The browser streams microphone audio **only** while: wake phrase enabled and idl
 | `assistant_delta` / `assistant_done` | streamed reply text / final text + measured turn metrics |
 | `audio_meta` | text, voice and duration of the next audio frame |
 | `tool`, `confirm_required` | tool request/result; pending sensitive action |
+| `system_check` | first `{order, text}`: the check begins; then `{item}` for each check as soon as it is done. The whole result follows in `tool` |
 | `memory_saved` | a fact the user asked to remember |
 | `interrupted` | reason: `barge_in`, `user`, `ptt`, `text`, `call` (the phone stopped ringing, or the talk button was pressed, while the caller was being announced) |
 | `notice` | e.g. missing voice → text-only reply, reminders, `key: "call"` (who is calling the phone), `key: "alert"` (KOCHERLA speaks up by itself: low battery, the internet is gone or back, a doorbell, 5 minutes before a reminder), `key: "phone_note"` (new notifications on the phone, one per line; read aloud unless the phone is silent; `reply: true` when one of them can be answered), `ignored: "no_reply"` (see below), `ignored: "ringing"` (see below), `ignored: "echo"` (the microphone heard KOCHERLA read a message) |

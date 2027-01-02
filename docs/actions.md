@@ -76,6 +76,9 @@ Anything the router does not recognise as a command goes to the LLM as normal co
 | `word_of_day` | "Word of the day", "teach me a new word": an English word with its meaning and an example, from the offline dictionary. Rules only | no | (data) |
 | `word_progress` | "What's my quiz score", "which words did I get wrong". Rules only | no | (read-only) |
 | `alerts_set` | "Turn off alerts", "turn on alerts": whether KOCHERLA speaks up by itself. Rules only | no | the saved setting |
+| `system_check` | "Check the system": the computer and what KOCHERLA needs, and the open apps that are not being used ([below](#system-check)). Rules only | no | (read-only) |
+| `apps_close` | Asks apps from that list to close, as a click on X does. Only at the computer | **yes, always** (the "Close" button beside an app is a yes) | their programs no longer run |
+| `apps_end` | Ends apps from that list that did not close | **yes, always** ("Unsaved work in it would be lost") | their programs no longer run |
 | `internet_status` | "Is the internet working?", "can you work without the internet?" ([offline.md](offline.md)). Rules only | no | (data) |
 | `sound_sense` | Turns Sound Sense on or off ([sound-sense.md](sound-sense.md)). On only from this computer. Rules only, like all `sound_…` | no | it listens, or has stopped |
 | `sound_model_download` | Downloads the sound model (6 MB) | **yes** | both files have the right SHA-256 |
@@ -219,6 +222,34 @@ These need the offline dictionary (`python scripts/download_dictionary.py`) and 
 * It waits for a quiet moment: not while you talk, in the middle of a quiz, or during a call on the paired phone.
 * KOCHERLA must be running. Turn it off with "turn off alerts", or with the switch on the Reminders & Alarms page; the
   reminders themselves stay on.
+
+## System check
+
+`backend/checkup`. Everything is measured when it is asked for. Problems are told first.
+
+| Check | A problem when |
+|---|---|
+| Memory, processor | 85 percent full, 90 percent busy |
+| Disk | less than 10 GB or 5 percent free |
+| Battery | 20 percent or less, without the charger |
+| Internet | there is none, or the Wi-Fi wants a sign-in first |
+| Windows security | Windows itself says so of virus protection or the firewall |
+| Microphone | none, muted, or not allowed in Windows' settings. Nothing is recorded |
+| AI model | its engine does not answer. A model that sleeps to save memory is fine |
+| Phone | never: "Not connected" is shown. Without a paired phone there is no such line |
+
+**Unused apps.** Windows does not record when an app was last used. While KOCHERLA runs, it looks every 5 seconds which
+program is in front and remembers the time, in memory only. An app is listed when its window was not in front for 30 minutes,
+or when it runs without any window and takes 50 MB or more. Shortly after KOCHERLA's start it therefore finds mostly background apps.
+
+* **Never listed:** Windows and its parts, drivers, security programs, VPNs, file sync, password managers, KOCHERLA and what it
+  uses, and programs that are working: busy, playing sound, using the microphone or camera. This goes by names and by what
+  Windows tells, so an app can be missing from the list.
+* **Only what was listed can be closed**, for 15 minutes after the check, and only at the computer. An app you went back to
+  meanwhile stays open when all are closed.
+* **Closing** asks the app's windows to close and looks after up to 8 seconds what became of them. **Ending** stops the
+  program. KOCHERLA never ends one on its own, and "end it" in answer to "Should I close them?" only closes.
+* "610 MB freed" is what the app used. How full the memory is then is measured again.
 
 ### Gmail
 
@@ -492,6 +523,8 @@ honest estimate for new phrasings. Both sets were written by the developer and a
 * `tests/unit/test_expenses.py`, `test_learning.py`, `test_alerts.py` and `test_phone_find.py`: spoken expenses, the word
   of the day, the quiz and the pronunciation exercise, alerts, and finding the phone, with a temporary database, a made-up
   battery and a simulated phone.
+* `tests/unit/test_checkup.py`: the system check with made-up programs: which are listed, the answers in three languages, that
+  closing and ending always ask, and the conversation. No real program is looked at or closed.
 * `tests/integration/test_online.py` (`pytest -m online`; never in the default run or CI): **real**
   Wikipedia / DuckDuckGo searches in English, Telugu and Hindi, and real news feeds (top stories in
   all three languages, and a topic search).
