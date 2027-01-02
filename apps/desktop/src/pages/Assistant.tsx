@@ -10,6 +10,7 @@ import { api, type Status } from '../lib/api'
 import type { Talk } from '../lib/assistant'
 import type { Theme } from '../lib/daytime'
 import { t, useT, type UiLang } from '../lib/i18n'
+import { click } from '../lib/sfx'
 
 const LANGS = [
   { id: 'auto', label: 'Auto' },
@@ -190,7 +191,7 @@ export function Assistant({ title, talk, uiLang, status, theme }: { title: strin
         <ConfirmBox talk={talk} className="w-[28rem] max-w-full" />
 
         <Glass className="flex flex-wrap items-center justify-center gap-2 rounded-[30px] p-2.5">
-          <button className="btn-ghost !gap-3 !p-0 !pr-5" onClick={() => void talk.toggleMic(false)}>
+          <button className="btn-ghost !gap-3 !p-0 !pr-5" onClick={() => { click(); void talk.toggleMic(false) }}>
             <Metal theme={theme}>
               <span className="grid size-11 place-items-center rounded-full text-fg">
                 <MicIcon />

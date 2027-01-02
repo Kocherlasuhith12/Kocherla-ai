@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::window::Color;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 const ADDR: &str = "127.0.0.1:8765";
@@ -90,6 +91,33 @@ fn log_path() -> PathBuf {
     let base = std::env::var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir());
     base.join("KocherlaAI").join("logs").join("backend.log")
 }
+
+/// The sound of the opening: the user's own <data folder>\sounds\start.wav, if there is one and the sounds are
+/// on (backend/effects.py: a file named "off" beside it turns them off). Windows plays it while the fire burns.
+#[cfg(windows)]
+fn play_start() {
+    use std::os::windows::ffi::OsStrExt;
+    let data = std::env::var_os("KOCHERLA_DATA_DIR").map(PathBuf::from).unwrap_or_else(|| {
+        PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default()).join("KocherlaAI").join("data")
+    });
+    let file = data.join("sounds").join("start.wav");
+    if !file.is_file() || file.with_file_name("off").exists() {
+        return;
+    }
+    let path: Vec<u16> = file.as_os_str().encode_wide().chain(Some(0)).collect();
+    std::thread::spawn(move || unsafe {
+        PlaySoundW(path.as_ptr(), 0, 0x0002_0002); // SND_FILENAME | SND_NODEFAULT: returns when it has played
+    });
+}
+
+#[cfg(windows)]
+#[link(name = "winmm")]
+extern "system" {
+    fn PlaySoundW(sound: *const u16, module: isize, flags: u32) -> i32;
+}
+
+#[cfg(not(windows))]
+fn play_start() {}
 
 /// Which backend to start.
 enum Launch {
@@ -397,6 +425,13 @@ fn main() {
                 .center()
                 .background_color(Color(0, 0, 0, 255)) // as the splash screen: no white before it
                 .additional_browser_args(BROWSER_ARGS)
+                .on_page_load(|_, page| {
+                    // the splash screen is there, and its fire begins
+                    static OPENED: AtomicBool = AtomicBool::new(false);
+                    if matches!(page.event(), PageLoadEvent::Finished) && !OPENED.swap(true, Ordering::Relaxed) {
+                        play_start();
+                    }
+                })
                 .build()?;
 
             let open = MenuItem::with_id(app, "open", "Open KOCHERLA", true, None::<&str>)?;

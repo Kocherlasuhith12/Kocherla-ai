@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
 import type { DayPart } from '../lib/daytime'
 import { useT } from '../lib/i18n'
+import { click } from '../lib/sfx'
 
 const PLACES: { part: DayPart; label: string }[] = [
   { part: 'night', label: 'Night' },
@@ -14,12 +15,16 @@ const PLACES: { part: DayPart; label: string }[] = [
  */
 export function DayToggle({ part, onChange }: { part: DayPart; onChange: (part: DayPart) => void }) {
   const L = useT()
+  const go = (to: DayPart) => {
+    if (to !== part) click()
+    onChange(to)
+  }
   const keys = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0
     if (!step) return
     e.preventDefault()
     const i = Math.min(2, Math.max(0, PLACES.findIndex((p) => p.part === part) + step))
-    onChange(PLACES[i].part)
+    go(PLACES[i].part)
     e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[i].focus()
   }
   return (
@@ -35,7 +40,7 @@ export function DayToggle({ part, onChange }: { part: DayPart; onChange: (part: 
         ))}
       </span>
       {PLACES.map((p) => (
-        <button key={p.part} type="button" role="radio" aria-checked={p.part === part} aria-label={L(p.label)} title={L(p.label)} tabIndex={p.part === part ? 0 : -1} onClick={() => onChange(p.part)} />
+        <button key={p.part} type="button" role="radio" aria-checked={p.part === part} aria-label={L(p.label)} title={L(p.label)} tabIndex={p.part === part ? 0 : -1} onClick={() => go(p.part)} />
       ))}
     </div>
   )

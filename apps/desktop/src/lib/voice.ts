@@ -3,6 +3,8 @@
 // The microphone is opened only by an explicit user action (start()) and is
 // fully released by stop().
 
+import { playEffect, type Effect } from './sfx'
+
 export type VoiceState = 'off' | 'idle' | 'listening' | 'thinking' | 'speaking'
 
 export interface VoiceEvent {
@@ -94,7 +96,8 @@ export class VoiceClient {
   private levelBuf: Float32Array<ArrayBuffer> | null = null
   private playing = new Set<AudioBufferSourceNode>()
   private nextTime = 0
-  private holdUntil = 0 // performance.now(): no reply audio starts before this (the wake intro)
+  private holdUntil = 0 // performance.now(): no reply audio starts before this (the wake intro, a sound effect)
+  private endEffect: (() => void) | null = null
   private lastSeq = 0
   private pttHeld = false
   private soundSense = false // it is on
@@ -354,6 +357,11 @@ export class VoiceClient {
     }
     this.playing.clear()
     this.nextTime = 0
+    if (this.endEffect) {
+      this.endEffect()
+      this.endEffect = null
+      this.holdUntil = 0
+    }
   }
 
   private onMessage(m: MessageEvent) {
@@ -364,6 +372,11 @@ export class VoiceClient {
     const e = JSON.parse(m.data) as VoiceEvent
     if (e.type === 'state') this.state = e.state as VoiceState
     if (e.type === 'interrupted') this.stopPlayback()
+    if (e.type === 'effect') {
+      const sound = playEffect(e.name as Effect, e.plain === true)
+      this.endEffect = sound.stop
+      this.holdPlayback(sound.voice)
+    }
     if (e.type === 'sounds') {
       this.soundSense = !!e.on
       this.followRoom()

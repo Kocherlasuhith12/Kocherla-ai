@@ -4,6 +4,7 @@ import { ApiError, MAX_FILE_MB, readFile } from '../lib/api'
 import type { Line, Talk } from '../lib/assistant'
 import type { Theme } from '../lib/daytime'
 import { t, useLang, useT } from '../lib/i18n'
+import { click } from '../lib/sfx'
 import { Beam } from './Beam'
 import { EmailCard } from './EmailCard'
 import { Metal } from './Metal'
@@ -106,6 +107,7 @@ export function Composer({ talk, theme, text, setText, input, openTalk }: { talk
             setOld(notices)
             setProblem('')
             setText('')
+            click()
             void talk.ask(question, file)
           }}
         >
@@ -183,6 +185,7 @@ export function Composer({ talk, theme, text, setText, input, openTalk }: { talk
                 onClick={() => {
                   setOld(notices)
                   setProblem('')
+                  click()
                   void talk.toggleMic(true)
                 }}
                 aria-label={micLabel}

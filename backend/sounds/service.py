@@ -131,7 +131,7 @@ class SoundSense:
 
     def own_sound(self, seconds: float) -> None:
         """KOCHERLA itself plays a chime now: that is not the doorbell."""
-        self.own_until = time.monotonic() + seconds
+        self.own_until = max(self.own_until, time.monotonic() + seconds)
 
     def _need(self) -> float:
         """How sure the model must be of a doorbell (ear.py)."""

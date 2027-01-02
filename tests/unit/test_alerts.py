@@ -219,13 +219,17 @@ def test_in_a_real_window_its_own_voice_is_no_command(tmp_path, monkeypatch):
 class Bell(Window):
     def __init__(self, device=None, **kw):
         super().__init__(**kw)
-        self.device, self.shown = device, []
+        self.device, self.shown, self.rang = device, [], []
 
-    async def speak_notification(self, text, lang, aloud=True, shown=False):
+    async def speak_notification(self, text, lang, aloud=True, shown=False, sound="notify"):
         if not shown:
             self.shown.append(text)
         if aloud:
             self.said.append(text)
+            self.rang.append(sound)
+
+    async def effect(self, name):
+        self.rang.append(name)
 
 
 @pytest.fixture
@@ -267,6 +271,16 @@ def test_hours_later_it_is_not_said_any_more(bells):
     bells.main.free = True
     asyncio.run(bells.due.check())
     assert bells.main.said == [] and len(bells.main.shown) == 1
+    assert bells.main.rang + bells.overlay.rang == ["reminder"]  # but it rings, once
+    asyncio.run(bells.due.check())
+    assert len(bells.main.rang + bells.overlay.rang) == 1
+
+
+@pytest.mark.parametrize("kind, sound", [("alarm", "alarm"), ("timer", "alarm"), ("reminder", "reminder")])
+def test_each_kind_has_its_sound(bells, kind, sound):
+    bells.s.store.add_reminder("one", time.time() - 1, kind=kind)
+    asyncio.run(bells.due.check())
+    assert bells.main.rang == bells.tablet.rang == [sound] and bells.overlay.rang == []
 
 
 def test_only_the_overlay_is_open(bells):

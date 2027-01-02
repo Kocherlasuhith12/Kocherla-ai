@@ -44,6 +44,9 @@ Requests with a non-loopback `Host`, or a foreign `Origin`, get `403`.
 | GET | `/api/tools/audit` | audit log |
 | GET | `/api/notes`, `/api/reminders` | local notes / reminders |
 | GET | `/api/alerts` | `{on}`: does KOCHERLA speak up by itself (low battery, no internet, 5 minutes before a reminder)? Changed with the tool `alerts_set` `{on}` |
+| GET | `/api/sounds` | the sound effects (`backend/effects.py`): `{on, files: {name: mark}, folder}`; the mark changes when the file does |
+| PUT | `/api/sounds` | `{on}`: turn them on or off |
+| GET | `/api/sounds/{name}` | the user's own sound file: `wake`, `start`, `alarm`, `reminder`, `notify`, `done`, `error`, `rest` or `click`; 404 without one |
 | GET | `/api/sound-sense` | Sound Sense on this computer: on, listening, model installed, doorbell learned, whistles, fan, temperature, last heard. Changed with the tools `sound_…`. Not for paired devices |
 | GET/POST | `/api/tasks[?include_done=true]` | list / add `{text}`; `started_at` is set while a task is in progress |
 | PATCH/DELETE | `/api/tasks/{id}` | change `{text?, status?: "todo" \| "doing" \| "done"}` / delete |

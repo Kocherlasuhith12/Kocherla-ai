@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, kindName, type Reminder } from '../lib/api'
 import { useFmt, useT } from '../lib/i18n'
+import { playEffect } from '../lib/sfx'
 import { Glass } from './Glass'
 import { KindIcon } from './KindIcon'
 
 /**
- * Shows an alert, with a short chime, when an alarm, timer or reminder goes off.
- * The backend marks it as gone off and speaks it to an open voice session; this makes
+ * Shows an alert, with its sound (`chime`), when an alarm, timer or reminder goes off.
+ * The backend marks it as gone off and speaks it, with the sound, to an open voice session; this makes
  * it visible on every page too. Ones that went off before the page was opened are not
  * shown again. App.tsx places the cards.
  */
@@ -30,7 +31,7 @@ export function ReminderAlert({ chime }: { chime: boolean }) {
         fresh.forEach((r) => seen.current!.add(r.id))
         if (fresh.length && !stopped) {
           setDue((d) => [...d, ...fresh].slice(-5))
-          if (chime) playChime()
+          if (chime) playEffect(fresh.some((r) => (r.kind ?? 'reminder') !== 'reminder') ? 'alarm' : 'reminder')
         }
       } catch {
         /* the service is restarting: try again next time */
@@ -68,26 +69,4 @@ export function ReminderAlert({ chime }: { chime: boolean }) {
       })}
     </>
   )
-}
-
-/** Three soft beeps with Web Audio (no sound file needed). */
-function playChime() {
-  try {
-    const ctx = new AudioContext()
-    ;[0, 0.45, 0.9].forEach((t) => {
-      const o = ctx.createOscillator()
-      const g = ctx.createGain()
-      o.type = 'sine'
-      o.frequency.value = 880
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + t)
-      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + t + 0.03)
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.35)
-      o.connect(g).connect(ctx.destination)
-      o.start(ctx.currentTime + t)
-      o.stop(ctx.currentTime + t + 0.4)
-    })
-    setTimeout(() => void ctx.close(), 2000)
-  } catch {
-    /* audio not available */
-  }
 }

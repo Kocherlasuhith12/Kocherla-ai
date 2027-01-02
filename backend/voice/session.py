@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from .. import effects
 from ..inference.base import ChatMessage, GenerationOptions, InferenceError, estimate_tokens
 from ..multilingual.detect import detect_language
 from ..multilingual.policy import (build_system_prompt, memory_block, question_with, resolve_response_language,
@@ -233,6 +234,7 @@ class VoiceSession:
     device: dict | None = None
     awake = False  # called by name: listens on until "take rest"
     resting = False  # what it says now is the last thing: it waits for its name afterwards
+    rest_sound = False  # ... and that is "Okay, I'll rest now": its sound follows
     once = False  # the microphone button on Home: for one conversation
     mic = False  # the page has its microphone open ...
     front = False  # ... and is the one to answer: the overlay, while the main window is out of the way
@@ -636,7 +638,7 @@ class VoiceSession:
 
     async def _rest(self, heard: str, lang: str, typed: bool) -> None:
         """"Take rest": say so, then wait to be called by name."""
-        self.awake, self.resting = False, True
+        self.awake, self.resting, self.rest_sound = False, True, True
         self.pending_action = self.pending_multi = self.pending_wa = self.practice = None
         for o in self._others():
             if o.awake:
@@ -995,6 +997,7 @@ class VoiceSession:
         except Exception as e:  # noqa: BLE001
             self.s.monitor.record_error("voice_turn", f"{type(e).__name__}: {e}")
             await self.emit("error", where="turn", message=f"{type(e).__name__}: {e}")
+            await self.effect("error")
             await self.set_state("idle")
         finally:
             self._drop_draft()  # it was not a question for the model after all
@@ -1127,6 +1130,7 @@ class VoiceSession:
             self.reading, self.resting = " ".join(x for x, _ in said[key == "phone_note":]), True
             self.note_window = reply and hears and not self.awake
             await self.set_state("speaking")
+            await self.effect("notify")
             for i, (sp, x) in enumerate(pieces):
                 await self._send_piece(sp, x, first=i == 0)
         return True
@@ -1240,6 +1244,7 @@ class VoiceSession:
         # in a thread: some tools (weather) wait on the network and must not block the event loop
         res = await asyncio.to_thread(self.s.tools.request, intent.tool, intent.args, "voice")
         await self.emit("tool", request={"tool": intent.tool, "args": intent.args}, result=res)
+        await self.effect(effects.for_result(res))
         if intent.tool == "security_stop":  # the other open pages stop what they are doing too
             for other in list(self.s.sessions):
                 if other is not self:
@@ -1444,6 +1449,7 @@ class VoiceSession:
             return
         res = await asyncio.to_thread(self.s.tools.request, "phone_reply", {"chat": chat["key"], "message": message}, "voice")
         await self.emit("tool", request={"tool": "phone_reply"}, result=res)
+        await self.effect(effects.for_result(res))
         if res["status"] != "needs_confirmation":
             await self._reply_fixed(self._tool_phrase("phone_reply", res, lang), lang, turn, asked, saved=NOT_NAMED)
             return
@@ -1488,6 +1494,7 @@ class VoiceSession:
         except InferenceError as e:
             self.s.monitor.record_error("llm", str(e))
             await self.emit("error", where="llm", message=str(e))
+            await self.effect("error")
         finally:
             self.request_id = None
         draft = email_draft.parse_draft("".join(out))
@@ -1569,10 +1576,11 @@ class VoiceSession:
                 if turn is not None:
                     await self._reply_fixed(say("confirm", lang, summary=summary), lang, turn, text)
                 return
-        phrases, kept = [], []
+        phrases, kept, heard = [], [], set()
         for st in steps:
             res = await asyncio.to_thread(self.s.tools.run_step, st["tool"], st["args"], "voice:multi", confirmed)
             await self.emit("tool", request=st, result=res)
+            heard.add(effects.for_result(res, confirmed))
             if res.get("code") == "automation_stopped":  # the later steps would only be refused as well
                 phrases.append(self._tool_phrase(st["tool"], res, lang))
                 kept.append(phrases[-1])
@@ -1585,6 +1593,7 @@ class VoiceSession:
             if private:
                 self.reading += " " + phrases[-1]
         reply = " ".join(phrases)
+        await self.effect("error" if "error" in heard else "done" if "done" in heard else None)  # one for them all
         if turn is not None:
             await self._reply_fixed(reply, lang, turn, text, saved=" ".join(kept) if NOT_SAVED in kept else "")
         else:
@@ -1609,10 +1618,12 @@ class VoiceSession:
             res = await asyncio.to_thread(self.s.tools.confirm, action_id, approve)
         except Exception as e:  # noqa: BLE001
             await self.emit("error", where="confirm", message=str(e))
+            await self.effect("error")
             if self.state == "thinking":
                 await self.set_state("idle")
             return
         await self.emit("tool", request={"action_id": action_id, "approve": approve}, result=res)
+        await self.effect(effects.for_result(res, confirmed=approve))
         phrase = say("declined", lang) if res["status"] == "declined" else self._tool_phrase(res.get("tool", ""), res, lang)
         phrase = self._address(phrase, lang)
         if res.get("tool") == "phone_reply":  # did it go? That is worth reading as well
@@ -1748,6 +1759,7 @@ class VoiceSession:
         except InferenceError as e:
             self.s.monitor.record_error("llm", str(e))
             await self.emit("error", where="llm", message=str(e))
+            await self.effect("error")
             if len(full) == alone:
                 q.put_nowait((say("llm_error", lang), False))
         except asyncio.CancelledError:
@@ -1819,6 +1831,9 @@ class VoiceSession:
     async def _after_reply(self) -> None:
         if self.resting:
             self.resting = False
+            if self.rest_sound:
+                self.rest_sound = False
+                await self.effect("rest")
             if self.note_window and self._phone_call() == "idle" and not self._music_playing() and not self.sound_on:
                 self.ep.cancel()
                 self.vad.reset()
@@ -1866,7 +1881,7 @@ class VoiceSession:
 
     # -- control -----------------------------------------------------------------
     async def interrupt(self, reason: str) -> None:
-        self.greet_pending = self.resting = self.note_window = False
+        self.greet_pending = self.resting = self.rest_sound = self.note_window = False
         self.held = self.ahead = self.file = None
         self._drop_draft()
         busy = self.state in ("thinking", "speaking")
@@ -1894,12 +1909,25 @@ class VoiceSession:
         if self.device is None and getattr(self.s, "sounds", None) is not None:
             self.s.sounds.own_sound(seconds)
 
-    async def speak_notification(self, text: str, lang: str, aloud: bool = True, shown: bool = False) -> None:
+    async def effect(self, name: str | None) -> None:
+        """A short sound in this window (backend/effects.py); what is said next waits until it is nearly over
+        (lib/voice.ts). With the sounds off, an alarm or a reminder still beeps: ``plain``."""
+        settings = getattr(self.s, "settings", None)
+        if name is None or settings is None:
+            return
+        on = effects.is_on(settings.data_dir)
+        if on or name in effects.NEVER_SILENT:
+            self._own_sound(8 if name in effects.NEVER_SILENT else 3)
+            await self.emit("effect", name=name, plain=not on)
+
+    async def speak_notification(self, text: str, lang: str, aloud: bool = True, shown: bool = False,
+                                 sound: str = "notify") -> None:
         """A reminder goes off, or a security alert: shown here, unless it is already, and said if ``aloud``."""
         self._own_sound(8)
         if not shown:
             await self.emit("notice", key="reminder", message=text)
         if aloud and self.state in ("idle", "listening"):
+            await self.effect(sound)
             await self._speak_short(text, lang)
 
     async def close(self) -> None:

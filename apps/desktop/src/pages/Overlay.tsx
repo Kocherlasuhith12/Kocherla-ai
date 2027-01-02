@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ThinkingOrb } from 'thinking-orbs'
 import { playWakeChime, preloadWakeSound, wakeBands } from '../lib/chime'
 import { api } from '../lib/api'
+import { click } from '../lib/sfx'
 import { VoiceClient, type VoiceEvent, type VoiceState } from '../lib/voice'
 import { Beam } from '../components/Beam'
 import { EmailCard, type EmailDraft } from '../components/EmailCard'
@@ -361,6 +362,7 @@ export function Overlay() {
     setHeard(text)
     setReply('')
     cancelHide()
+    click()
     client.current?.sendText(text)
   }
 

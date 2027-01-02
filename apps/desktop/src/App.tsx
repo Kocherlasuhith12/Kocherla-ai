@@ -9,6 +9,7 @@ import { useLocal, type Local } from './lib/local'
 import { LookContext } from './lib/look'
 import { entryName, entryOf, startPage, TABS, type Page } from './lib/nav'
 import { useSecurityStatus, type SecurityStatus } from './lib/security'
+import { inApp } from './lib/voice'
 import { HomePage } from './pages/Home'
 import { Assistant } from './pages/Assistant'
 import { Engines, Models } from './pages/Models'
@@ -43,7 +44,7 @@ export default function App() {
   const { part, choice, choose } = useDaytime()
   const theme = themeOf(part)
   const [look, setLook] = useState<GlassLevel>(() => savedLook(localStorage.getItem(LOOK_KEY)))
-  const [talking, setTalking] = useState(false) // a voice session is open, and speaks alarms by itself
+  const [talking, setTalking] = useState(false) // a voice session is open, and speaks alarms by itself (in the app, the pill's always is)
   const shell = useRef<HTMLDivElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
 
@@ -212,7 +213,7 @@ export default function App() {
       {page !== 'music' && page !== 'home' && <PlayerBar />}
 
       <div className="pointer-events-none fixed right-3 top-3 z-50 flex w-[344px] max-w-[calc(100vw-1.5rem)] flex-col gap-2" aria-live="assertive">
-        <ReminderAlert chime={!talking} />
+        <ReminderAlert chime={!talking && !inApp} />
         {page !== 'security' && <SecurityAlert status={security} onSeen={() => void refreshSecurity()} onOpen={() => setPage('security')} />}
       </div>
     </div>

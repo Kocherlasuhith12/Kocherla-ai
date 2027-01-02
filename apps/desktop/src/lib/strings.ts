@@ -611,6 +611,11 @@ export const STRINGS: Record<string, [string, string]> = {
   "unverified": ["నిర్ధారించలేదు", "पुष्टि नहीं हुई"],
 
   // -- settings ------------------------------------------------------------------------
+  "Sounds": ["శబ్దాలు", "आवाज़ें"],
+  "Sound effects": ["సౌండ్ ఎఫెక్ట్స్", "साउंड इफ़ेक्ट"],
+  "Short sounds when KOCHERLA opens, an alarm or reminder is due, it speaks by itself, something was done or did not work, and when it goes to rest.": ["KOCHERLA తెరుచుకున్నప్పుడు, అలారం లేదా రిమైండర్ సమయం అయినప్పుడు, అది తనంతట తాను మాట్లాడేటప్పుడు, పని పూర్తయినప్పుడు లేదా కానప్పుడు, విశ్రాంతికి వెళ్ళేటప్పుడు చిన్న శబ్దాలు.", "KOCHERLA खुलने पर, अलार्म या रिमाइंडर के समय, जब वह ख़ुद बोलता है, काम हो जाने या न होने पर, और आराम पर जाते समय छोटी आवाज़ें।"],
+  "Turned off, alarms and reminders still beep, and “Hey Kocherla” keeps its sound.": ["ఆఫ్ చేసినా అలారాలు, రిమైండర్లు బీప్ అంటాయి, “Hey Kocherla” శబ్దం అలాగే ఉంటుంది.", "बंद करने पर भी अलार्म और रिमाइंडर बीप करते हैं, और “Hey Kocherla” की आवाज़ बनी रहती है।"],
+  "There are no sound files yet. Put your own (alarm.wav, done.wav, …) into this folder:": ["ఇంకా శబ్దాల ఫైళ్ళు లేవు. మీవి (alarm.wav, done.wav, …) ఈ ఫోల్డర్‌లో పెట్టండి:", "अभी कोई आवाज़ की फ़ाइल नहीं है। अपनी फ़ाइलें (alarm.wav, done.wav, …) इस फ़ोल्डर में रखें:"],
   "Appearance": ["రూపం", "दिखावट"],
   "Dark": ["డార్క్", "डार्क"],
   "Light": ["లైట్", "लाइट"],

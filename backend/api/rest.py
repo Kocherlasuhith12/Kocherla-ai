@@ -10,6 +10,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
+from .. import effects
 from ..actions import attachments
 from ..expenses import CATEGORIES, MOST, PERIODS, Expenses, sort_typed
 from ..inference.base import InferenceError
@@ -487,19 +488,30 @@ async def desktop_overlay(request: Request):
             "quit": s.quit_at is not None and time.time() >= s.quit_at}
 
 
-# The wake sound is the user's own file, never shipped: <data_dir>/sounds/wake.mp3 (or .wav/.ogg).
-# Only these fixed names are served, so no request can read any other file.
-WAKE_SOUND_TYPES = {"wake.mp3": "audio/mpeg", "wake.wav": "audio/wav", "wake.ogg": "audio/ogg"}
+# The wake sound and the sound effects are the user's own files, never shipped (backend/effects.py).
+@router.get("/sounds")
+async def sounds(request: Request):
+    return effects.status(svc(request).settings.data_dir)
 
 
-@router.get("/sounds/wake")
-async def wake_sound(request: Request):
-    folder = svc(request).settings.data_dir / "sounds"
-    for name, mime in WAKE_SOUND_TYPES.items():
-        f = folder / name
-        if f.is_file() and f.stat().st_size <= 5_000_000:
-            return Response(f.read_bytes(), media_type=mime, headers={"Cache-Control": "no-cache"})
-    raise HTTPException(404, "no wake sound file; the built-in chirp is used")
+class SoundsSwitch(BaseModel):
+    on: bool
+
+
+@router.put("/sounds")
+async def sounds_switch(request: Request, body: SoundsSwitch):
+    s = svc(request)
+    effects.switch(s.settings.data_dir, body.on)
+    s.store.audit("sounds", {}, "setting", f"sound effects {'on' if body.on else 'off'}", True, "ui")
+    return effects.status(s.settings.data_dir)
+
+
+@router.get("/sounds/{name}")
+async def sound_file(request: Request, name: str):
+    f = effects.find(svc(request).settings.data_dir, name)
+    if f is None:
+        raise HTTPException(404, "no such sound file")
+    return Response(f.read_bytes(), media_type=effects.TYPES[f.suffix], headers={"Cache-Control": "no-cache"})
 
 
 class EmailCompose(BaseModel):

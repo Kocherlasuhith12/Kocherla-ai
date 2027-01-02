@@ -5,7 +5,8 @@
 
 let ctx: AudioContext | null = null
 
-function context(): AudioContext | null {
+/** The page's one sound output, also for the sound effects (sfx.ts). */
+export function context(): AudioContext | null {
   try {
     ctx ??= new AudioContext()
     if (ctx.state === 'suspended') void ctx.resume()

@@ -204,12 +204,19 @@ in the overlay or the main window:
 
 - **Reminders & Alarms** lists every alarm, timer and reminder, whether set by voice or on the
   page, with a live countdown. **Cancel** removes one that has not gone off yet. Ones that have
-  gone off move to *Gone off*, which you can clear. When one goes off, the Voice Assistant page
-  says it aloud, and every other page shows an alert with a short chime. KOCHERLA must be
+  gone off move to *Gone off*, which you can clear. When one goes off, KOCHERLA rings, says it
+  aloud and shows an alert on every page. KOCHERLA must be
   open in the browser for this: it cannot wake a sleeping computer.
 - **Speak up by itself**, at the top of that page: KOCHERLA says *"Battery at 15 percent, please plug in"* (and once more at 7
   percent), and *"Your reminder is in 5 minutes"* for a reminder you set at least 10 minutes ahead. It also says when the
   internet is gone or back, if you use something that needs it. It waits until you have finished talking. Turn it off there, or say *"turn off alerts"*.
+- **Sounds**, in Settings, turns the sound effects on or off: when KOCHERLA opens (`start`), an alarm or timer goes off
+  (`alarm`, three times) or a reminder is due (`reminder`), it speaks by itself (`notify`), something was done (`done`: a yes of
+  yours was carried out, or something was sent, set or saved) or did not work (`error`), it goes to rest (`rest`), and for a press on
+  the day and night switch, the microphone or send (`click`). **No sound files come with KOCHERLA**: put your own into `sounds` in the
+  data folder (Settings shows where), named like the words above, as `.wav`, `.mp3` or `.ogg` (`start` only as `.wav`), up to 5 MB.
+  A moment without a file is silent. An alarm or reminder always makes a sound: without a file, or with the sounds off, it beeps.
+  `wake` in the same folder replaces the sound of "Hey Kocherla".
 - **Sound Sense**, on the same page: KOCHERLA listens for the doorbell, the pressure cooker's whistles and the laptop's fan, and
   warns when the laptop gets too hot. It is off until you turn it on, and then listens as long as KOCHERLA is open: "Sound
   Sense is listening" stands at the bottom of the menu. Nothing is recorded. **Teach it your doorbell** (ring it twice): without

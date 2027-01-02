@@ -20,7 +20,7 @@ SOON_S = 300  # this long before a reminder ...
 AHEAD_S = 600  # ... if it was set at least this long before its time
 TOO_LATE_S = 45  # with less than this left, the reminder itself is enough
 NET_AGAIN_S = 900  # a connection that comes and goes is told once in this time
-SAY_WITHIN_S = 120  # a reminder that could not be said for so long stays on the screen only
+SAY_WITHIN_S = 120  # a reminder that could not be said for so long rings once, and stays on the screen
 LOOK_S, RETRY_S = 20.0, 2.0
 SETTING = "proactive_alerts"
 FULL = 101
@@ -36,19 +36,24 @@ class DueReminders:
 
     def __init__(self, services) -> None:
         self.s = services
-        self.to_say: list[tuple[str, str, float]] = []
+        self.to_say: list[tuple[str, str, float, str]] = []
 
     async def check(self) -> None:
         for r in self.s.store.due_reminders():
             lang = detect_language(r["text"]).language
             text = say("reminder_due", lang, text=r["text"])
-            self.to_say.append((text, lang, time.monotonic() + SAY_WITHIN_S))
+            sound = "reminder" if r["kind"] == "reminder" else "alarm"
+            self.to_say.append((text, lang, time.monotonic() + SAY_WITHIN_S, sound))
             for x in list(self.s.sessions):
-                await x.speak_notification(text, lang, aloud=x.device is not None)
-        self.to_say = [x for x in self.to_say if time.monotonic() < x[2]]
-        if self.to_say and (sess := quiet_window(self.s.sessions, urgent=True)) is not None:
-            text, lang, _ = self.to_say.pop(0)  # another one is said at the next look
-            await sess.speak_notification(text, lang, shown=True)
+                await x.speak_notification(text, lang, aloud=x.device is not None, sound=sound)
+        late = [x for x in self.to_say if time.monotonic() >= x[2]]
+        self.to_say = [x for x in self.to_say if x not in late]
+        here = [x for x in self.s.sessions if x.device is None and not x.closed]
+        if late and here:  # it was never quiet enough to say it: it rings at least
+            await here[0].effect("alarm" if any(x[3] == "alarm" for x in late) else "reminder")
+        elif self.to_say and (sess := quiet_window(self.s.sessions, urgent=True)) is not None:
+            text, lang, _, sound = self.to_say.pop(0)  # another one is said at the next look
+            await sess.speak_notification(text, lang, shown=True, sound=sound)
 
 
 class Alerts:

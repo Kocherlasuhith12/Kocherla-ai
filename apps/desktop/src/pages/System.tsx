@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, type Status } from '../lib/api'
 import { useFmt, useT } from '../lib/i18n'
+import { soundsSwitched, type Sounds } from '../lib/sfx'
 import type { ThemeSetting } from '../lib/daytime'
 import { GLASS_LEVELS, type GlassLevel } from '../lib/glass'
 import { Segmented } from '../components/Segmented'
@@ -492,6 +493,7 @@ export function SettingsPage({
           </div>
         </div>
       </Section>
+      <SoundsBox />
       <RamSaverBox />
       <LanBox />
       <Section title={L('Privacy & data')} subtitle={L('Everything below is stored only on this computer.')}>
@@ -641,6 +643,49 @@ function SpotifyBox() {
       {waiting && !st.connected && <p className="indic mt-1 text-xs text-muted">{L('Waiting for you to log in in the browser…')}</p>}
       <ErrorText error={err} />
     </div>
+  )
+}
+
+/** The sound effects, on or off (backend/effects.py). */
+function SoundsBox() {
+  const L = useT()
+  const [st, setSt] = useState<Sounds | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    api.get<Sounds>('/api/sounds').then(setSt).catch((e) => setErr(e.message))
+  }, [])
+  const turn = async (on: boolean) => {
+    setErr(null)
+    try {
+      setSt(await api.put<Sounds>('/api/sounds', { on }))
+      soundsSwitched(on)
+    } catch (e) {
+      setErr((e as Error).message)
+    }
+  }
+  return (
+    <Section
+      title={L('Sounds')}
+      subtitle={L('Short sounds when KOCHERLA opens, an alarm or reminder is due, it speaks by itself, something was done or did not work, and when it goes to rest.')}
+    >
+      {st && (
+        <>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="accent-teal" checked={st.on} onChange={(e) => void turn(e.target.checked)} />
+            {L('Sound effects')}
+          </label>
+          <p className="indic mt-1 text-xs text-muted">
+            {L('Turned off, alarms and reminders still beep, and “Hey Kocherla” keeps its sound.')}
+          </p>
+          {!Object.keys(st.files).length && (
+            <p className="indic mt-2 text-xs text-muted">
+              {L('There are no sound files yet. Put your own (alarm.wav, done.wav, …) into this folder:')} <span className="break-all font-mono">{st.folder}</span>
+            </p>
+          )}
+        </>
+      )}
+      <ErrorText error={err} />
+    </Section>
   )
 }
 
