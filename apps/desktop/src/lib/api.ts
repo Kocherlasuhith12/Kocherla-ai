@@ -54,6 +54,7 @@ export function readFile(f: File, lang: string): Promise<AttachedFile> {
 export interface ProviderHealth {
   provider: string
   available: boolean
+  starting?: boolean // KOCHERLA is loading the model; it answers in a moment
   detail: string
   version: string | null
 }

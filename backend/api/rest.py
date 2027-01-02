@@ -8,9 +8,10 @@ from urllib.parse import unquote
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..actions import attachments
+from ..expenses import CATEGORIES, MOST, PERIODS, Expenses, sort_typed
 from ..inference.base import InferenceError
 from ..multilingual.detect import detect_language
 from ..network import NET
@@ -598,6 +599,44 @@ async def update_task(request: Request, tid: str, body: TaskPatch):
 @router.delete("/tasks/{tid}")
 async def delete_task(request: Request, tid: str):
     return {"deleted": svc(request).store.delete_task(tid)}
+
+
+# -- expenses (told by voice or typed; this device only) -----------------------------------------------
+class ExpenseIn(BaseModel):
+    amount: float = Field(ge=0.01, le=MOST, allow_inf_nan=False)  # rupees
+    what: str = ""
+    category: str = ""  # "" = the one that what was typed belongs to
+
+
+@router.get("/expenses")
+async def list_expenses(request: Request, period: str = "this_month"):
+    if period not in PERIODS:
+        raise HTTPException(400, "period must be one of: " + ", ".join(PERIODS))
+    return Expenses(svc(request).store).listed(period, most=2000)
+
+
+@router.get("/expenses/category")
+async def expense_category(what: str = ""):
+    return {"category": sort_typed(what[:80])[0]}
+
+
+@router.post("/expenses")
+async def add_expense(request: Request, body: ExpenseIn):
+    what = " ".join(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", body.what).split())
+    if len(what) > 80:
+        raise HTTPException(400, "what it was for can have at most 80 characters")
+    if body.category and body.category not in CATEGORIES:
+        raise HTTPException(400, "category must be one of: " + ", ".join(CATEGORIES))
+    category, item = sort_typed(what)
+    done = Expenses(svc(request).store).add(body.amount, what, body.category or category, item)
+    if not done["verified"]:
+        raise HTTPException(500, done["verification"])
+    return done["expense"]
+
+
+@router.delete("/expenses/{eid}")
+async def delete_expense(request: Request, eid: str):
+    return {"deleted": svc(request).store.delete_expense(eid)}
 
 
 # -- contacts (for WhatsApp; this device only) ---------------------------------------------------------

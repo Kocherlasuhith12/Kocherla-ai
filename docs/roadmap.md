@@ -44,7 +44,7 @@ trying it on a real music collection, and real spoken commands with music playin
 **Everyday helpers (2027-01-01):** the word of the day, a vocabulary quiz and a pronunciation coach
 (`backend/learning`), spoken expenses (`backend/expenses`), "where's my phone?" and alerts that KOCHERLA gives by itself
 (`backend/monitoring/alerts.py`). Checked with unit tests, a simulated phone and artificial voices, and the ringing also on one real phone. Still open:
-real voices, the ringing on silent, and a page that shows the expenses.
+real voices and the ringing on silent. The page that shows the expenses followed on 2027-01-02.
 
 **Sound Sense and working without internet (2027-01-02):** the doorbell, the pressure cooker's whistles and the laptop's fan
 (`backend/sounds`, `sound-sense.md`), and what KOCHERLA does when the internet is gone (`backend/network.py`, `offline.md`). Also fixed: reminders

@@ -38,12 +38,12 @@ export function Composer({ talk, theme, text, setText, input, openTalk }: { talk
   const busy = view === 'thinking' || view === 'speaking'
   const hint =
     view === 'listening'
-      ? L('Listening… speak in Telugu or English')
+      ? L('Listening… speak in English, Telugu or Hindi')
       : busy
         ? t(view, lang)
         : micOn // it waits for the wake phrase: the microphone was turned on in the Voice Assistant
           ? t(talk.wake ? 'idle_wake' : 'idle_ptt', lang)
-          : L('Ask KOCHERLA anything, in Telugu or English')
+          : L('Ask KOCHERLA anything, in English, Telugu or Hindi')
   const micLabel = micOn ? L('Stop listening') : L('Start listening')
   const note = problem || (file?.cut ? L('Only the beginning of this file is used.') : notices === old ? '' : notices[notices.length - 1])
 

@@ -9,7 +9,7 @@ import { greetingFor, NEXT_STATE, nextUp, STATE_NAME, taskState, todayTasks, WEA
 import { LOCALE, useFmt, useLang, useT } from '../lib/i18n'
 import { useLocal, type Local } from '../lib/local'
 import { useMedia } from '../lib/media'
-import type { Page } from '../lib/nav'
+import { engineName, type Page } from '../lib/nav'
 import type { SecurityStatus } from '../lib/security'
 
 /** The day at a glance, and a place to ask. Everything comes from KOCHERLA's own data; nothing is filled in. */
@@ -18,6 +18,7 @@ export function HomePage({
   status,
   offline,
   engineUp,
+  engineStarting,
   security,
   tasks,
   reminders,
@@ -29,6 +30,7 @@ export function HomePage({
   status: Status | null
   offline: boolean
   engineUp: boolean
+  engineStarting: boolean
   security: SecurityStatus | null
   tasks: Local<Task[]>
   reminders: Local<Reminder[]>
@@ -57,14 +59,16 @@ export function HomePage({
               <Music />
               {!phone.denied && <Phone status={phone.data} err={phone.err} go={go} />}
               <dl className="flex flex-col gap-2 px-1 pt-1 text-[14px]">
-                <Fact name={L('Model')} fix={!offline && status && !engineUp ? () => go('engines') : undefined}>
+                <Fact name={L('Model')} fix={!offline && status && !engineUp && !engineStarting ? () => go('engines') : undefined}>
                   {offline
                     ? L('Local service unreachable')
                     : !status
                       ? '…'
                       : engineUp
-                        ? L('{model} on {engine}', { model: status.default_model, engine: status.default_provider })
-                        : L('Inference engine offline')}
+                        ? L('{model} on {engine}', { model: status.default_model, engine: engineName(status.default_provider) })
+                        : engineStarting
+                          ? L('{model} is loading…', { model: status.default_model })
+                          : L('The AI model is not running')}
                 </Fact>
                 <Fact name={L('Speech')} fix={status && !status.speech.stt_installed ? () => go('models') : undefined}>
                   {!status ? '…' : status.speech.stt_installed ? L('Offline, ready') : L('Speech model missing')}
@@ -287,7 +291,7 @@ function Today({ tasks, now }: { tasks: Local<Task[]>; now: Date }) {
       </div>
       {tasks.err && <p role="alert" className="pb-3 text-sm font-medium">{tasks.err}</p>}
       {list.length > 0 ? (
-        <ul className="-mx-2.5 flex max-h-[max(236px,calc(100dvh/var(--fit)-540px))] flex-col gap-1.5 overflow-y-auto px-2.5">
+        <ul className="-mx-2.5 flex max-h-[max(236px,calc(100dvh/var(--fit)-546px))] flex-col gap-1.5 overflow-y-auto px-2.5">
           {list.map((x) => {
             const state = taskState(x)
             const next = NEXT_STATE[state]

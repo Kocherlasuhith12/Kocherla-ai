@@ -14,7 +14,7 @@ from backend.phone.hub import PhoneError, check_command, clean_info
 from backend.phone.phrases import P, phone_phrase
 from backend.phone.tools import FIND_NOTES, PhoneActions
 from test_lan import lan  # noqa: F401
-from test_phone import _do, _pair_app, _wait
+from test_phone import _connected, _do, _pair_app, _wait
 from test_phone_notes import NewPhone
 from test_phone_ringing import home, kinds, listens, says  # noqa: F401
 
@@ -213,7 +213,7 @@ def live(lan):  # noqa: F811
     s = pc.app.app.state.services
     s.store.set_setting(hub_mod.SETTING_NOTES, True)
     phone = RingPhone(server, _pair_app(pc, net)["key"], locked=True)
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
     return types.SimpleNamespace(pc=pc, s=s, phone=phone)
 
 

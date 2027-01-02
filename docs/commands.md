@@ -205,7 +205,7 @@ Also "డోర్‌బెల్ మోగిందా?", "మూడు వి�
 
 ## Expenses
 
-In rupees, and only on this computer. Also in Telugu and Hindi: "పెట్రోల్‌కి 500", "auto ke 80 diye".
+In rupees, and only on this computer. Also in Telugu and Hindi: "పెట్రోల్‌కి 500", "auto ke 80 diye". *Expenses* in the menu shows them all.
 
 | Say | What happens |
 |---|---|

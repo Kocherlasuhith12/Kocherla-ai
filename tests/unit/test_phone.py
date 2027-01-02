@@ -525,6 +525,10 @@ def _pair_app(pc, net):
     return r.json()
 
 
+def _connected(pc):
+    return any(p["connected"] for p in pc.get("/api/phone/status").json()["phones"])
+
+
 def _wait(cond, s=5.0):
     end = time.time() + s
     while time.time() < end:
@@ -540,7 +544,7 @@ def test_live_phone_pairs_connects_and_runs_commands(lan):  # noqa: F811
     got = _pair_app(pc, net)
     assert len(got["key"]) > 30 and got["device_id"]
     phone = FakePhone(server, got["key"], locked=True, trusted=True)
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
     st = pc.get("/api/phone/status").json()
     assert st["phones"][0]["connected"] and st["phones"][0]["info"]["battery"] == 64
     assert [a["label"] for a in st["apps"]] == ["Instagram", "WhatsApp"]
@@ -629,7 +633,7 @@ def _do(pc, tool, **args):
 def test_live_music_flashlight_alarms_and_timers(lan):  # noqa: F811
     pc, server, net = lan
     phone = FakePhone(server, _pair_app(pc, net)["key"], locked=False)
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
 
     def got(tool, **args):
         r = _do(pc, tool, **args)
@@ -667,7 +671,7 @@ def test_live_music_flashlight_alarms_and_timers(lan):  # noqa: F811
 def test_live_old_companion_app_asks_for_an_update(lan):  # noqa: F811
     pc, server, net = lan
     FakePhone(server, _pair_app(pc, net)["key"], old=True)
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
     for tool, args in [("phone_answer_call", {}), ("phone_who_calling", {}), ("phone_media", {"action": "pause"}),
                        ("phone_flashlight", {"on": True}), ("phone_alarm", {"at": "06:00"}), ("phone_timer", {"minutes": 5}),
                        ("phone_clock", {"tab": "alarms"})]:
@@ -685,7 +689,7 @@ def test_live_call_is_announced_and_answered(lan):  # noqa: F811
     s.tts = Voice()  # the test folder has no voices
     s.store.add_contact("Amma", "919876543210", "అమ్మ")
     phone = FakePhone(server, _pair_app(pc, net)["key"])
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
     with pc.websocket_connect("/ws/voice", headers={"host": "127.0.0.1:8765"}) as page:
         assert _wait(lambda: s.sessions)
         sess = next(iter(s.sessions))
@@ -735,7 +739,7 @@ def test_live_call_is_announced_and_answered(lan):  # noqa: F811
 def test_live_phone_without_trust_asks_for_the_pin(lan):  # noqa: F811
     pc, server, net = lan
     phone = FakePhone(server, _pair_app(pc, net)["key"], locked=True, trusted=False)
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
     r = pc.post("/api/phone/command", json={"tool": "phone_unlock"}).json()
     assert r["status"] == "unverified" and r["result"]["state"] == "needs_you"
     assert phone.locked
@@ -748,7 +752,7 @@ def test_live_removed_phone_is_cut_off(lan, monkeypatch):  # noqa: F811
     pc, server, net = lan
     got = _pair_app(pc, net)
     phone = FakePhone(server, got["key"])
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
     pc.delete(f"/api/lan/devices/{got['device_id']}")
     pc.post("/api/phone/command", json={"tool": "phone_wake"})  # the next message notices the removal
     assert _wait(lambda: phone.closed_code is not None) and phone.closed_code == 4401
@@ -768,3 +772,20 @@ def test_live_browser_devices_cannot_pose_as_the_app(lan):  # noqa: F811
                      additional_headers={"Cookie": f"kocherla_device={cookie}"}, open_timeout=10) as ws:
             ws.recv(5)
     assert pc.get("/api/phone/status").json()["phones"] == []
+
+
+def test_a_paired_phone_is_listed_before_it_is_back(lan):  # noqa: F811
+    """After a start of KOCHERLA the phone needs a moment to come back: until then it is paired, and not connected."""
+    pc, server, net = lan
+    status = lambda: pc.get("/api/phone/status").json()["phones"]  # noqa: E731
+    assert status() == []
+    got = _pair_app(pc, net)
+    net.cookies.clear()
+    code = pc.post("/api/lan/pair").json()["url"].split("code=")[-1]  # an iPad is no phone
+    server.pairing.redeem(code, "iPad")
+    only, = status()
+    assert (only["id"], only["name"], only["connected"], only["info"], only["apps"]) == (got["device_id"], "Samsung SM-A515F", False, {}, 0)
+    assert abs(only["since"] - time.time()) < 60
+    FakePhone(server, got["key"])
+    assert _wait(lambda: _connected(pc))
+    assert len(status()) == 1

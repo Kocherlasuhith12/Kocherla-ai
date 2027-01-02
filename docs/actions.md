@@ -190,6 +190,9 @@ rates returned an article about money). Results are treated as untrusted data.
 * **Listen to the amount** in the reply ("Saved 250 rupees for lunch, sir."): speech recognition can mishear a number. "Two fifty" is
   taken as 250.
 * A week begins on Monday. Only rupees: an amount in another currency is refused, not converted.
+* **The Expenses page** shows the total and each category for today, this week, this month, last month or this year, and every
+  expense with a Delete button. What is typed there is sorted like a spoken sentence, unless a category is chosen by hand.
+  An expense told by voice appears on the open page within 5 seconds.
 * It is a notebook, not your bank: KOCHERLA knows only what you tell it. There is no page for it yet; the data export has
   all entries.
 
@@ -509,7 +512,7 @@ instead and says why. Video pages are opened, never scraped or downloaded.
 * Reading and sending Gmail by voice (Gmail API with the user's own Google sign-in; sending would
   always ask first). Today KOCHERLA only opens the Gmail page.
 * News by category feeds rather than search.
-* A page that shows the expenses, and other currencies than rupees.
+* Expenses in other currencies than rupees.
 * A UI editor for music folders, and a switch for the LLM router (API only for now).
 * A standalone MCP server. The schemas are MCP-compatible (`GET /api/actions`), and Open WebUI
   already uses the OpenAPI tool server at `/tools-api`.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, fmtBytes, type ModelInfo, type ProviderInfo, type SpeechModel, type Status } from '../lib/api'
 import { Empty, ErrorText, Section } from '../components/ui'
 import { useT } from '../lib/i18n'
+import { engineName } from '../lib/nav'
 
 export function Models({ status, onChange }: { status: Status | null; onChange: () => void }) {
   const L = useT()
@@ -210,14 +211,14 @@ export function Engines() {
           {providers.map((p) => (
             <div key={p.name} className="rounded-xl border border-line bg-contrast/[0.02] p-3">
               <div className="flex items-center justify-between">
-                <p className="font-medium capitalize">{p.name}</p>
+                <p className="font-medium">{engineName(p.name)}</p>
                 <span className={`chip ${p.health.available ? 'border-teal/40 text-teal' : 'text-subtle'}`}>
                   <span className={`size-1.5 rounded-full ${p.health.available ? 'bg-teal' : 'bg-subtle'}`} />
-                  {p.health.available ? `${L('running')}${p.health.version ? ` ${p.health.version}` : ''}` : L('not running')}
+                  {p.health.available ? `${L('running')}${p.health.version ? ` ${p.health.version}` : ''}` : p.health.starting ? L('Loading…') : L('not running')}
                 </span>
               </div>
               <p className="mt-1 text-xs text-muted">{p.capabilities.notes}</p>
-              {!p.health.available && <p className="mt-1 text-xs text-subtle">{p.health.detail}</p>}
+              {!p.health.available && <p className="mt-1 text-xs text-subtle wrap-anywhere">{p.health.detail}</p>}
               <div className="mt-2 flex flex-wrap gap-1">
                 {(['streaming', 'load_unload', 'cancel', 'metrics', 'embeddings'] as const).map((k) => (
                   <span key={k} className={`chip ${p.capabilities[k] ? '' : 'line-through opacity-40'}`}>

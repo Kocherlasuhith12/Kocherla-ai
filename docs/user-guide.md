@@ -261,8 +261,9 @@ Tell KOCHERLA what you spent, in any of the three languages: *"spent 250 on lunc
 - **Ask for the total:** *"how much did I spend this week?"*, *"how much did I spend on food last month"*, *"show my expenses"*.
   A week begins on Monday.
 - **Correct it:** *"change the last expense to 300"*, *"delete the last expense"* (asks first).
-- Everything is in rupees and stays on this computer. KOCHERLA knows only what you tell it. There is no page for the
-  expenses yet; *Settings → Export my data* contains them.
+- **See them all:** *Expenses* in the menu shows the total, how much went to each category, and every expense, for today, this
+  week, this month, last month or this year. You can also add an expense there, or delete one.
+- Everything is in rupees and stays on this computer. KOCHERLA knows only what you tell it.
 
 ## Learning English words
 

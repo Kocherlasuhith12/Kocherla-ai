@@ -27,10 +27,15 @@ def _audit(request: Request, action: str, args: dict, result: str, origin: str =
     request.app.state.services.store.audit(action, args, "ok", result, True, origin)
 
 
+def _status(request: Request) -> dict:
+    lan = getattr(request.app.state, "lan", None)
+    paired = lan.pairing.devices() if lan is not None else []
+    return _hub(request).status([d for d in paired if d["kind"] == "android_app"])
+
+
 @router.get("/status")
 async def status(request: Request):
-    hub = _hub(request)
-    return {**hub.status(), "apps": hub.apps()}
+    return {**_status(request), "apps": _hub(request).apps()}
 
 
 class Enabled(BaseModel):
@@ -44,7 +49,7 @@ async def set_enabled(body: Enabled, request: Request):
     if not body.enabled:
         await hub.disconnect_all("phone control was turned off on the PC")
     _audit(request, "phone_control", {"enabled": body.enabled}, "on" if body.enabled else "off")
-    return hub.status()
+    return _status(request)
 
 
 @router.post("/disconnect")
@@ -57,7 +62,7 @@ async def emergency_disconnect(request: Request):
     if lan is not None:
         lan.pairing.cancel_code()
     _audit(request, "phone_emergency_disconnect", {}, f"{n} phone(s) disconnected; phone control off")
-    return {**hub.status(), "disconnected": n}
+    return {**_status(request), "disconnected": n}
 
 
 class Command(BaseModel):

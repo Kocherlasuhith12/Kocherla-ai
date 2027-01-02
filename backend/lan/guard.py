@@ -40,7 +40,7 @@ NOT_ALLOWED = "not allowed for this device"
 
 # Personal data, to see or to change: the "data" permission
 DATA_PREFIXES = ("/api/memory", "/api/conversations", "/api/notes", "/api/reminders", "/api/tasks", "/api/contacts",
-                 "/api/tools/audit")
+                 "/api/expenses", "/api/tools/audit")
 # Things that act on the PC without going through the action engine: the "actions" permission. The engine
 # itself (/api/tools/request, /confirm, running a routine) checks the permission for each action.
 ACTION_PREFIXES = ("/api/music", "/api/media", "/api/email")

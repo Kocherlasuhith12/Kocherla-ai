@@ -81,9 +81,9 @@ test('the tooltip on "nothing leaves it" names every feature that is switched on
   assert.doesNotMatch(placeText(false), /this PC/) // opened on a phone or an iPad
 })
 
-test('the menu has 14 entries, and every page is one of them or a tab in one', () => {
+test('the menu has 15 entries, and every page is one of them or a tab in one', () => {
   const entries = GROUPS.flatMap((g) => g.pages)
-  assert.deepEqual(GROUPS.map((g) => g.pages.length), [7, 3, 4])
+  assert.deepEqual(GROUPS.map((g) => g.pages.length), [8, 3, 4])
   const reached = entries.flatMap((e) => TABS[e]?.tabs.map((t) => t.id) ?? [e])
   assert.deepEqual([...reached].sort(), PAGES.map((p) => p.id).sort())
   assert.deepEqual((['engines', 'tools', 'system', 'models', 'home'] as Page[]).map(entryOf), ['models', 'security', 'settings', 'models', 'home'])

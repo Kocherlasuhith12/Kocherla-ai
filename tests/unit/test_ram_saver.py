@@ -12,8 +12,9 @@ import httpx
 import pytest
 
 from backend.inference import llamacpp_server as ls
-from backend.inference.base import ChatMessage, GenerationOptions, ProviderUnavailable
+from backend.inference.base import ChatMessage, GenerationOptions, HealthStatus, ProviderUnavailable
 from backend.inference.providers.openai_compat import OpenAICompatProvider
+from backend.inference.router import router as router_module
 from backend.inference.router.router import InferenceRouter
 from backend.speech.stt.whispercpp import WhisperCpp
 
@@ -246,6 +247,47 @@ def test_sleeping_engine_looks_available_and_lists_its_model_without_a_connectio
     h = asyncio.run(p.health_check())
     assert h.available and "asleep" in h.detail
     assert [m.id for m in asyncio.run(p.list_models())] == ["gemma3:4b"]
+
+
+def test_an_engine_that_is_still_loading_is_not_reported_as_switched_off(tmp_path, monkeypatch):
+    p = OpenAICompatProvider("llamacpp", "http://127.0.0.1:8080/v1")
+    monkeypatch.setattr(p, "_client", lambda: httpx.AsyncClient(base_url=p.base_url, transport=httpx.MockTransport(lambda r: httpx.Response(503))))
+    assert not asyncio.run(p.health_check()).starting  # started by hand: nothing is known about it
+    p.sleeper = m = ls.ManagedLlamaServer(_settings(tmp_path))
+    assert not asyncio.run(p.health_check()).starting  # it did not start at all
+    m.proc, m.started_at = FakeProc(), time.monotonic()
+    h = asyncio.run(p.health_check())
+    assert h.starting and not h.available
+    m.started_at -= ls.LOADING_S + 1
+    assert not asyncio.run(p.health_check()).starting  # so long: something is wrong
+    m.proc = None
+    assert not m.loading
+
+
+def test_the_end_of_loading_shows_soon(monkeypatch):
+    now, checks = [100.0], []
+
+    class Engine:
+        name = "llamacpp"
+
+        async def health_check(self):
+            checks.append(now[0])
+            return HealthStatus("llamacpp", len(checks) > 1, starting=len(checks) == 1)
+
+    async def go():
+        r = InferenceRouter([Engine()], default_provider="llamacpp", default_model="m")
+        monkeypatch.setattr(router_module, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
+        assert (await r.health("llamacpp")).starting
+        now[0] += router_module.STARTING_TTL_S
+        await r.health("llamacpp")
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        assert (await r.health("llamacpp")).available and len(checks) == 2
+        now[0] += router_module.STARTING_TTL_S
+        await r.health("llamacpp")
+        assert len(checks) == 2  # ready: asked every 10 seconds, as before
+
+    asyncio.run(go())
 
 
 def test_a_question_wakes_the_engine_before_streaming(monkeypatch):

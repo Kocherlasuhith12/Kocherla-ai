@@ -123,7 +123,7 @@ export function MobilePage() {
         title={L('Your phone')}
         subtitle={L('Control your Android phone from KOCHERLA over your home Wi-Fi, with the KOCHERLA Companion app. Unlocking uses Android’s own Smart Lock or face recognition; KOCHERLA never stores or types your PIN.')}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 gap-2">
             {st.enabled ? (
               <span className="chip border-teal/40 text-teal">{L('phone control on')}</span>
             ) : (

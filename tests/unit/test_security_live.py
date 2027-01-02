@@ -9,7 +9,7 @@ import pytest
 
 from backend.security.intents import security_intent
 from test_lan import FAKE_IP, _wss, lan  # noqa: F401  (the live-listener fixture)
-from test_phone import FakePhone, _pair_app, _wait
+from test_phone import FakePhone, _connected, _pair_app, _wait
 
 COOKIE = "kocherla_device"
 
@@ -300,7 +300,7 @@ def test_live_a_blocked_phone_keeps_its_pairing(lan):  # noqa: F811
     pc, server, net = lan
     got = _pair_app(pc, net)
     phone = FakePhone(server, got["key"])
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
     r = pc.post(f"/api/security/devices/{got['device_id']}/disconnect").json()
     assert r["verified"] and _wait(lambda: phone.closed_code is not None) and phone.closed_code == 4403
     with pytest.raises(ConnectionClosed) as ex:  # closed as soon as it is there
@@ -328,7 +328,7 @@ def test_live_the_stop_gives_up_on_a_phone_that_does_not_answer(lan):  # noqa: F
     pc, server, net = lan
     got = _pair_app(pc, net)
     phone = FakePhone(server, got["key"])
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
     phone.ws.send = lambda data: None  # it hears the command, but its answer never comes
     out = []
     t = threading.Thread(target=lambda: out.append(services(pc).tools.request("phone_wake", {}, "voice")))

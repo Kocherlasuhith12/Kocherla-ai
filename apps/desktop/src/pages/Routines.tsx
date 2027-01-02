@@ -8,6 +8,7 @@ const STEP_NAMES: Record<string, string> = {
   get_time: 'Say the time',
   get_weather: 'Weather',
   news: 'News headlines',
+  word_of_day: 'Word of the day',
   volume_set: 'Set volume',
   volume_change: 'Change volume',
   volume_mute: 'Mute or unmute',

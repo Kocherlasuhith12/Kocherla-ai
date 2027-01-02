@@ -123,6 +123,7 @@ class HealthStatus:
     available: bool
     detail: str = ""
     version: str | None = None
+    starting: bool = False  # not available yet: KOCHERLA started it, and it is still loading its model
 
 
 class InferenceProvider(abc.ABC):

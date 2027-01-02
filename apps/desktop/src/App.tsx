@@ -18,6 +18,7 @@ import { TasksPage } from './pages/Tasks'
 import { ContactsPage } from './pages/Contacts'
 import { RemindersPage } from './pages/Reminders'
 import { NotesPage } from './pages/Notes'
+import { ExpensesPage } from './pages/Expenses'
 import { RoutinesPage } from './pages/Routines'
 import { MusicPage } from './pages/Music'
 import { MobilePage } from './pages/Mobile'
@@ -47,12 +48,14 @@ export default function App() {
   const sheet = useRef<HTMLDivElement>(null)
 
   const failures = useRef(0)
+  const loading = useRef(false) // the AI model is still being loaded
   const refresh = useCallback(
     () =>
       api
         .get<Status>('/api/status')
         .then((s) => {
           failures.current = 0
+          loading.current = s.providers.some((p) => p.starting)
           setStatus(s)
           setOffline(false)
         })
@@ -64,14 +67,14 @@ export default function App() {
     [],
   )
 
-  // Poll every 15 s; every 3 s while the service is not answering, so the
-  // banner clears quickly once it is back.
+  // Poll every 15 s; every 3 s while the service is not answering or the AI model is
+  // loading, so that the page soon shows that it is ready.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
     let stopped = false
     const loop = async () => {
       await refresh()
-      if (!stopped) timer = setTimeout(loop, failures.current > 0 ? 3000 : 15000)
+      if (!stopped) timer = setTimeout(loop, failures.current > 0 || loading.current ? 3000 : 15000)
     }
     void loop()
     return () => {
@@ -99,7 +102,9 @@ export default function App() {
     document.documentElement.lang = uiLang
   }, [uiLang])
 
-  const engineUp = !!status?.providers.find((p) => p.provider === status.default_provider)?.available
+  const engine = status?.providers.find((p) => p.provider === status.default_provider)
+  const engineUp = !!engine?.available
+  const engineStarting = !engineUp && !!engine?.starting
   const L = (en: string, vars?: Record<string, string | number>) => tr(en, uiLang, vars)
   const { status: security, available: securityHere, refresh: refreshSecurity } = useSecurityStatus()
   const entry = entryOf(page)
@@ -125,7 +130,7 @@ export default function App() {
   const notes: { text: string; page?: Page }[] = []
   if (offline) notes.push({ text: L('Local service unreachable') })
   else if (status) {
-    if (!engineUp) notes.push({ text: L('Inference engine offline'), page: 'engines' })
+    if (!engineUp && !engineStarting) notes.push({ text: L('The AI model is not running'), page: 'engines' })
     if (!status.speech.stt_installed) notes.push({ text: L('Speech model missing'), page: 'models' })
     if (status.internet === false) notes.push({ text: L('No internet. KOCHERLA keeps working.') })
   }
@@ -149,6 +154,7 @@ export default function App() {
         notes={notes}
         listening={!offline && !!sense.data?.hearing}
         loading={!status && !offline}
+        starting={engineStarting}
         place={placeText(securityHere)}
         online={securityHere ? (onlineParts(tools.data, music.data, spotify.data) ?? []).map((x) => L(x)).join(', ') : ''}
         uiLang={uiLang}
@@ -172,7 +178,7 @@ export default function App() {
           </Banner>
         )}
         {page === 'home' || page === 'assistant' ? (
-          <TalkPages page={page} title={title} uiLang={uiLang} status={status} refresh={refresh} offline={offline} engineUp={engineUp} security={security} tasks={tasks} reminders={reminders} go={setPage} onOpen={setTalking} part={part} setPart={(p) => choose(moved(p, new Date()))} />
+          <TalkPages page={page} title={title} uiLang={uiLang} status={status} refresh={refresh} offline={offline} engineUp={engineUp} engineStarting={engineStarting} security={security} tasks={tasks} reminders={reminders} go={setPage} onOpen={setTalking} part={part} setPart={(p) => choose(moved(p, new Date()))} />
         ) : (
           <div ref={sheet} className={PAGE} key={entry}>
             <div className="fade-up mx-auto w-full max-w-[1400px]">
@@ -187,6 +193,7 @@ export default function App() {
               {page === 'tasks' && <TasksPage />}
               {page === 'reminders' && <RemindersPage />}
               {page === 'notes' && <NotesPage />}
+              {page === 'expenses' && <ExpensesPage />}
               {page === 'routines' && <RoutinesPage />}
               {page === 'contacts' && <ContactsPage />}
               {page === 'mobile' && <MobilePage />}
@@ -268,6 +275,7 @@ function TalkPages({
   refresh: () => void
   offline: boolean
   engineUp: boolean
+  engineStarting: boolean
   security: SecurityStatus | null
   tasks: Local<Task[]>
   reminders: Local<Reminder[]>

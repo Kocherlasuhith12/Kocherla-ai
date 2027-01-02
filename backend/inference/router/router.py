@@ -34,6 +34,7 @@ from ..base import (
 )
 
 HEALTH_TTL_S = 10.0
+STARTING_TTL_S = 1.0  # while an engine loads its model, so that the page shows soon that it is ready
 MODELS_TTL_S = 15.0
 
 
@@ -76,7 +77,7 @@ class InferenceRouter:
         """
         cached = self._health.get(name)
         if cached and not force:
-            if time.monotonic() - cached[0] >= HEALTH_TTL_S:
+            if time.monotonic() - cached[0] >= (STARTING_TTL_S if cached[1].starting else HEALTH_TTL_S):
                 self._refresh_health(name)
             return cached[1]
         return await self._check_health(name)

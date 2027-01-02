@@ -76,6 +76,8 @@ class OpenAICompatProvider(InferenceProvider):
                 r.raise_for_status()
             return HealthStatus(self.name, True, "running")
         except Exception as e:  # noqa: BLE001
+            if self.sleeper is not None and self.sleeper.loading:
+                return HealthStatus(self.name, False, "loading the model", starting=True)
             return HealthStatus(self.name, False, f"not running at {self.base_url} ({type(e).__name__})")
 
     async def list_models(self) -> list[ModelInfo]:

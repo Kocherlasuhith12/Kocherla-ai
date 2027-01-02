@@ -11,11 +11,12 @@ import datetime as dt
 import re
 import time
 
-from .amounts import MOST, money, te_count
+from .amounts import MOST, clean, money, te_count, tokens
 from .intents import expense_intent
-from .items import CATEGORIES, SPOKEN
+from .items import CATEGORIES, GROUPS, SPOKEN, find
 
-__all__ = ["Expenses", "expense_intent", "expense_phrase", "expense_question", "register_expense_actions", "span"]
+__all__ = ["CATEGORIES", "MOST", "PERIODS", "Expenses", "expense_intent", "expense_phrase", "expense_question",
+           "register_expense_actions", "sort_typed", "span"]
 
 PERIODS = ("today", "yesterday", "this_week", "last_week", "this_month", "last_month", "this_year")
 SHOWN = 5  # of a list, this many are read out
@@ -32,6 +33,12 @@ def span(period: str, now: float) -> tuple[float, float]:
         "this_year": (day.replace(month=1, day=1), day.replace(year=day.year + 1, month=1, day=1)),
     }[period]
     return start.timestamp(), end.timestamp()
+
+
+def sort_typed(what: str) -> tuple[str, str]:
+    """(category, the thing in English) for what was typed on the Expenses page, as for a spoken sentence."""
+    category, item, _ = find(tokens(what))
+    return category or GROUPS.get(clean(what).strip(), "other"), item
 
 
 class Expenses:
@@ -59,9 +66,9 @@ class Expenses:
         return {"period": period, "category": category, "item": item, "what": what, "count": len(rows), "total": round(sum(by.values()), 2),
                 "by": [{"category": c, "amount": a} for c, a in sorted(by.items(), key=lambda x: -x[1])]}
 
-    def listed(self, period: str = "this_month", category: str = "", item: str = "", what: str = "") -> dict:
+    def listed(self, period: str = "this_month", category: str = "", item: str = "", what: str = "", most: int = 50) -> dict:
         rows = self._of(period, category, item, what)
-        return {**self.total(period, category, item, what), "expenses": rows[:50]}
+        return {**self.total(period, category, item, what), "expenses": rows[:most]}
 
     def _find(self, which: str, amount: float | None) -> dict:
         """The one meant: the newest, or the newest for that thing or of that amount."""

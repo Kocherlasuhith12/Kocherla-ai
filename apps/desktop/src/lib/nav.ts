@@ -10,6 +10,7 @@ export const PAGES = [
   { id: 'reminders', label: 'Reminders & Alarms', also: 'timer clock wake', icon: 'M4 13a8 8 0 1 0 16 0a8 8 0 1 0-16 0M12 9v4l2 2M5 3L2 6M19 3l3 3' },
   { id: 'music', label: 'Music', also: 'songs player playlist spotify', icon: 'M9 18V5l12-2v13M3 18a3 3 0 1 0 6 0a3 3 0 1 0-6 0M15 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0' },
   { id: 'notes', label: 'Notes', also: 'write', icon: 'M6 3h9l4 4v14H6zM9 12h7M9 16h7' },
+  { id: 'expenses', label: 'Expenses', also: 'money spent spending rupees budget', icon: 'M6 4h12M6 9h12M9 4a4.5 4.5 0 0 1 0 9H6l8 7' },
   { id: 'mobile', label: 'Mobile Companion', also: 'phone android pair call sms', icon: 'M9 2h6a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2' },
   { id: 'contacts', label: 'Contacts', also: 'people phone numbers email', icon: 'M5 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3' },
   { id: 'routines', label: 'Routines', also: 'automation several steps', icon: 'M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4' },
@@ -22,6 +23,10 @@ export const PAGES = [
   { id: 'settings', label: 'Settings', also: 'theme dark light glass language ipad export erase data', icon: 'M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1' },
 ] as const
 
+/** The engines' names as their makers write them. */
+const ENGINES: Record<string, string> = { ollama: 'Ollama', llamacpp: 'llama.cpp', lmstudio: 'LM Studio', jan: 'Jan', gpt4all: 'GPT4All', localai: 'LocalAI', openvino: 'OpenVINO' }
+export const engineName = (id: string) => ENGINES[id] ?? id
+
 export type Page = (typeof PAGES)[number]['id']
 
 /** Some entries of the menu hold two pages: the entry's name, and each page's name on its tab. */
@@ -32,7 +37,7 @@ export const TABS: Partial<Record<Page, { label: string; tabs: { id: Page; label
 }
 
 export const GROUPS: { title: string; pages: Page[] }[] = [
-  { title: 'Everyday', pages: ['home', 'assistant', 'conversations', 'tasks', 'reminders', 'music', 'notes'] },
+  { title: 'Everyday', pages: ['home', 'assistant', 'conversations', 'tasks', 'reminders', 'music', 'notes', 'expenses'] },
   { title: 'Connected', pages: ['mobile', 'contacts', 'routines'] },
   { title: 'System', pages: ['memory', 'models', 'security', 'settings'] },
 ]

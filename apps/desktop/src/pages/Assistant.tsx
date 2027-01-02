@@ -123,7 +123,7 @@ export function Assistant({ title, talk, uiLang, status, theme }: { title: strin
 
   return (
     <>
-      <div className="relative z-10 flex min-h-11 shrink-0 items-center justify-between gap-3">
+      <div className="relative z-10 -my-[5px] flex min-h-11 shrink-0 items-center justify-between gap-3">
         <h1 className="page-title">{title}</h1>
         {lines.length > 0 && (
           <button className="btn-ghost shrink-0" onClick={talk.startOver}>

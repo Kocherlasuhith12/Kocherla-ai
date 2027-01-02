@@ -141,6 +141,9 @@ def _kill_with_parent(proc: subprocess.Popen) -> object | None:
     return job
 
 
+LOADING_S = 180.0  # a server that still does not answer after this long is not "getting ready" any more
+
+
 class ManagedLlamaServer:
     """One llama-server child process owned by the backend."""
 
@@ -153,6 +156,7 @@ class ManagedLlamaServer:
         # again by wake() on the next question.
         self.asleep_idle = False
         self.last_used = time.monotonic()
+        self.started_at = 0.0
         self._wake_lock: asyncio.Lock | None = None
 
     @property
@@ -167,6 +171,11 @@ class ManagedLlamaServer:
         """It was started, and is not running now: stopped while idle, or it ended by itself (a graphics driver that
         was reset, no memory left). The next question starts it again."""
         return self.asleep_idle or self.proc is not None and self.proc.poll() is not None
+
+    @property
+    def loading(self) -> bool:
+        """Started a moment ago: no answer yet means that the model is still being read, not that something is wrong."""
+        return self.running() and time.monotonic() - self.started_at < LOADING_S
 
     def touch(self) -> None:
         self.last_used = time.monotonic()
@@ -250,6 +259,7 @@ class ManagedLlamaServer:
         flags = 0x0800_0000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
         self.proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
                                      creationflags=flags)
+        self.started_at = time.monotonic()
         out.close()
         self._job = _kill_with_parent(self.proc)
         log.info("started llama-server (pid %s): %s", self.proc.pid, " ".join(cmd))

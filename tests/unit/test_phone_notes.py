@@ -17,7 +17,7 @@ from backend.phone.phrases import P, phone_phrase
 from backend.security.context import current_device
 from backend.voice.echo import is_echo
 from test_lan import lan  # noqa: F401
-from test_phone import FakePhone, _do, _pair_app, _wait
+from test_phone import FakePhone, _connected, _do, _pair_app, _wait
 from test_phone_ringing import Voice, hear, home, kinds, played  # noqa: F401
 
 
@@ -425,7 +425,7 @@ def live(lan, monkeypatch):  # noqa: F811
     phone = NewPhone(server, _pair_app(pc, net)["key"], locked=False)
     phone.shade = [note("WhatsApp", "Ravi", "private words", at=540_000), note("Shop", "Sale", "Private offer", message=False, at=0),
                    note("WhatsApp", "Family", "Amma: private too", at=0)]
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"])
+    assert _wait(lambda: _connected(pc))
     yield types.SimpleNamespace(pc=pc, net=net, s=s, phone=phone, server=server)
     s.store.set_setting(hub_mod.SETTING_NOTES, True)
 

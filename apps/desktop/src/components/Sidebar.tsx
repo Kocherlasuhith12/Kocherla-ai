@@ -11,6 +11,7 @@ export function Sidebar({
   notes,
   listening,
   loading,
+  starting,
   place,
   online,
   uiLang,
@@ -23,6 +24,7 @@ export function Sidebar({
   notes: { text: string; page?: Page }[] // what needs attention; none: everything is ready
   listening: boolean // the microphone is on for Sound Sense
   loading: boolean
+  starting: boolean // the AI model is loading
   place: string
   online: string // the features that use the internet, for whoever wants to know; '': none, or not known yet
   uiLang: UiLang
@@ -60,8 +62,8 @@ export function Sidebar({
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
             <path d={p.icon} />
           </svg>
-          <span className="min-w-0 truncate">{L(searching ? p.label : entryName(id))}</span>
-          {n != null && <span className={`ml-auto pl-2 text-[13px] ${here ? '' : 'text-subtle group-hover:text-soft'}`}>{n}</span>}
+          <span className="min-w-0 flex-1 truncate text-left">{L(searching ? p.label : entryName(id))}</span>
+          {n != null && <span className={`-ml-1.5 text-[13px] ${here ? '' : 'text-subtle group-hover:text-soft'}`}>{n}</span>}
         </button>
       </li>
     )
@@ -130,7 +132,7 @@ export function Sidebar({
             <div className="sm:grid sm:grid-cols-3 sm:gap-x-3 wide:block">
               {GROUPS.map((g) => (
                 <div key={g.title} className="pb-0.5" role="group" aria-label={L(g.title)}>
-                  <p className="px-3 pb-2 pt-[18px] text-[13px] leading-[17px] text-subtle" aria-hidden>
+                  <p className="px-3 pb-1.5 pt-3.5 text-[13px] leading-[17px] text-subtle" aria-hidden>
                     {L(g.title)}
                   </p>
                   <ul className="space-y-0.5">{g.pages.map(item)}</ul>
@@ -143,8 +145,11 @@ export function Sidebar({
         <div className="mx-4 mb-5 mt-2 flex shrink-0 flex-col gap-2.5 rounded-2xl border border-line bg-surface p-3.5">
           <div className="flex items-start gap-2">
             <div role="status" className="min-w-0 flex-1 space-y-1.5 text-[14px] font-medium">
-              {loading ? (
-                <p className="text-muted">{L('Loading…')}</p>
+              {loading || (starting && !notes.length) ? (
+                <p className="flex items-center gap-2">
+                  <span className="size-2 shrink-0 rounded-full border-[1.5px] border-fg" />
+                  {loading ? L('Loading…') : L('Getting ready…')}
+                </p>
               ) : notes.length ? (
                 notes.map((n) => (
                   <p key={n.text} className="flex items-start gap-2 leading-snug">

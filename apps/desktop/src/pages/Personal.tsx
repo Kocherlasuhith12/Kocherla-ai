@@ -126,7 +126,7 @@ export function Conversations({ find = '' }: { find?: string }) {
   }, [q])
   return (
     <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
-      <Section title={L('Voice conversations')} subtitle={L('Text chats and documents live in the Open WebUI workbench.')}>
+      <Section title={L('Your conversations')} subtitle={L('What you said or typed, and the answers. Stored only on this device.')}>
         <input className="input mb-3" placeholder={L('Search…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={L('Search conversations')} />
         {!list ? (
           <Empty>{L('Loading…')}</Empty>

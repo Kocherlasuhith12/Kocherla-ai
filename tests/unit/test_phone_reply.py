@@ -18,7 +18,7 @@ from backend.phone.phrases import P
 from backend.phone.reply import ReplyError, choose, clean_message, name_of, who
 from backend.security.context import current_device
 from test_lan import lan  # noqa: F401
-from test_phone import _do, _pair_app, _wait
+from test_phone import _connected, _do, _pair_app, _wait
 from test_phone_notes import NewPhone, note, overlay, phone  # noqa: F401
 from test_phone_ringing import Voice, hear, home, kinds, played  # noqa: F401
 
@@ -311,7 +311,7 @@ def talk(lan, monkeypatch):  # noqa: F811
     p = ReplyPhone(server, _pair_app(pc, net)["key"], locked=False)
     hers, his = note("WhatsApp", "Zarina", "private words", reply=True, key="a1"), note("WhatsApp", "Omkar", "other words", reply=True, key="b2")
     p.shade = [hers, his]
-    assert _wait(lambda: pc.get("/api/phone/status").json()["phones"] and "can_reply" in s.phone.phone().info and p.asked() == ["on"])
+    assert _wait(lambda: _connected(pc) and "can_reply" in s.phone.phone().info and p.asked() == ["on"])
     with pc.websocket_connect("/ws/voice", headers={"host": "127.0.0.1:8765"}) as page:
         assert _wait(lambda: s.sessions)
         sess = next(iter(s.sessions))

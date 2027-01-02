@@ -133,7 +133,7 @@ A new word in the morning briefing. *"Quiz me"* asks five spoken questions, and 
 
 ### 💸 Expenses by voice
 *"Spent 250 on lunch"*, *"పెట్రోల్‌కి 500"* or *"auto ke 80 diye"*. Then *"how much did I spend this week?"* gives
-the total in rupees, by category. Kept only on your PC.
+the total in rupees, by category. The Expenses page shows them all. Kept only on your PC.
 
 </td>
 </tr>

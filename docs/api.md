@@ -47,6 +47,9 @@ Requests with a non-loopback `Host`, or a foreign `Origin`, get `403`.
 | GET | `/api/sound-sense` | Sound Sense on this computer: on, listening, model installed, doorbell learned, whistles, fan, temperature, last heard. Changed with the tools `sound_…`. Not for paired devices |
 | GET/POST | `/api/tasks[?include_done=true]` | list / add `{text}`; `started_at` is set while a task is in progress |
 | PATCH/DELETE | `/api/tasks/{id}` | change `{text?, status?: "todo" \| "doing" \| "done"}` / delete |
+| GET/POST | `/api/expenses[?period=this_month]` | total, by category and every expense of `today`, `yesterday`, `this_week`, `last_week`, `this_month`, `last_month` or `this_year` / add `{amount, what?, category?}` in rupees; without a category it is found from `what` |
+| GET | `/api/expenses/category?what=petrol` | the category that a thing belongs to |
+| DELETE | `/api/expenses/{id}` | delete one expense |
 | GET | `/api/system` | live CPU/RAM/battery, engine memory, loaded models |
 | GET | `/api/metrics` | measured voice-turn latencies (medians, p90) and recent errors |
 | GET | `/api/privacy/export` | all local data as JSON |

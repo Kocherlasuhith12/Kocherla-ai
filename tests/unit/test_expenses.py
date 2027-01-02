@@ -361,3 +361,41 @@ def test_in_a_conversation(talk):
         assert [e["what"] for e in talk.store.list_expenses()] == ["auto"]
         assert await talk("పెట్రోల్‌కి 500") == "పెట్రోల్‌కి ఐదు వందల రూపాయలు రాసుకున్నాను."
     asyncio.run(go())
+
+
+# -- the Expenses page --------------------------------------------------------------------------------
+
+def test_the_page_adds_lists_and_deletes(app_client):
+    add = lambda **x: app_client.post("/api/expenses", json=x)  # noqa: E731
+    petrol = add(amount=500, what=" petrol\n").json()
+    assert (petrol["what"], petrol["category"], petrol["item"]) == ("petrol", "travel", "petrol")  # as if it had been spoken
+    assert add(amount=99.5, what="petrol", category="gifts").json()["category"] == "gifts"
+    assert add(amount=20).json()["category"] == "other"
+    r = app_client.get("/api/expenses").json()
+    assert (r["period"], r["total"], r["count"], len(r["expenses"])) == ("this_month", 619.5, 3, 3)
+    assert r["by"][0] == {"category": "travel", "amount": 500.0}
+    assert app_client.delete(f"/api/expenses/{petrol['id']}").json() == {"deleted": True}
+    assert app_client.delete(f"/api/expenses/{petrol['id']}").json() == {"deleted": False}
+    assert app_client.get("/api/expenses?period=today").json()["total"] == 119.5
+    assert app_client.get("/api/expenses?period=last_month").json()["count"] == 0
+    assert app_client.get("/api/expenses/category", params={"what": "చాయ్ లంచ్"}).json() == {"category": "food"}
+
+
+@pytest.mark.parametrize("body", [{"amount": 0}, {"amount": -5}, {"amount": 10_000_000}, {"amount": "many"}, {"what": "tea"},
+                                  {"amount": 5, "category": "nonsense"}, {"amount": 5, "what": "x" * 81}])
+def test_the_page_refuses_nonsense(app_client, body):
+    assert app_client.post("/api/expenses", json=body).status_code in (400, 422)
+    assert app_client.get("/api/expenses?period=this_year").json()["count"] == 0
+
+
+def test_the_page_shows_more_than_fifty(app_client):
+    for i in range(60):
+        app_client.post("/api/expenses", json={"amount": 1, "what": "tea"})
+    assert len(app_client.get("/api/expenses").json()["expenses"]) == 60
+    assert app_client.get("/api/expenses?period=forever").status_code == 400
+
+
+def test_expenses_need_the_permission_for_personal_data():
+    from backend.lan.guard import DATA_PREFIXES
+
+    assert "/api/expenses/abc".startswith(DATA_PREFIXES)

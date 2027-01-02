@@ -474,13 +474,19 @@ class PhoneHub:
         self.history.appendleft({"at": time.time(), "action": action, "args": {} if action in PRIVATE else args or {}, "status": status,
                                  "detail": detail, "device": (device or {}).get("name", ""), "ms": ms})
 
-    def status(self) -> dict:
+    def status(self, paired: list[dict] | None = None) -> dict:
+        """``paired``: the phones that are paired with this PC, so that one that has not been here since the start is
+        shown as not connected, instead of missing."""
         phones = [{"id": d, "name": c.device.get("name", ""), "connected": True, "since": c.connected_at,
                    "app_version": c.app_version, "info": c.info, "apps": len(c.apps)} for d, c in self.conns.items()]
         for d, v in self.last_seen.items():
             if d not in self.conns:
                 phones.append({"id": d, "name": v["name"], "connected": False, "since": v["at"], "info": v["info"],
                                "apps": 0, "app_version": ""})
+        known = {p["id"] for p in phones}
+        away = sorted((d for d in paired or [] if d["id"] not in known), key=lambda d: -d["last_seen"])
+        phones += [{"id": d["id"], "name": d["name"], "connected": False, "since": d["last_seen"], "info": {}, "apps": 0,
+                    "app_version": ""} for d in away]
         return {"enabled": self.enabled, "phones": phones, "history": list(self.history), "reads_notes": self.reads_notes}
 
     def apps(self) -> list[dict]:

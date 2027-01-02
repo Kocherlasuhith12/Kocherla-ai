@@ -392,14 +392,17 @@ export function ToolsPage() {
         )}
         {info && <SpotifyBox />}
         {info && (
-          <div className="mt-5 flex flex-wrap gap-2">
+          <details className="mt-5">
+            <summary className="btn-ghost w-fit cursor-pointer list-none">{L('Show all {n} actions', { n: info.tools.length })}</summary>
+            <div className="mt-3 flex flex-wrap gap-2">
             {info.tools.map((t) => (
               <span key={t.name} className={`chip ${t.requires_confirmation ? 'border-saffron/40 text-saffron' : ''}`} title={t.description}>
                 {t.name}
                 {t.requires_confirmation && ` · ${L('asks first')}`}
               </span>
             ))}
-          </div>
+            </div>
+          </details>
         )}
       </Section>
       <Section
